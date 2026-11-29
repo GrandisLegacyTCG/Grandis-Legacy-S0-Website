@@ -17,7 +17,7 @@
   var GL_LAB_MANA_ASSET={Generic:'card-art/S0-MAN-001.webp',Warrior:'card-art/S0-MAN-002.webp',Mage:'card-art/S0-MAN-003.webp',Cleric:'card-art/S0-MAN-004.webp',Thief:'card-art/S0-MAN-005.webp',Archer:'card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-stage4':'gl-vs-ai-s0-rc44-r40-20261127';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-stage4':'gl-vs-ai-s0-rc44-r40-20261129';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -6281,7 +6281,9 @@
     if(!options.length)return null;
     var target=rw&&sideHeroes(state,'AI')[rw.target_lane];
     var lethal=!!(target&&damage>=Number(target.hp||0));
-    if(!lethal&&damage<40)return null;
+    // Beginner conserves Defense against ordinary medium hits; still allow
+    // legal lifesaving responses against lethal damage (incl. overkill gate).
+    if(!lethal&&damage<70)return null;
     // Accept the first straightforward Defense; do not run Intermediate's
     // poison/lethal projection, card-chain valuation or advanced counter plan.
     var plain=options.filter(function(a){return a&&!/^(dragon_scale|second_chance)$/.test(String(a.response_kind||''))&&!isUltimateCard(card(a.card_id))&&aiOverkillDefenseHasUtility(state,rw,a);});
@@ -8705,7 +8707,8 @@
       var h=scenario(100,0,'S0-THF-H003','S0-WAR-001',20);
       h.rw.options=[{card_id:'S0-WAR-003',response_kind:'block'}];
       if(chooseAIDefenseResponseOption(h.s,h.rw)!==null)return{ok:false,reason:'Intermediate ordinary Defense should be conserved on nonlethal attacks'};
-      h.s.aiDifficulty='beginner';if(chooseAIDefenseResponseOption(h.s,h.rw)!==h.rw.options[0])return{ok:false,reason:'Beginner Defense should remain unchanged'};
+      h.s.aiDifficulty='beginner';if(chooseAIDefenseResponseOption(h.s,h.rw)!==null)return{ok:false,reason:'Beginner must conserve Defense on 20 nonlethal damage'};
+      h.rw.damage=70;if(chooseAIDefenseResponseOption(h.s,h.rw)!==h.rw.options[0])return{ok:false,reason:'Beginner may use Defense on 70 nonlethal damage'};
       // Real per-target Area Response: a legal Rogue DODGE must prevent the
       // Mist hit and its 3 added Poison counters without altering old Poison.
       var live=scenario(60,2,'S0-THF-H003','S0-THF-011',10);appState=live.s;
@@ -11917,12 +11920,21 @@ function getActivatedHeroAbilities(state, side, lane){
     var weighted=(candidates||[]).filter(function(c){return c&&nonUltimateSkillCard(card(c.card_id));}).map(function(c){
       return {idx:candidates.indexOf(c),card_id:c.card_id,score:trialExpCardValueForSide(state,c.card_id,side)};
     });
-    weighted.sort(function(a,b){return b.score-a.score||a.idx-b.idx;});
+    // Beginner nerf: at Rank Up, prefer returning non-Defense Skills and
+    // leaving Defense EXP in Discard whenever another eligible Skill exists.
+    // The return quota is mandatory; Defense may still return if necessary.
+    var beginnerReturn=side==='AI'&&!state.pvpHumanVsHuman&&!aiIntermediate(state);
+    weighted.sort(function(a,b){
+      if(beginnerReturn){
+        var ad=legalDefSkillCard(card(a.card_id))?1:0,bd=legalDefSkillCard(card(b.card_id))?1:0;
+        if(ad!==bd)return ad-bd;
+      }
+      return b.score-a.score||a.idx-b.idx;
+    });
     var quota=Math.max(0,Math.min(Number(maximum||0),weighted.length)),selected=[];
-    // Prefer at least one Attack and one Defense when both exist and 2+
-    // cards can be returned. Fill all remaining slots by contextual value;
-    // never forfeit a legal slot merely because a card is weak today.
-    if(quota>=2){
+    // Intermediate retains its stronger Attack+Defense balance. Beginner
+    // makes no such mandatory Defense selection; legal quotas still apply.
+    if(quota>=2&&!beginnerReturn){
       var bestAttack=weighted.find(function(x){return isAttackCard(card(x.card_id));});
       var bestDefense=weighted.find(function(x){return isResponseOnly(card(x.card_id))&&!isAttackCard(card(x.card_id));});
       if(bestAttack&&bestDefense){selected.push(bestAttack.idx,bestDefense.idx);}
@@ -17382,6 +17394,9 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     intent:function(name,args){return window.GL_LOCAL_AI_BRIDGE.applyServerIntent(name,args||[]);},
     cardView:function(id){var c=card(id)||{};function abs(src){try{return new URL(src,location.href).href;}catch(e){return src||'';}}return{id:id,name:cardName(c),family:cardFamily(c),subtype:cardSubtype(c),thumb:abs(thumbFor(id)),full:abs(fullFor(id)),isAttack:isAttackCard(c),isResponse:isResponseOnly(c),isUltimate:isUltimateCard(c)};},
     manaAsset:function(sh){return (function(src){try{return new URL(src,location.href).href;}catch(e){return src||'';}})(manaShardAsset(sh));},
+    // Read-only legal action export for touch drag/drop. Same authoritative
+    // validator used by AI/UI; no alternate legality or game-state mutation.
+    getLegalActions:function(side){return appState?clone(getLegalActions(side||'PLAYER',appState)):[];},
     getHandModel:function(){var s=appState;if(!s)return[];return (s.playerHand||[]).map(function(id,idx){var lp=legalPlayState(s,id),tp=legalTributeState(s,id);return{card_id:id,index:idx,canPlay:!!lp.can,playReasons:clone(lp.reasons||[]),canTribute:!!tp.can,tributeReasons:clone(tp.reasons||[])};});},
     getHeroActions:function(side,lane){var s=appState;if(!s)return{classAbilities:[],racialAbilities:[],legacyAbilities:[]};return{classAbilities:clone(getActivatedHeroAbilities(s,side,lane)||[]),racialAbilities:clone(getActivatedRacialAbilities(s,side,lane)||[]),legacyAbilities:clone(getActivatedLegacyAbilities(s,side,lane)||[]),components:clone(getResolvedHeroComponents(sideHeroes(s,side)[lane])||{})};},
     getRepositionPairs:function(){return clone(manualRepositionPairs(appState)||[]);},

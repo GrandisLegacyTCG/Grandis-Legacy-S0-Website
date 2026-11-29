@@ -1,0 +1,104 @@
+/* Style 2: compact deck tools scroll away, while the section tabs remain
+   directly below the header. Target mobile phones and tablet browsing contexts;
+   desktop continues using its existing independent workspace panes. */
+
+@media (max-width: 760px) {
+  html body { height: 100dvh !important; overflow-y: hidden !important; }
+  html body .app-shell {
+    height: 100dvh !important;
+    min-height: 0 !important;
+    padding-top: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  html body .workspace {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  html body .workspace > .view { height: auto !important; min-height: 0 !important; }
+}
+
+/* A tablet held landscape is detected from its physical screen dimensions.
+   The portrait wrapper loads the same Style 2 UI in a rotated iframe. */
+:root[data-gl-tablet-landscape="true"] body,
+:root[data-gl-tablet-frame="true"] body {
+  height: 100dvh !important;
+  overflow-y: hidden !important;
+}
+:root[data-gl-tablet-landscape="true"] body .app-shell,
+:root[data-gl-tablet-frame="true"] body .app-shell {
+  height: 100dvh !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+:root[data-gl-tablet-landscape="true"] body:has(.deck-tools-bar) .workspace,
+:root[data-gl-tablet-frame="true"] body:has(.deck-tools-bar) .workspace {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+:root[data-gl-tablet-landscape="true"] body .workspace > .view,
+:root[data-gl-tablet-frame="true"] body .workspace > .view {
+  height: auto !important;
+  min-height: max(520px, calc(100dvh - 220px)) !important;
+}
+
+@media (max-width: 760px) {
+  html body .app-shell > .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 102 !important;
+    flex-shrink: 0 !important;
+    background-color: #15161e;
+  }
+  html body .app-shell > .deck-tabs {
+    position: sticky !important;
+    top: var(--gl-deck-tabs-sticky-top, 76px) !important;
+    z-index: 101 !important;
+    flex-shrink: 0 !important;
+    background: #101117 !important;
+    border-radius: 6px;
+  }
+}
+:root[data-gl-tablet-landscape="true"] body .app-shell > .topbar,
+:root[data-gl-tablet-frame="true"] body .app-shell > .topbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 102 !important;
+  background-color: #15161e;
+}
+:root[data-gl-tablet-landscape="true"] body .app-shell > .deck-tabs,
+:root[data-gl-tablet-frame="true"] body .app-shell > .deck-tabs {
+  position: sticky !important;
+  top: var(--gl-deck-tabs-sticky-top, 76px) !important;
+  z-index: 101 !important;
+  flex-shrink: 0 !important;
+  background: #101117 !important;
+  border-radius: 6px;
+}
+
+/* Tablet Main Deck keeps the desktop's two independently scrollable panes.
+   Do not stretch the right pane to the entire 189-card library height. */
+:root[data-gl-tablet-landscape="true"] body:has(.deck-tools-bar) .workspace > #mainView,
+:root[data-gl-tablet-frame="true"] body:has(.deck-tools-bar) .workspace > #mainView {
+  height: clamp(520px, 90dvh, 660px) !important;
+  min-height: 520px !important;
+}
+:root[data-gl-tablet-landscape="true"] body:has(.deck-tools-bar) #mainView .library-panel,
+:root[data-gl-tablet-landscape="true"] body:has(.deck-tools-bar) #mainView .main-deck-panel,
+:root[data-gl-tablet-frame="true"] body:has(.deck-tools-bar) #mainView .library-panel,
+:root[data-gl-tablet-frame="true"] body:has(.deck-tools-bar) #mainView .main-deck-panel {
+  min-height: 0 !important;
+  height: 100% !important;
+}

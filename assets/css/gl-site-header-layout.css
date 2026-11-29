@@ -8,7 +8,7 @@
 .gl-site-app-header {
   --gl-app-header-h:var(--gl-brand-header-height,90px);
   --gl-app-header-left:var(--gl-brand-left-gutter,24px);
-  --gl-app-header-right:29px;
+  --gl-app-header-right:var(--gl-app-header-left);
   --gl-app-header-gap:16px;
   --gl-app-header-logo:var(--gl-brand-width,170px);
   box-sizing:border-box!important;
@@ -52,9 +52,8 @@
   }
   .gl-site-app-header:not(.gl-site-app-header-logical) > .gl-site-brand {height:48px!important;}
   .gl-site-app-header:not(.gl-site-app-header-logical) > .gl-site-app-nav {
-    grid-column:1/-1!important;width:100%!important;justify-content:stretch!important;gap:8px!important;
+    grid-column:1/-1!important;width:100%!important;justify-content:flex-end!important;gap:10px!important;
   }
-  .gl-site-app-header:not(.gl-site-app-header-logical) > .gl-site-app-nav > a {flex:1 1 0!important;min-width:0!important;}
 }
 /* PvP logical desktop-header reference: 64px row, 26px inset, 12px gap.
  * Physical handset media queries must not shrink or wrap logical-stage buttons.
@@ -65,12 +64,7 @@
   grid-template-columns:var(--gl-app-header-logo) minmax(0,1fr) max-content!important;
   grid-template-rows:auto!important;
 }
-.gl-site-app-header.gl-site-app-header-logical > .gl-site-app-nav {gap:8px!important;}
-.gl-site-app-header.gl-site-app-header-logical > .gl-site-app-nav > a.gl-site-nav-btn {
-  height:38px!important;min-height:38px!important;max-height:38px!important;
-  padding:0 18px!important;font-size:11px!important;flex:0 0 auto!important;
-}
-.gl-site-app-header.gl-site-app-header-logical > .gl-site-app-nav > a.gl-site-nav-btn--primary {min-width:132px!important;}
+.gl-site-app-header.gl-site-app-header-logical > .gl-site-app-nav {gap:10px!important;}
 /* VS AI integration geometry only; the shared class owns the header itself.
  * Keep the approved desktop full-width placement and mobile deck/footer grid.
  */

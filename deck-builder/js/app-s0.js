@@ -59,7 +59,7 @@ function exceedsBaseClassLimit(slots=state.slots){return Boolean(baseClassLimitI
 function legacyUniqueComplete(slots=state.slots){const ids=slots.map(slot=>slot.legacyId).filter(Boolean);return ids.length===3&&new Set(ids).size===3}
 function legacyCardCount(slots=state.slots){return slots.reduce((sum,slot)=>sum+(slot.progressionId?3:0)+(slot.legacyId?1:0),0)}
 function isDeckDirty(){return countDeck()>0||state.slots.some(slot=>slot.progressionId||slot.legacyId)||$('deckName').value.trim()!=='New Deck'}
-function toast(message,kind='info'){
+function toast(message,kind='info',durationMs=500){
   const el=$('toast');if(!el)return;
   const status=kind==='error'?'error':kind==='success'?'success':'info';
   el.textContent=message;
@@ -72,7 +72,7 @@ function toast(message,kind='info'){
   el.style.setProperty('--gl-toast-top',`${top}px`);
   el.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer=setTimeout(()=>el.classList.remove('show'),2600);
+  toast.timer=setTimeout(()=>el.classList.remove('show'),durationMs);
 }
 function cardById(id){return state.byId.get(id)||state.legacyById.get(id)}
 function idSort(a,b){return String(a?.id||'').localeCompare(String(b?.id||''),undefined,{numeric:true})}
@@ -935,7 +935,7 @@ function expandedLegacy(){
 }
 function exportObject(){return s0Export('style1');}
 function downloadJson(object){const safe=(object.deck_name||'Grandis_Legacy_Deck').replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'')||'Grandis_Legacy_Deck';const blob=new Blob([JSON.stringify(object,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=`${safe}.json`;document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-async function exportDeck(){try{const object=exportObject();if(!object.is_valid||countDeck()!==50){toast('Export requires a valid deck with exactly 50 cards','error');return}downloadJson(object);toast('Deck exported','success')}catch(error){console.error('Deck export failed:',error);toast('Deck export failed','error')}}
+async function exportDeck(){try{const object=exportObject();if(!object.is_valid||countDeck()!==50){toast('Export requires a valid deck with exactly 50 cards','error',2000);return}downloadJson(object);toast('Deck exported','success',2000)}catch(error){console.error('Deck export failed:',error);toast('Deck export failed','error',2000)}}
 
 function bindStaticEvents(){
   document.querySelectorAll('.library-tab').forEach(button=>button.addEventListener('click',()=>setLibraryTab(button.dataset.libraryTab,{focusDeck:true})));

@@ -63,7 +63,7 @@ function legacyCardCount(slots=state.slots){return slots.reduce((sum,slot)=>sum+
 function legacyReady(slots=state.slots){return heroFormationComplete(slots)&&legacyUniqueComplete(slots)&&legacyCardCount(slots)===12}
 function cardById(id){return state.byId.get(id)||state.legacyById.get(id)}
 function isDeckDirty(){return countDeck()>0||state.slots.some(slot=>slot.progressionId||slot.legacyId)||$('deckName').value.trim()!=='New Deck'}
-function toast(message,kind='info'){
+function toast(message,kind='info',durationMs=500){
   const el=$('toast');if(!el)return;
   const status=kind==='error'?'error':kind==='success'?'success':'info';
   el.textContent=message;
@@ -76,7 +76,7 @@ function toast(message,kind='info'){
   el.style.setProperty('--gl-toast-top',`${top}px`);
   el.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer=setTimeout(()=>el.classList.remove('show'),2600);
+  toast.timer=setTimeout(()=>el.classList.remove('show'),durationMs);
 }
 
 function buildProgressions(){
@@ -618,7 +618,7 @@ async function importDeckFile(file){
 function expandedLegacy(){const output=[];state.slots.forEach((slot,index)=>{const progression=state.progressionById.get(slot.progressionId),legacy=state.legacyById.get(slot.legacyId);if(!progression)return;const packageId=`CUSTOM-SLOT-${index+1}`,packageName=`${progression.name}${legacy?` + ${legacy.name}`:''}`;progression.cardIds.forEach(id=>{const card=state.legacyById.get(id);if(card)output.push({card_id:id,card_name:card.name,card_type:'Hero',package_id:packageId,package_name:packageName})});if(legacy)output.push({card_id:legacy.id,card_name:legacy.name,card_type:'Legacy',package_id:packageId,package_name:packageName})});return output}
 function exportObject(){return s0Export('style2');}
 function downloadJson(object){const safe=(object.deck_name||'Grandis_Legacy_Deck').replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'')||'Grandis_Legacy_Deck',blob=new Blob([JSON.stringify(object,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=`${safe}.json`;document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-async function exportDeck(){try{const object=exportObject();if(!object.is_valid||countDeck()!==MAIN_DECK_LEGAL_LIMIT){toast('Export requires a valid deck with exactly 50 cards','error');return}downloadJson(object);toast('Deck exported','success')}catch(error){console.error('Deck export failed:',error);toast('Deck export failed','error')}}
+async function exportDeck(){try{const object=exportObject();if(!object.is_valid||countDeck()!==MAIN_DECK_LEGAL_LIMIT){toast('Export requires a valid deck with exactly 50 cards','error',2000);return}downloadJson(object);toast('Deck exported','success',2000)}catch(error){console.error('Deck export failed:',error);toast('Deck export failed','error',2000)}}
 
 function resetFilters(){resetAllFilterSets();syncFilterControls();renderLibrary()}
 function bindStaticEvents(){

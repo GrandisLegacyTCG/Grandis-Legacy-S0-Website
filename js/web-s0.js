@@ -10,9 +10,14 @@
  const rankNames=[["Warrior", "Gladiator", "Conqueror"], ["Cleric", "Priest", "Saint"], ["Mage", "Elementalist", "Elemental Lord"], ["Thief", "Rogue", "Renegade"], ["Archer", "Marksman", "Grand Ranger"]];
  let selected=0,rank=0;
  const tabs=[...document.querySelectorAll('[role=tab]')],card=document.querySelector('#hero-card'),panel=document.querySelector('#class-panel'),emblem=document.querySelector('.class-emblem'),down=document.querySelector('#rank-down'),up=document.querySelector('#rank-up'),status=document.querySelector('#rank-status');
+ const resetCard = initHeroRotation(card, changeRank);
+ const cardView = card.closest('.hero-card-view');
+ const fitCard = initResponsiveHeroSize(cardView);
  function update(){
+  cardView.dataset.rank=String(rank+1);
+  resetCard();
   const c=classes[selected];
-  card.src=`assets/site/web-s0/S0-${c.group}-H${String(c.start+rank).padStart(3,'0')}.webp`;
+  card.src=`card-art/S0-${c.group}-H${String(c.start+rank).padStart(3,'0')}.webp`;
   card.alt=`${c.hero} — ${rankNames[selected][rank]}, Rank ${['I','II','III'][rank]}`;
   status.textContent=card.alt;emblem.src=`assets/site/web-s0/icon-${c.key}.svg`;
   panel.setAttribute('aria-labelledby',`tab-${c.key}`);
@@ -23,10 +28,16 @@
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)label.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
    }
   });
+  fitCard();
+ }
+ function changeRank(delta){
+  const next=rank+delta;
+  if(next<0||next>2)return false;
+  rank=next;update();return true;
  }
  function select(i){selected=i;update()}
  tabs.forEach((t,i)=>{t.addEventListener('click',()=>select(i));t.addEventListener('keydown',e=>{let next=i;if(e.key==='ArrowRight')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;e.preventDefault();select(next);tabs[next].focus()})});
- up.addEventListener('click',()=>{if(rank<2){rank++;update()}});down.addEventListener('click',()=>{if(rank>0){rank--;update()}});
+ up.addEventListener('click',()=>changeRank(1));down.addEventListener('click',()=>changeRank(-1));
  const menu=document.querySelector('.menu-toggle'),nav=document.querySelector('#primary-nav');
  function close(){nav.classList.remove('is-open');menu.setAttribute('aria-expanded','false')}
  menu.addEventListener('click',()=>{const open=nav.classList.toggle('is-open');menu.setAttribute('aria-expanded',String(open))});
@@ -179,3 +190,176 @@
 })();
 
 (()=>{const header=document.querySelector('.site-header');function updateHeader(){header.classList.toggle('is-scrolled',scrollY>2)}addEventListener('scroll',updateHeader,{passive:true});updateHeader()})();
+
+// Keep the existing stage and picker positions. The card may grow into the
+// empty surrounding space only when the heading, buttons and class tabs permit.
+function initResponsiveHeroSize(view) {
+  const stage = view.closest('.card-stage');
+  const section = view.closest('.heroes');
+  const heading = section.querySelector('.section-heading');
+  const tabs = section.querySelector('.class-tabs');
+  const desktop = matchMedia('(min-width: 901px)');
+  const header = document.querySelector('.site-header');
+  function fit() {
+    if (!desktop.matches) {
+      view.style.removeProperty('--hero-card-display-height');
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    const base = Math.min(stage.clientHeight, stage.clientWidth * 7 / 5);
+    if (base <= 0) return;
+    const center = (rect.top + rect.bottom) / 2;
+    const gap = Math.max(16, Math.min(24, base * .07));
+    const verticalLimit = 2 * Math.min(center - heading.getBoundingClientRect().bottom - gap,
+      tabs.getBoundingClientRect().top - center - gap);
+    const widthLimit = Math.max(base, (stage.clientWidth - 12) * 7 / 5);
+    // If the existing class picker already reaches the bottom of the dot's
+    // landing viewport, keep the original size. Fade in growth across the
+    // first 8px of remaining room; never push the picker or heading around.
+    const landingBottom = section.getBoundingClientRect().top + innerHeight - header.offsetHeight;
+    const remaining = landingBottom - tabs.getBoundingClientRect().bottom;
+    const growth = .10 * Math.min(1, Math.max(0, remaining / 8));
+    const height = Math.max(base, Math.min(base * (1 + growth), verticalLimit, widthLimit));
+    view.style.setProperty('--hero-card-display-height', height + 'px');
+  }
+  let frame = 0;
+  function schedule() { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); }
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(schedule);
+    [stage, heading, tabs].forEach(el => observer.observe(el));
+  }
+  addEventListener('resize', schedule, {passive:true});
+  if (document.fonts) document.fonts.ready.then(schedule);
+  fit();
+  return schedule;
+}
+
+function initHeroRotation(front, changeRank) {
+  const rotor = front.closest('.hero-card-rotor');
+  const view = rotor.parentElement;
+  const back = rotor.querySelector('.hero-card-back');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const rankThreshold = 720;
+  const jitter = 2; // CSS px; any larger reversal cancels Rank for the whole gesture.
+  let angle = 0;
+  let motion = 0;
+  let target = null;
+  let drag = null;
+
+  function show(degrees) {
+    angle = degrees;
+    rotor.style.transform = 'rotateY(' + angle + 'deg)';
+    const tilt = ((angle + 180) % 360 + 360) % 360 - 180;
+    const showingBack = Math.abs(tilt) > 90;
+    front.setAttribute('aria-hidden', String(showingBack));
+    back.setAttribute('aria-hidden', String(!showingBack));
+    if (view.dataset.rank === '3') {
+      const strength = showingBack ? 0 : .05 + .47 * Math.max(0, Math.sin(2 * Math.abs(tilt) * Math.PI / 180));
+      view.style.setProperty('--foil-opacity', strength.toFixed(3));
+      view.style.setProperty('--foil-shift', (50 + Math.max(-90, Math.min(90, tilt)) * .42).toFixed(1) + '%');
+    } else {
+      view.style.removeProperty('--foil-opacity');
+      view.style.removeProperty('--foil-shift');
+    }
+  }
+
+  function stop() {
+    cancelAnimationFrame(motion);
+    target = null;
+  }
+
+  function settle(to, duration) {
+    stop();
+    if (reduced.matches || Math.abs(to - angle) < 1) {
+      show(to % 360);
+      return;
+    }
+    target = to;
+    const from = angle;
+    const start = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - start) / duration);
+      show(from + (to - from) * (1 - (1 - t) ** 3));
+      if (t < 1) motion = requestAnimationFrame(frame);
+      else { target = null; show(to % 360); }
+    }
+    motion = requestAnimationFrame(frame);
+  }
+
+  function release() {
+    const id = drag?.id;
+    drag = null;
+    view.classList.remove('is-dragging');
+    if (id != null && view.hasPointerCapture(id)) view.releasePointerCapture(id);
+  }
+
+  view.addEventListener('pointerdown', event => {
+    if (drag || !event.isPrimary || event.button !== 0) return;
+    stop();
+    drag = {id: event.pointerId, startX: event.clientX, x: event.clientX,
+      startAngle: angle, lastTime: event.timeStamp, speed: 0,
+      direction: 0, peak: 0, reversed: false, scale: 180 / Math.max(1, view.clientWidth)};
+    view.setPointerCapture(event.pointerId);
+    view.classList.add('is-dragging');
+  });
+  function move(sample) {
+    const dx = sample.clientX - drag.x;
+    if (!dx) return;
+    const displacement = sample.clientX - drag.startX;
+    // Lock the angle-per-pixel ratio once. Retain the original sensitivity
+    // where possible, but let a single horizontal swipe reach 720 degrees
+    // before hitting the edge of a small screen (especially touch devices).
+    if (!drag.direction && Math.abs(displacement) >= jitter) {
+      drag.direction = Math.sign(displacement);
+      const viewport = document.documentElement.clientWidth;
+      const travel = drag.direction < 0 ? drag.startX : viewport - drag.startX;
+      const usableTravel = Math.max(1, travel * .88);
+      drag.scale = Math.max(drag.scale, rankThreshold / usableTravel);
+    }
+    if (drag.direction) {
+      const progress = displacement * drag.direction;
+      drag.peak = Math.max(drag.peak, progress);
+      if (drag.peak - progress > jitter) drag.reversed = true;
+    }
+    const next = drag.startAngle + displacement * drag.scale;
+    const elapsed = Math.max(8, sample.timeStamp - drag.lastTime);
+    drag.speed = .35 * drag.speed + .65 * (next - angle) / elapsed;
+    drag.x = sample.clientX;
+    drag.lastTime = sample.timeStamp;
+    show(next);
+  }
+  view.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id) return;
+    // Account for intermediate samples, so a fast reversal cannot be hidden
+    // by normal browser event coalescing.
+    for (const sample of event.getCoalescedEvents?.() || []) move(sample);
+    move(event);
+  });
+  function finish(event) {
+    if (event.pointerId !== drag?.id) return;
+    const released = event.type === 'pointerup';
+    if (released) move(event);
+    const heldRotation = angle - drag.startAngle;
+    const rankMove = released && drag.direction && !drag.reversed &&
+      Math.abs(heldRotation) >= rankThreshold - 1e-7 ? -drag.direction : 0;
+    const speed = released && event.timeStamp - drag.lastTime < 90 ? drag.speed : 0;
+    release();
+    // Count ONLY rotation while held, never momentum, prior gestures, or a
+    // cancelled pointer. One gesture can change at most one Rank.
+    if (rankMove && changeRank(rankMove)) return;
+    const extra = reduced.matches ? 0 : Math.max(-360, Math.min(360, speed * 160));
+    const face = Math.round((angle + extra) / 180) * 180;
+    settle(face, Math.min(850, 250 + Math.abs(face - angle) * 1.6));
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(type, finish);
+  // No visible flip button: keep the existing front/back action keyboard accessible.
+  view.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    release();
+    const face = Math.round((target ?? angle) / 180);
+    settle((face + 1) * 180, 420);
+  });
+  show(0);
+  return () => { release(); stop(); show(0); };
+}

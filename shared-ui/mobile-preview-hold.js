@@ -64,6 +64,7 @@
       registrations.set(element,show);
     },
     recentTouch:()=>Date.now()<touchUntil,
+    isPreviewHoldTriggered:(pointerId)=>!!(held&&held.triggered&&(pointerId==null||held.pointerId===pointerId)),
     holdMs:HOLD_MS
   };
 })();
