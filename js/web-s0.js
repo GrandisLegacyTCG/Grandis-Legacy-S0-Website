@@ -236,7 +236,8 @@ function initResponsiveHeroSize(view) {
 
 function initHeroRotation(front, changeRank) {
   const rotor = front.closest('.hero-card-rotor');
-  const view = rotor.parentElement;
+  const view = rotor.closest('.hero-card-view');
+  const hoverMedia = matchMedia('(hover: hover) and (pointer: fine)');
   const back = rotor.querySelector('.hero-card-back');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const rankThreshold = 720;
@@ -246,6 +247,66 @@ function initHeroRotation(front, changeRank) {
   let target = null;
   let drag = null;
 
+  let hover = null;
+  let lastMouse = null;
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+  function updateFoil() {
+    if (view.dataset.rank !== '3') {
+      for (const prop of ['--foil-opacity', '--foil-x', '--foil-y']) view.style.removeProperty(prop);
+      return;
+    }
+    const tilt = ((angle + 180) % 360 + 360) % 360 - 180;
+    const horizontal = tilt + (hover?.rxY || 0);
+    const vertical = hover?.rxX || 0;
+    const frontFacing = Math.abs(tilt) <= 90;
+    const oblique = Math.min(90, Math.hypot(horizontal, vertical));
+    const reflected = Math.max(0, Math.sin(2 * oblique * Math.PI / 180));
+    const strength = frontFacing ? .17 + .22 * reflected + (hover ? .08 : 0) : 0;
+    const x = hover ? 50 + hover.nx * 43 : 50 + clamp(tilt, -90, 90) * .48;
+    const y = hover ? 50 + hover.ny * 43 : 100 - x;
+    view.style.setProperty('--foil-opacity', strength.toFixed(3));
+    view.style.setProperty('--foil-x', clamp(x, 0, 100).toFixed(1) + '%');
+    view.style.setProperty('--foil-y', clamp(y, 0, 100).toFixed(1) + '%');
+  }
+
+  function setHover(point) {
+    if (!point || drag || !hoverMedia.matches || reduced.matches) {
+      hover = null;
+      view.classList.remove('is-hovering');
+      for (const prop of ['--hover-x','--hover-y','--hover-scale','--hover-rx','--hover-ry']) view.style.removeProperty(prop);
+      updateFoil();
+      return;
+    }
+    const r = view.getBoundingClientRect();
+    if (!r.width || !r.height || point.x < r.left || point.x > r.right || point.y < r.top || point.y > r.bottom) {
+      setHover(null); return;
+    }
+    const nx = clamp((point.x-r.left)/r.width*2-1,-1,1);
+    const ny = clamp((point.y-r.top)/r.height*2-1,-1,1);
+    const move = Math.min(9, r.width * .04);
+    hover = {nx, ny, rxX: -ny * 9, rxY: nx * 11};
+    view.classList.add('is-hovering');
+    view.style.setProperty('--hover-scale', '1.05');
+    view.style.setProperty('--hover-x', (nx * move).toFixed(2)+'px');
+    view.style.setProperty('--hover-y', (ny * move).toFixed(2)+'px');
+    view.style.setProperty('--hover-rx', hover.rxX.toFixed(2)+'deg');
+    view.style.setProperty('--hover-ry', hover.rxY.toFixed(2)+'deg');
+    updateFoil();
+  }
+
+  function trackHover(event) {
+    if (event.pointerType !== 'mouse') return;
+    lastMouse = {x: event.clientX, y: event.clientY};
+    if (!drag) setHover(lastMouse);
+  }
+  view.addEventListener('pointerenter', trackHover);
+  view.addEventListener('pointermove', trackHover);
+  view.addEventListener('pointerleave', () => {lastMouse = null; if (!drag) setHover(null);});
+  hoverMedia.addEventListener('change', () => setHover(lastMouse));
+  reduced.addEventListener('change', () => setHover(lastMouse));
+  window.addEventListener('blur', () => {lastMouse = null; setHover(null);});
+
   function show(degrees) {
     angle = degrees;
     rotor.style.transform = 'rotateY(' + angle + 'deg)';
@@ -253,19 +314,13 @@ function initHeroRotation(front, changeRank) {
     const showingBack = Math.abs(tilt) > 90;
     front.setAttribute('aria-hidden', String(showingBack));
     back.setAttribute('aria-hidden', String(!showingBack));
-    if (view.dataset.rank === '3') {
-      const strength = showingBack ? 0 : .05 + .47 * Math.max(0, Math.sin(2 * Math.abs(tilt) * Math.PI / 180));
-      view.style.setProperty('--foil-opacity', strength.toFixed(3));
-      view.style.setProperty('--foil-shift', (50 + Math.max(-90, Math.min(90, tilt)) * .42).toFixed(1) + '%');
-    } else {
-      view.style.removeProperty('--foil-opacity');
-      view.style.removeProperty('--foil-shift');
-    }
+    updateFoil();
   }
 
   function stop() {
     cancelAnimationFrame(motion);
     target = null;
+    view.classList.remove('is-settling');
   }
 
   function settle(to, duration) {
@@ -275,13 +330,14 @@ function initHeroRotation(front, changeRank) {
       return;
     }
     target = to;
+    view.classList.add('is-settling');
     const from = angle;
     const start = performance.now();
     function frame(now) {
       const t = Math.min(1, (now - start) / duration);
       show(from + (to - from) * (1 - (1 - t) ** 3));
       if (t < 1) motion = requestAnimationFrame(frame);
-      else { target = null; show(to % 360); }
+      else { target = null; view.classList.remove('is-settling'); show(to % 360); }
     }
     motion = requestAnimationFrame(frame);
   }
@@ -301,6 +357,7 @@ function initHeroRotation(front, changeRank) {
       direction: 0, peak: 0, reversed: false, scale: 180 / Math.max(1, view.clientWidth)};
     view.setPointerCapture(event.pointerId);
     view.classList.add('is-dragging');
+    setHover(null);
   });
   function move(sample) {
     const dx = sample.clientX - drag.x;
@@ -346,7 +403,10 @@ function initHeroRotation(front, changeRank) {
     release();
     // Count ONLY rotation while held, never momentum, prior gestures, or a
     // cancelled pointer. One gesture can change at most one Rank.
-    if (rankMove && changeRank(rankMove)) return;
+    if (event.pointerType === 'mouse' && released) lastMouse = {x: event.clientX, y: event.clientY};
+    else lastMouse = null;
+    if (rankMove && changeRank(rankMove)) { setHover(lastMouse); return; }
+    setHover(lastMouse);
     const extra = reduced.matches ? 0 : Math.max(-360, Math.min(360, speed * 160));
     const face = Math.round((angle + extra) / 180) * 180;
     settle(face, Math.min(850, 250 + Math.abs(face - angle) * 1.6));
@@ -361,5 +421,5 @@ function initHeroRotation(front, changeRank) {
     settle((face + 1) * 180, 420);
   });
   show(0);
-  return () => { release(); stop(); show(0); };
+  return () => { release(); stop(); show(0); setHover(lastMouse); };
 }

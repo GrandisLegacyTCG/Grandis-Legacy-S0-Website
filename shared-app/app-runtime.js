@@ -1090,7 +1090,11 @@ function deckFormationHtml(side){
   laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+cardArtwork.first(art(id))+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="engine/assets/lobby/Swap.png" alt="" aria-hidden="true"></button>')}});
   return '<div class="gl-lobby-formation">'+parts.join('')+'</div><div class="gl-lobby-rank-control" data-lobby-rank-side="'+esc(side)+'"><button type="button" data-lobby-rank-delta="-1" data-lobby-rank-side="'+esc(side)+'" aria-label="Previous rank">‹</button><strong>RANK '+['I','II','III'][Math.max(1,Math.min(3,Number(view.rank||1)))-1]+'</strong><button type="button" data-lobby-rank-delta="1" data-lobby-rank-side="'+esc(side)+'" aria-label="Next rank">›</button></div>';
 }
+function syncBrowserTabTitle(){
+  document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';
+}
 function renderLobby(){
+  syncBrowserTabTitle();
   syncS0MusicForGameState();
   if(!lobbyIsOpen){lobbyOverlay.classList.remove('open');return}
   lobbyOverlay.classList.add('open');appRoot?.classList.add('gl-lobby-hidden');
@@ -1221,7 +1225,7 @@ async function startMatchFromLobby(){
   glStartingLobby=false;if(start)start.disabled=false;
   if(!lobbyIsOpen)return;
   lobbyErrorText='';syncS0MusicForGameState();const r=E().prepareLocalMatch?.();if(!r?.ok){lobbyErrorText=r?.error||'Could not start match.';renderLobby();return}
-  resetPresentationState();lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();syncS0MusicForGameState();
+  resetPresentationState();lobbyIsOpen=false;syncBrowserTabTitle();lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();syncS0MusicForGameState();
 }
 function beginOpeningPresentation(){
   if(openingPresentationActive||!openingCoinWinner||(openingChosenOrder!=='FIRST'&&openingChosenOrder!=='SECOND')||!coinOverlay.classList.contains('open'))return false;
@@ -4065,13 +4069,13 @@ function returnToHandSearchSessionKey(s,p){
       [c.card_id||'',c.deck_index??c.discard_index??c.hand_index??-1])
   });
 }
-let handSpotlightFrame=0,handSpotlightSignature='';
+let handSpotlightFrame=0,handSpotlightSignature='',lastCollectionHandTop=NaN;
 function resetReturnToHandSearchDisplay(){
   glHandSearchSessionKey='';
   choiceOverlay.classList.remove('gl-choice-to-hand');
   document.body.classList.remove('gl-choice-to-hand-active');
   if(handSpotlightFrame)cancelAnimationFrame(handSpotlightFrame);
-  handSpotlightFrame=0;handSpotlightSignature='';
+  handSpotlightFrame=0;handSpotlightSignature='';lastCollectionHandTop=NaN;
   choiceHandWindow.querySelector('.gl-hand-mask-cards').replaceChildren();
 }
 function handSearchArtwork(){
@@ -4117,7 +4121,10 @@ function watchHandSpotlight(){
     if(!choiceOverlay.classList.contains('open')||!choiceOverlay.classList.contains('gl-choice-to-hand'))return;
     positionReturnToHandSearch();
     const panel=choiceOverlay.querySelector('.choice-panel'),edge=parseFloat(choiceOverlay.style.getPropertyValue('--gl-choice-hand-y'));
-    if(panel.offsetTop+panel.offsetHeight>edge-2)fitCollectionPopup();
+    // Hand cards can shift without a viewport resize. Re-center the popup
+    // within the new upper band, not only after a collision with the Hand.
+    if(panel.offsetTop+panel.offsetHeight>edge-2||
+       (Number.isFinite(edge)&&Math.abs(edge-lastCollectionHandTop)>2))fitCollectionPopup();
     handSpotlightFrame=requestAnimationFrame(tick);
   };
   handSpotlightFrame=requestAnimationFrame(tick);
@@ -4206,10 +4213,17 @@ function fitCollectionPopup(){
   const targetRowHeight=visibleRowCount?rows[visibleRowCount-1]:0;
   set(grid,'max-height',Math.max(1,Math.min(maxGridH,Math.ceil(targetRowHeight+1)))+'px');
   const panelH=panel.offsetHeight;
-  set(choiceOverlay,'padding-top',(rows.length<=1?Math.max(top,Math.floor((top+bottom-panelH)/2)):top)+'px');
+  // RC44 v10: all collection heights (one or two rows) share the same
+  // vertical center of the SAFE band above Hand. Two-row popups no longer
+  // stick to the screen's top edge. Keep the measured Hand clearance and
+  // capped two-row internal scroll rather than translating the panel.
+  const centeredTop=Math.max(top,Math.floor((top+bottom-panelH)/2));
+  set(choiceOverlay,'padding-top',centeredTop+'px');
+  lastCollectionHandTop=handTop;
   choiceOverlay.dataset.collectionColumns=String(cols);
 }
 function resetCollectionPopup(){
+  lastCollectionHandTop=NaN;
   choiceOverlay.classList.remove('gl-collection-popup');delete choiceOverlay.dataset.collectionColumns;
   for(const k of ['align-items','padding-top','padding-bottom'])choiceOverlay.style.removeProperty(k);
   const panel=choiceOverlay.querySelector('.choice-panel'),body=panel.querySelector('.choice-body');
