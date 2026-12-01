@@ -1,11 +1,11 @@
-/* RC42 universal face-up artwork loader, adapted from Deck Builder v1.68.
+/* RC45 universal face-up artwork loader, adapted from Deck Builder v1.68.
  * Embedded, exact-card miniatures -> bounded offscreen load/decode -> full face.
  * UI only: never reads a deck, opponent hand, game state or AI decision data.
  * Works offline (file://) and HTTP. The only inputs are explicit image sources.
  */
 (function(root){
   'use strict';
-  const thumbs=root.GL_RC42_CARD_THUMBNAILS||{}, versions=root.GL_RC42_CARD_ART_VERSIONS||{};
+  const thumbs=root.GL_RC45_CARD_THUMBNAILS||{}, versions=root.GL_RC45_CARD_ART_VERSIONS||{};
   const ids=Object.keys(thumbs), reverse=new Map(ids.map(id=>[thumbs[id],id]));
   const pattern=/(?:^|\/)card-art\/(S0-[A-Z0-9-]+)\.webp(?:[?#]|$)/i;
   const states=new WeakMap(), jobs=new Map(), thumbsReady=new Map(), attached=new WeakSet();

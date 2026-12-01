@@ -2500,11 +2500,6 @@ html.gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-chain-
 }
 
 /* ========================================================================== */
-/* Mobile picker sizing is independent of Website header navigation. */
-@media (pointer:coarse) and (max-width:1350px){
-  html.gl-mobile-landscape-lobby .gl-lobby-picker{grid-template-columns:minmax(0,1fr) 122px!important}
-  html.gl-mobile-landscape-lobby .gl-lobby-desktop-import{display:block!important}
-}
 /* RC41 N08: all card previews use the SAME Hero preview footprint, anchored
    once to lower-right of the rotated, 1600x747 logical gameplay battlefield.
    5px bottom aligns with Surrender button baseline (sidebar bottom padding).
@@ -2529,14 +2524,8 @@ html.gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) :is(
 .played-public-pickup small{display:block;margin-top:5px;font-size:9px;line-height:1.25;color:#d7e5ef;overflow-wrap:anywhere}
 
 
-/* RC41 Mobile Hotfix (2026-11-20): animated cards live in viewport-fixed
-   portals, outside the rotated .app. The CSS individual rotate property keeps
-   the same +90deg orientation as the logical portrait battlefield. Movement
-   uses independent translate/left/top, never transform translations that would
-   be accidentally rotated with the card. Desktop/mobile landscape unchanged. */
-html.gl-mobile-gameplay-stage.gl-stage-portrait:not(.gl-mobile-landscape-stage) .gl-flying-card{
-  rotate:90deg!important;transform-origin:center center!important;
-}
+/* RC45 card flights: explicit transform owns screen orientation; no duplicate CSS rotation. */
+.gl-flying-card{transform-origin:center center;}
 
 /* Face-up Hand uses the bundled true-art thumbnail; no back placeholder. */
 
@@ -3585,23 +3574,4 @@ html[data-gl-platform] .attachment-card.left > .attachment-turn{
   left:-4px!important;right:auto!important;top:-4px!important;bottom:auto!important;
 }
 
-/* RC44 touch consistency UI36: tablet cards use available lane space. The
- * shared phone stage remains unchanged, and the Hero/Attachment positions
- * follow the actual Hero face rather than the width of a wide tablet lane. */
-html[data-gl-form-factor="tablet"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage){
-  --hero-w:min(calc(var(--hero-base-w) * 1.27),calc(var(--hero-layout-w) * 1.16));
-  --hero-h:calc(var(--hero-w) / var(--hero-ratio));
-  --attach-w:calc(var(--hero-layout-w) * .77);
-  --attach-h:calc(var(--hero-layout-h) * .77);
-  --hand-w:calc(var(--hero-base-w) * .80);
-  --hand-h:calc(var(--hero-base-h) * .80);
-}
-html[data-gl-form-factor="tablet"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
-  top:calc(var(--hero-layout-h) * .03 + 5px + var(--hero-h) * .20)!important;
-}
-html[data-gl-form-factor="tablet"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
-  left:calc(50% - var(--hero-w) * .5 - var(--attach-w) * .56)!important;
-}
-html[data-gl-form-factor="tablet"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.right{
-  right:calc(50% - var(--hero-w) * .5 - var(--attach-w) * .56)!important;
-}
+

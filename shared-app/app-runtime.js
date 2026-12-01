@@ -21,6 +21,36 @@ const activeStage=document.querySelector('.active-card-stage');
 const turnBox=document.querySelector('.sidebar > .sidebox:first-child');
 const battleLogPanel=document.getElementById('battleLogPanel');
 const appRoot=document.querySelector('.app');
+const phonePrototype=()=>window.GL_PLATFORM?.isTouch?.()===true; // shared phone/tablet review profile
+// Keep the same sidebar DOM (history, sound, timer and live card state).
+// The overlay owns no gameplay state and does not reflow the field.
+const phoneSidebarToggle=document.createElement('button');
+phoneSidebarToggle.type='button';phoneSidebarToggle.className='gl-phone-sidebar-toggle';
+phoneSidebarToggle.textContent='☰';phoneSidebarToggle.setAttribute('aria-label','Open match sidebar');
+phoneSidebarToggle.setAttribute('aria-expanded','false');
+const phoneSidebarClose=document.createElement('button');
+phoneSidebarClose.type='button';phoneSidebarClose.className='gl-phone-sidebar-close';
+phoneSidebarClose.textContent='×';phoneSidebarClose.setAttribute('aria-label','Close match sidebar');
+const phoneFullscreenButton=document.createElement('button');
+phoneFullscreenButton.type='button';phoneFullscreenButton.className='gl-phone-fullscreen';phoneFullscreenButton.hidden=true;
+phoneFullscreenButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';phoneFullscreenButton.setAttribute('aria-label','Enter fullscreen');phoneFullscreenButton.title='Enter fullscreen';
+const phoneAbilityOverlay=document.createElement('div');phoneAbilityOverlay.className='gl-phone-ability-overlay';
+function abilityConfirmationMarkup(titleId,extraClass=''){
+  return '<section class="gl-phone-ability-panel '+extraClass+'" role="dialog" aria-modal="true" aria-labelledby="'+titleId+'"><header><h2 id="'+titleId+'"></h2><div class="gl-phone-ability-kind"></div></header><div class="gl-phone-ability-body"><img alt=""><div class="gl-phone-ability-copy"><p class="gl-phone-ability-description"></p><p class="gl-phone-ability-question"></p></div></div><footer class="gl-phone-ability-actions"><button type="button" class="gl-phone-ability-no">NO</button><button type="button" class="gl-phone-ability-yes">YES</button></footer></section>';
+}
+phoneAbilityOverlay.innerHTML=abilityConfirmationMarkup('glPhoneAbilityTitle');
+let phoneAbilityConfirmation=null;
+// A non-blocking view of the existing Response Window. It has no independent
+// choice state. PASS lives in the original phase action, not this notification.
+const touchResponseOverlay=document.createElement('div');touchResponseOverlay.className='gl-touch-response-overlay';
+touchResponseOverlay.innerHTML='<section class="gl-touch-response-panel" role="region" aria-label="Response Window"><div class="gl-touch-response-body"><div class="gl-touch-response-content"><img alt="" hidden><div class="gl-touch-response-copy"><h2></h2><strong class="gl-touch-response-damage"></strong><p class="gl-touch-response-modifier" hidden></p><p class="gl-touch-response-effect"></p></div></div></div></section>';
+let touchResponseKey='',touchResponseSignature='';
+
+if(phonePrototype()){
+  sidebar.id=sidebar.id||'glMatchSidebar';phoneSidebarToggle.setAttribute('aria-controls',sidebar.id);
+  nextBtn.parentElement.appendChild(phoneSidebarToggle);sidebar.append(phoneFullscreenButton,phoneSidebarClose);
+}
+document.body.append(phoneAbilityOverlay,touchResponseOverlay);
 const soundBtn=document.getElementById('glSoundButton');
 const soundControl=document.getElementById('glSoundControl');
 const soundPanel=document.getElementById('glSoundPanel');
@@ -34,6 +64,7 @@ const focusDimmer=document.createElement('div');focusDimmer.className='gl-focus-
 const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');BF.appendChild(responseRouteGuide);
 const centerFocusBackdrop=document.createElement('div');centerFocusBackdrop.className='gl-center-focus-backdrop';centerFocusBackdrop.setAttribute('aria-hidden','true');document.body.appendChild(centerFocusBackdrop);
 const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);
+centerChoiceStage.insertAdjacentHTML('beforeend',abilityConfirmationMarkup('glStonebloodAbilityTitle','gl-stoneblood-panel'));
 const battlefieldHoverPreview=document.createElement('div');battlefieldHoverPreview.className='gl-battlefield-hover-preview';battlefieldHoverPreview.setAttribute('aria-hidden','true');const battlefieldHoverImg=document.createElement('img');battlefieldHoverPreview.appendChild(battlefieldHoverImg);document.body.appendChild(battlefieldHoverPreview);
 const matchTimer=document.getElementById('matchTimer');
 const swapLayer=document.createElement('div');swapLayer.className='gl-swap-layer';BF.appendChild(swapLayer);
@@ -233,6 +264,18 @@ function getStatusName(x){try{return E().getStatusLabel(x)||x?.name||x?.status||
 function isPrecommitCancelable(s){const p=s?.pending;if(!p||s?.responseWindow)return false;return ['warp_scroll_selection','source_selection','target_selection','scouting_target_selection','exact_two_target_selection','double_casting_target_selection','mana_spend_choice','mana_shard_payment_choice','optional_magical_surge','status_removal_choice','tribute_target','racial_target_selection','hero_ability_target_selection','legacy_cost_selection','legacy_hero_target_selection','manual_reposition'].includes(p.type);}
 function pendingOwner(p){return p&&(p.decision_side||p.response_owner||p.side||p.source_side||(p.type==='hand_limit_discard'?'PLAYER':null));}
 function isDirectHandCardSearch(p){return !!(p&&p.type==='card_search_choice'&&p.zone==='hand'&&['source_exp','discard_then_draw_three'].includes(p.resolve_to));}
+// A committed Relentless Leveling has its own engine-provided candidates and
+// fixed host. Ordinary Reform Tribute legality must not be substituted.
+function relentlessTributeDropTarget(s,index,cardId){
+  const p=s?.pending;
+  if(!s||s.gameOver||s.turn!=='PLAYER'||s.responseWindow||!p||
+     p.source_card_id!=='S0-EVT-004'||!isDirectHandCardSearch(p)||p.resolve_to!=='source_exp'||
+     pendingOwner(p)!=='PLAYER'||p.multi_select||s.playerHand?.[index]!==cardId)return null;
+  const side=p.host_side||p.source_side||p.side,lane=p.host_lane||p.source_lane;
+  if(side!=='PLAYER'||!lane||!sideHeroes(s,side)?.[lane])return null;
+  const choiceIndex=(p.candidates||[]).findIndex(x=>Number.isInteger(x.hand_index)&&x.hand_index===index&&x.card_id===cardId);
+  return choiceIndex<0?null:{side,lane,choiceIndex,commitToken:p.commit_token||null};
+}
 function selectedChoiceIndex(p){if(p?.selected_index==null)return null;const n=Number(p.selected_index);return Number.isInteger(n)&&n>=0?n:null;}
 function discardSelectionState(p,handIndex){
   if(!p)return{selected:false,index:-1};
@@ -281,6 +324,163 @@ function bindPreview(img){
 /* Hover cards are temporary read-only previews: only the currently hovered
    card may be visible, and its portal must sit above all battlefield, sidebar,
    Active Card, status, and inspection layers. No gameplay state is changed. */
+function phoneSidebarOpen(){return appRoot.classList.contains('gl-phone-sidebar-open');}
+function setPhoneSidebar(open){
+  if(!phonePrototype())return;
+  appRoot.classList.toggle('gl-phone-sidebar-open',!!open);
+  sidebar.inert=!open;sidebar.setAttribute('aria-hidden',String(!open));
+  phoneSidebarToggle.setAttribute('aria-expanded',String(!!open));
+  if(open){hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();}
+  else{
+    sidebar.classList.remove('history-open','battlelog-open');
+    if(soundPanel)soundPanel.hidden=true;
+    soundBtn?.setAttribute('aria-expanded','false');
+    hideSidebarHoverPreview();
+  }
+}
+function phonePreviewSourceVisible(img){
+  return !!(img?.isConnected&&!img.closest('.gl-presentation-hidden,.gl-draw-reservation-slot,.gl-blind-shard-layout')&&cardArtwork.original(img));
+}
+function phoneBlockingOverlay(ignoreAbility=false){return (!ignoreAbility&&phoneAbilityOverlay.classList.contains('open'))||!!document.querySelector('.gl-lobby-overlay.open,.gl-coin-overlay.open,.gl-result-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-progression-overlay.open,.gl-touch-action-popup.open:not(.gl-action-guiding)');}
+function phoneFullscreenSupported(){
+  const root=document.documentElement;
+  return (typeof root.requestFullscreen==='function'&&document.fullscreenEnabled!==false)||
+    (typeof root.webkitRequestFullscreen==='function'&&document.webkitFullscreenEnabled!==false);
+}
+function syncPhoneFullscreenButton(){
+  if(!phonePrototype())return;
+  const show=phoneFullscreenSupported()&&!document.fullscreenElement&&!document.webkitFullscreenElement;
+  phoneFullscreenButton.hidden=!show;sidebar.classList.toggle('gl-phone-can-fullscreen',show);
+}
+function phoneAbilityContext(s,lane){
+  const h=sideHeroes(s,'PLAYER')?.[lane];
+  return JSON.stringify([s?.turn,s?.phase,s?.round,s?.turnNumber,s?.gameOver,heroImageId(h),s?.pending||null,s?.responseWindow||null]);
+}
+function closePhoneAbilityConfirmation(restoreFocus=false){
+  const old=phoneAbilityConfirmation;phoneAbilityConfirmation=null;phoneAbilityOverlay.classList.remove('open');
+  if(restoreFocus&&old?.button?.isConnected)old.button.focus({preventScroll:true});
+}
+function phoneAbilityStillCurrent(s=st()){
+  const c=phoneAbilityConfirmation;
+  return !!(c&&s&&!s.gameOver&&!lobbyIsOpen&&c.button.isConnected&&!c.button.disabled&&
+    phoneAbilityContext(s,c.lane)===c.context&&!phoneBlockingOverlay(true));
+}
+// Presentation-only: omit an already-satisfied activation-phase prefix.
+// Preserve effect duration, cost, target conditions and non-phase triggers.
+function compactAbilityDescription(text){
+  const original=String(text||'').trim();
+  const compact=original.replace(/^During (?:your |the |this )?(?:Draw|Deploy|Battle|Reform|End) Phase,\s*(?:you may\s+)?/i,'');
+  return compact===original||!compact?original:compact.charAt(0).toUpperCase()+compact.slice(1);
+}
+function openPhoneAbilityConfirmation(button,action,hero,lane){
+  const s=st();if(!s||s.gameOver||phoneBlockingOverlay()||phoneAbilityConfirmation||button.disabled)return;
+  hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
+  const kind=action.kind==='racial'?'Racial Trait':'Class Ability';
+  const description=action.tooltip||heroActionHelp(action.kind,hero)||'Review the ability on this Hero card before activating it.';
+  phoneAbilityConfirmation={button,action,lane,context:phoneAbilityContext(s,lane)};
+  phoneAbilityOverlay.querySelector('h2').textContent=action.label;
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent=kind;
+  const image=phoneAbilityOverlay.querySelector('img');setCardArtwork(image,art(heroImageId(hero)));image.alt=cv(heroImageId(hero))?.name||'Hero card';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(description);
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-question').textContent='Activate '+action.label+'?';
+  phoneAbilityOverlay.classList.add('open');
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
+}
+function confirmPhoneAbility(){
+  if(!phoneAbilityStillCurrent()){closePhoneAbilityConfirmation();return;}
+  const c=phoneAbilityConfirmation,s=st();
+  // Refresh the legal action list before using the original intent. A removed
+  // or changed button cannot commit a stale choice or response index.
+  const laneEl=uiLaneElement('PLAYER',c.lane);
+  if(!laneEl){closePhoneAbilityConfirmation();return;}
+  renderHeroActions(laneEl,'PLAYER',c.lane,s);
+  if(!phoneAbilityStillCurrent(st())){closePhoneAbilityConfirmation();return;}
+  closePhoneAbilityConfirmation();c.action.fn();
+}
+function initPhoneOverlayControls(){
+  if(phonePrototype()){
+  setPhoneSidebar(false);
+  phoneSidebarToggle.addEventListener('click',()=>{if(!phoneBlockingOverlay()&&!phoneSidebarOpen())setPhoneSidebar(true);});
+  phoneSidebarClose.addEventListener('click',()=>setPhoneSidebar(false));
+  phoneFullscreenButton.addEventListener('click',()=>requestPhoneMatchFullscreen());
+  document.addEventListener('fullscreenchange',syncPhoneFullscreenButton);
+  document.addEventListener('webkitfullscreenchange',syncPhoneFullscreenButton);
+  syncPhoneFullscreenButton();
+  }
+  // Drag controller owns legality; hide the read-only preview on drag start.
+  window.addEventListener('gl-phone-hand-drag-start',hideBattlefieldHoverPreview);
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-no').onclick=()=>closePhoneAbilityConfirmation(true);
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-yes').onclick=confirmPhoneAbility;
+  phoneAbilityOverlay.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePhoneAbilityConfirmation(true);}
+    if(e.key==='Tab'){
+      const buttons=[...phoneAbilityOverlay.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);
+      e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus();
+    }
+  });
+}
+function touchResponseWindowKey(s){
+  const rw=s?.responseWindow;
+  if(!rw||rw.response_owner!=='PLAYER'||s.gameOver)return '';
+  return JSON.stringify([rw.response_window_token||rw.commit_token||rw.card_played_chain_id||'',rw.kind,rw.card_id,rw.ability_id,rw.source_side,rw.source_lane,rw.target_side,rw.target_lane,rw.damage,rw.card_played_chain_target_step,s.round,s.phase,rw.options||[]]);
+}
+function closeTouchResponse(){
+  touchResponseKey='';touchResponseSignature='';touchResponseOverlay.classList.remove('open');
+  document.body.classList.remove('gl-touch-response-active');
+  document.querySelectorAll('.gl-combat-card.gl-response-duplicate').forEach(el=>el.classList.remove('gl-response-duplicate'));
+}
+function renderTouchResponse(s){
+  const key=touchResponseWindowKey(s);
+  // Payment, source selection, mandatory choices, Review, Lobby and other
+  // existing dialogs own their own controls. Restore this view when their
+  // original Response Window resumes, never create a new window.
+  if(!key||lobbyIsOpen||uiResponseSourceChoice||phoneBlockingOverlay()||
+     (s.pending&&s.pending.type!=='response_window')||!primary.classList.contains('gl-pass')||primary.disabled){closeTouchResponse();return;}
+  const rw=s.responseWindow;
+  // A missing presentation row must never remove the only legal PASS control.
+  const view=E()?.getResponsePresentation?.();
+  const info=view&&view.card_id===rw.card_id?view:{card_id:rw.card_id,name:rw.ability_name||cv(rw.card_id)?.name||'Incoming action',effect:'Review the incoming card.',damage:null,damage_type:''};
+  const sig=JSON.stringify(info);
+  if(key!==touchResponseKey||sig!==touchResponseSignature){
+    touchResponseKey=key;touchResponseSignature=sig;
+    const img=touchResponseOverlay.querySelector('img');img.alt=info.name||'Incoming card';img.hidden=!phonePrototype()||!info.card_id;if(!img.hidden)setCardArtwork(img,art(info.card_id));
+    touchResponseOverlay.querySelector('h2').textContent=info.name||'Incoming card';
+    const damage=touchResponseOverlay.querySelector('.gl-touch-response-damage');
+    damage.hidden=info.damage==null;damage.textContent=info.damage==null?'':(info.damage_summary||[info.damage,info.damage_type,'Damage'].filter(x=>x!==undefined&&x!==null&&x!=='').join(' '));
+    const modifier=touchResponseOverlay.querySelector('.gl-touch-response-modifier');modifier.textContent=info.modifier||'';modifier.hidden=!info.modifier;
+    const copy=touchResponseOverlay.querySelector('.gl-touch-response-effect');copy.textContent=info.effect||'';copy.hidden=!info.effect;copy.parentElement.scrollTop=0;
+
+  }
+  const rect=phonePrototype()?uiLayoutRect:uiRect;
+  const field=rect(BF),phase=rect(BF.querySelector('.phase'));
+  if(!field||!phase||field.width<=0||phase.top<=field.top){closeTouchResponse();return;}
+  const touch=phonePrototype();
+  const inset=touch?8:Math.min(60,Math.max(8,(phase.top-field.top)*.14));
+  const band=Math.max(0,phase.top-field.top-inset-8);
+  const screenW=touch?uiLayoutRect(appRoot).width:uiViewportSize().width;
+  const w=touch?Math.min(screenW-16,field.width*.76,1180):Math.min(screenW-16,640,screenW*.62);
+  const x=(screenW-w)/2;
+  touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
+  touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
+  touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
+  touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
+  touchResponseOverlay.classList.add('open');document.body.classList.add('gl-touch-response-active');
+  // Hide only the duplicated incoming card face, not its underlying action or arrow.
+  document.querySelectorAll('.gl-combat-card[data-response-card-id]').forEach(el=>el.classList.toggle('gl-response-duplicate',
+    !!info.card_id&&el.dataset.responseCardId===info.card_id&&el.dataset.responseSourceSide===String(rw.source_side||'')&&
+    (!rw.source_lane||el.dataset.responseSourceLane===String(rw.source_lane))));
+}
+function syncPhoneOverlays(){
+  if(phoneAbilityConfirmation&&!phoneAbilityStillCurrent())closePhoneAbilityConfirmation();
+  if(!phonePrototype())return;
+  if(phoneBlockingOverlay()){
+    if(battlefieldHoverSource&&(!choiceOverlay.classList.contains('gl-choice-to-hand')||!battlefieldHoverSource.closest('.hand.bottom')))hideBattlefieldHoverPreview();
+    if(sidebarHoverSource)hideSidebarHoverPreview();
+    return;
+  }
+  if(battlefieldHoverSource&&(!phonePreviewSourceVisible(battlefieldHoverSource)||cardArtwork.original(battlefieldHoverSource)!==battlefieldHoverGeometry?.src))hideBattlefieldHoverPreview();
+  if(sidebarHoverSource&&!phonePreviewSourceVisible(sidebarHoverSource))hideSidebarHoverPreview();
+}
 function promoteTemporaryCardPreview(active){
   [battlefieldHoverPreview,sidebarHoverPreview,modalHoverPreview].forEach(layer=>{
     if(layer===active)return;
@@ -301,8 +501,8 @@ function hasUnifiedMobilePreviewStage(){
 }
 // A single touch gesture is shared by Battlefield, Hand, Mana, and card choices.
 // Desktop mouse hover and double-click behavior is deliberately untouched.
-function registerMobileCardHold(el,show){window.GL_MOBILE_PREVIEW_HOLD?.bind(el,show)}
-function previewMouseEvent(e){return e?.pointerType ? e.pointerType==='mouse' : !e?.sourceCapabilities?.firesTouchEvents && !window.GL_MOBILE_PREVIEW_HOLD?.recentTouch?.();}
+function registerMobileCardHold(el,show,tap){window.GL_MOBILE_PREVIEW_HOLD?.bind(el,show,tap)}
+function previewMouseEvent(e){if(phonePrototype()&&window.GL_MOBILE_PREVIEW_HOLD?.recentTouch?.()&&e?.sourceCapabilities?.firesTouchEvents)return false;return e?.pointerType ? e.pointerType==='mouse' : !e?.sourceCapabilities?.firesTouchEvents && !window.GL_MOBILE_PREVIEW_HOLD?.recentTouch?.();}
 function isRotatedMobileGameplay(){
   return hasUnifiedMobilePreviewStage()&&document.documentElement.classList.contains('gl-stage-portrait');
 }
@@ -416,6 +616,27 @@ function placeMobileBattlefieldPreview(kind,anchor,layer){
   normalizeRotatedMobilePreview(layer);
   const met=mobilePreviewMetrics(true),ar=mobilePopupLogicalRect(anchor);
   if(!ar)return false;
+  // Touchscreen diagonal mirror: opposite corner from the owner's Hand.
+  // Player -> upper-left; opponent -> lower-right, using the complete stage edge.
+  if(phonePrototype()&&layer===battlefieldHoverPreview){
+    const opponent=kind==='opponentShard'||!!anchor.closest('.opponent-field,.hand.top');
+    const phase=mobilePopupLogicalRect(BF.querySelector('.phase'));
+    const W=met.logicalW,H=met.logicalH;
+    // The initial Mirror prototype used a 10-logical-pixel gap at each end
+    // of its half-field. Keep that original size reference, not the R2 size.
+    // New corner margin is 6 actual CSS pixels (stage transforms only once).
+    const scale=Math.max(.001,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale'))||1);
+    const g=6/scale;
+    const half=Math.max(1,Math.min(phase?.top??H/2,H-(phase?.bottom??H/2))-20);
+    const width=Math.max(1,Math.min(half*1.50*5/7,W-2*g,(H-2*g)*5/7));
+    const h=width*7/5,x=opponent?W-g-width:g,y=opponent?H-g-h:g;
+    layer.style.setProperty('--gl-field-preview-x',x+'px');
+    layer.style.setProperty('--gl-field-preview-y',y+'px');
+    layer.style.setProperty('--gl-field-preview-width',width+'px');
+    layer.style.setProperty('--gl-field-preview-height',h+'px');
+    layer.dataset.glPhoneDock=opponent?'bottom-right':'top-left';
+    return true;
+  }
   const dock=mobilePreviewPlacement(met.logicalW-met.width-met.gap,
     (met.logicalH-met.height)/2,met);
   const hero=kind==='hero',mana=kind==='shard'||kind==='opponentShard',hand=kind==='hand';
@@ -450,6 +671,10 @@ function keepMobilePopupPreviewBriefly(){
   mobilePopupPreviewTimer=setTimeout(()=>{
     if(hasUnifiedMobilePreviewStage())hideModalHoverPreview();
   },1600);
+}
+function cardFlightTransform(extra=''){
+  const base=isRotatedMobileGameplay()?'rotate(90deg)':'';
+  return [base,extra].filter(Boolean).join(' ')||'none';
 }
 function mobileFlightRect(rect){
   if(!rect)return null;
@@ -502,11 +727,20 @@ function placeBattlefieldHoverPreview(kind,anchor){
 }
 function bindBattlefieldPreview(img,kind,anchor){
   if(!img)return;const key='glBattlefieldPreview'+String(kind||'card');if(img.dataset[key]==='1')return;img.dataset[key]='1';
-  const show=()=>{if(backgroundPreviewSuppressed(anchor||img))return;promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;battlefieldHoverGeometry={kind,anchor:anchor||img};battlefieldHoverPreview.classList.toggle('is-hero',kind==='hero');setCardArtwork(battlefieldHoverImg,cardArtwork.original(img));placeBattlefieldHoverPreview(kind,anchor||img);battlefieldHoverPreview.classList.add('open');battlefieldHoverPreview.setAttribute('aria-hidden','false')};
+  const show=()=>{if(backgroundPreviewSuppressed(anchor||img)||(phonePrototype()&&(!phonePreviewSourceVisible(img)||phoneSidebarOpen())))return;promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;battlefieldHoverGeometry={kind,anchor:anchor||img,src:cardArtwork.original(img)};battlefieldHoverPreview.classList.toggle('is-hero',kind==='hero');setCardArtwork(battlefieldHoverImg,cardArtwork.original(img));placeBattlefieldHoverPreview(kind,anchor||img);battlefieldHoverPreview.classList.add('open');battlefieldHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('pointerenter',e=>{if(previewMouseEvent(e))show()});
   img.addEventListener('pointermove',e=>{if(previewMouseEvent(e)&&battlefieldHoverSource===img&&!backgroundPreviewSuppressed(anchor||img))placeBattlefieldHoverPreview(kind,anchor||img)});
   img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e)&&battlefieldHoverSource===img)hideBattlefieldHoverPreview()});
-  registerMobileCardHold(img,show);
+  registerMobileCardHold(img,show,()=>{
+    // A mandatory Hero/Shard selection still needs its original click handler.
+    // Hold remains available to inspect such a card without selecting it.
+    if(!phonePrototype()||!phonePreviewSourceVisible(img)||(phoneBlockingOverlay()&&!(kind==='hand'&&choiceOverlay.classList.contains('gl-choice-to-hand'))))return;
+    const target=anchor||img;
+    if((kind==='hero'&&typeof target.onclick==='function')||
+       ((kind==='shard'||kind==='opponentShard')&&typeof target.onclick==='function'))return;
+    if(battlefieldHoverSource===img&&battlefieldHoverPreview.classList.contains('open'))hideBattlefieldHoverPreview();
+    else show();
+  });
 }
 function formatMatchTime(ms){const total=Math.max(0,Math.floor(Number(ms||0)/1000)),m=Math.floor(total/60),sec=total%60;return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
 function updateMatchTimer(){if(!matchTimer)return;const elapsed=matchStartedAt?(matchStoppedElapsed||Date.now()-matchStartedAt):0;matchTimer.textContent=formatMatchTime(elapsed);matchTimer.setAttribute('aria-label','Match time '+matchTimer.textContent)}
@@ -649,11 +883,15 @@ function placeModalHoverPreview(anchor){
 }
 function bindModalPreview(img){
   if(!img||img.dataset.glModalPreviewBound==='1')return;img.dataset.glModalPreviewBound='1';
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;modalHoverSource=img;modalHoverPreview.classList.remove('is-context-hero');setCardArtwork(modalHoverImg,cardArtwork.original(img));placeModalHoverPreview(img);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
+  const show=()=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;modalHoverPreview.classList.remove('is-context-hero');setCardArtwork(modalHoverImg,(phonePrototype()?art(img.dataset.glChoiceCardId):null)||cardArtwork.original(img));placeModalHoverPreview(img);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('pointerenter',e=>{if(previewMouseEvent(e))show()});
   img.addEventListener('pointermove',e=>{if(previewMouseEvent(e)&&!backgroundPreviewSuppressed(img))placeModalHoverPreview(img)});
   img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e))hideModalHoverPreview()});
-  registerMobileCardHold(img,show);
+  registerMobileCardHold(img,show,()=>toggleChoiceImagePreview(img,show));
+}
+function toggleChoiceImagePreview(img,show){
+  if(!phonePrototype()||!phonePreviewSourceVisible(img)||!img.closest('.gl-vsai-choice-overlay.open'))return;
+  if(modalHoverSource===img&&modalHoverPreview.classList.contains('open'))hideModalHoverPreview();else show();
 }
 function placeContextualModalHoverPreview(anchor,compactHero){
   if(!anchor||!modalHoverPreview)return;
@@ -769,18 +1007,19 @@ function bindClassChoiceHoverPreview(card,cardId,explicitArt=null){
 function bindContextualModalPreview(img,cardId){
   if(!img||img.dataset.glContextModalPreviewBound==='1')return;img.dataset.glContextModalPreviewBound='1';
   const v=cv(cardId),family=String(v?.family||v?.type||'').toLowerCase(),compactHero=/hero|legacy/.test(family)||/-(H\d{3}|L\d{3}|LEG)/i.test(String(cardId||''));
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;setCardArtwork(modalHoverImg,cardArtwork.original(img));placeContextualModalHoverPreview(img,compactHero);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
+  const show=()=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;setCardArtwork(modalHoverImg,phonePrototype()&&cardId?art(cardId):cardArtwork.original(img));placeContextualModalHoverPreview(img,compactHero);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('pointerenter',e=>{if(previewMouseEvent(e))show()});
   img.addEventListener('pointermove',e=>{if(previewMouseEvent(e)&&!backgroundPreviewSuppressed(img))placeContextualModalHoverPreview(img,compactHero)});
   img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e)){modalHoverPreview.classList.remove('is-context-hero');hideModalHoverPreview()}});
-  // Center-choice buttons have their own stable hold anchor. In card lists,
-  // the image is the hold anchor and single tap remains selection-only.
-  if(!img.closest('.gl-center-choice-card'))registerMobileCardHold(img,show);
+  // Card lists have a separate Select button: image tap is inspection only.
+  // Center-choice buttons retain their original selection/hold semantics.
+  if(!img.closest('.gl-center-choice-card'))registerMobileCardHold(img,show,()=>toggleChoiceImagePreview(img,show));
 }
 function bindChoicePreview(img,cardId,mode){
   // Preview behavior follows the candidate zone, never the action/caller type.
   // Main Deck candidates restore the v6.88 floating fixed preview outside the popup.
   // Legacy Deck / Discard candidates remain contextual to the hovered card.
+  img.dataset.glChoiceCardId=cardId;
   if(mode==='fixed')bindModalPreview(img);else bindContextualModalPreview(img,cardId)
 }
 function candidateSourceZone(p){
@@ -820,6 +1059,7 @@ function showInstantCardReviewCover(body,cardId){
 }
 function openCardReview(cardId,options=null){
   if(!cardId)return;
+  if(phonePrototype()){hideBattlefieldHoverPreview();hideSidebarHoverPreview();}
   warmCardArtwork(cardId);
   const v=cv(cardId),body=cardReviewOverlay.querySelector('.gl-card-review-body');
   if(options?.lobbyLineageIds)lobbyReviewProgressionIds=options.lobbyLineageIds.slice(0,3);
@@ -975,6 +1215,10 @@ function openInspectCards(title,ids,instruction,previewMode='contextual'){
   inspectState={title,ids:(ids||[]).filter(Boolean),instruction:instruction||'',previewMode};modalRenderKey='';renderInspectModal();
 }
 function closeInspectModal(){resetCollectionPopup();hideModalHoverPreview();inspectState=null;activeModalType='';modalRenderKey='';resetReturnToHandSearchDisplay();choiceOverlay.classList.remove('open','gl-choice-main-deck-preview')}
+choiceOverlay.addEventListener('click',e=>{
+  if(e.target!==choiceOverlay||activeModalType!=='inspect'||!inspectState||st()?.pending)return;
+  e.preventDefault();e.stopPropagation();closeInspectModal();
+});
 function renderInspectModal(){
   if(!inspectState)return;
   resetReturnToHandSearchDisplay();
@@ -1071,7 +1315,7 @@ function initSoundSettings(){
 
 function closeLobbyProgression(){progressionOverlay.classList.remove('open');progressionOverlay.querySelector('.gl-progression-row').innerHTML='';}
 progressionOverlay.querySelector('.gl-progression-close').onclick=closeLobbyProgression;
-progressionOverlay.addEventListener('click',e=>{if(e.target===progressionOverlay)closeLobbyProgression()});
+progressionOverlay.addEventListener('click',e=>{if(e.target===progressionOverlay){e.preventDefault();e.stopPropagation();closeLobbyProgression();}});
 function openLobbyHeroProgression(side,rankOneId){
   const data=E()?.getHeroProgression?.(side,rankOneId),ids=(data?.ids||[]).slice(0,3);
   if(ids.length<3){lobbyErrorText='The selected Hero package is incomplete.';renderLobby();return;}
@@ -1089,6 +1333,8 @@ function syncBrowserTabTitle(){
 }
 function renderLobby(){
   syncBrowserTabTitle();
+  if(lobbyIsOpen)closeTouchResponse();
+  if(phoneAbilityConfirmation)closePhoneAbilityConfirmation();
   syncS0MusicForGameState();
   if(!lobbyIsOpen){lobbyOverlay.classList.remove('open');return}
   lobbyOverlay.classList.add('open');appRoot?.classList.add('gl-lobby-hidden');
@@ -1212,6 +1458,13 @@ function resetPresentationState(){
   glTrialReturnBatches.clear();animationLayer.querySelectorAll('.gl-trial-exp-flight').forEach(x=>x.remove());
   if(expInspectorLocation)closeExpInspector();glPresentationActive=0;glPresentationBusyUntil=0;glRankPresentationRunning=0;if(openingAiDecisionTimer!==null){clearTimeout(openingAiDecisionTimer);openingAiDecisionTimer=null;}openingCoinWinner=null;openingChosenOrder=null;cancelCompletedMatchRefresh();seenCounterMessages.clear();seenRacialMessages.clear();seenManaLossMessages.clear();seenDiscardMessages.clear();shownCompletedCounterChains.clear();currentCounterChainId='';counterChainRenderedSig='';clearTimeout(counterChainHoldTimer);counterChainHoldTimer=null;counterChainBanner.classList.remove('show');counterChainBanner.replaceChildren();presentationNoticeQueue.length=0;presentationNoticeActive=false;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana','is-discard','is-card-art');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;glDeferredTrialRankTransitions.length=0;glTrialHandFlightKeys.clear();glManualTrialReturnEventIds.clear();glPresentedTrialReturnEventIds.clear();seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
 let glStartingLobby=false;
+function requestPhoneMatchFullscreen(){
+  if(!phonePrototype()||document.fullscreenElement||document.webkitFullscreenElement)return;
+  const root=document.documentElement;
+  const request=(typeof root.requestFullscreen==='function'&&document.fullscreenEnabled!==false)?root.requestFullscreen:root.webkitRequestFullscreen;
+  if(!phoneFullscreenSupported()||typeof request!=='function')return;
+  try{Promise.resolve(request.call(root)).catch(()=>{syncPhoneFullscreenButton();});}catch{syncPhoneFullscreenButton();}
+}
 async function startMatchFromLobby(){
   if(glStartingLobby||!lobbyIsOpen)return;
   glStartingLobby=true;const start=document.getElementById('glLobbyStart');if(start)start.disabled=true;
@@ -1219,6 +1472,7 @@ async function startMatchFromLobby(){
   glStartingLobby=false;if(start)start.disabled=false;
   if(!lobbyIsOpen)return;
   lobbyErrorText='';syncS0MusicForGameState();const r=E().prepareLocalMatch?.();if(!r?.ok){lobbyErrorText=r?.error||'Could not start match.';renderLobby();return}
+  requestPhoneMatchFullscreen();
   resetPresentationState();lobbyIsOpen=false;syncBrowserTabTitle();lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();syncS0MusicForGameState();
 }
 function beginOpeningPresentation(){
@@ -1247,7 +1501,7 @@ function visualStateOf(s){
 function multisetAdded(before,after){const counts=new Map();(before||[]).forEach(id=>counts.set(String(id),(counts.get(String(id))||0)+1));const out=[];(after||[]).forEach(id=>{const k=String(id),n=counts.get(k)||0;if(n>0)counts.set(k,n-1);else out.push(id)});return out;}
 function battlefieldPresentationBusy(){return glRankPresentationRunning>0||glPresentationActive>0||Date.now()<glPresentationBusyUntil;}
 function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=false,frontSrc=null){
-  if(!src||!fromEl||!toEl)return false;const fr=uiRect(fromEl),tr=uiRect(toEl);if(fr.width<1||tr.width<1)return false;
+  if(!src||!fromEl||!toEl)return false;const fr=uiRect(fromEl),tr=uiRect(toEl);if(!fr||!tr||fr.width<1||tr.width<1)return false;
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);
   // Only the local player's DRAW has a front. A separate inner face allows
   // a physical 3D card flip without interrupting the outer flight transform.
@@ -1257,9 +1511,10 @@ function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=f
   const im=reveal?document.createElement('img'):flyer;
   setCardArtwork(im,src);im.alt='';if(reveal)flyer.appendChild(im);
   const start=mobileFlightRect(fr),end=mobileFlightRect(tr);
+  if(isRotatedMobileGameplay())flyer.style.transform=cardFlightTransform();
   if(ghost)flyer.style.opacity='.55';flyer.style.left=start.left+'px';flyer.style.top=start.top+'px';flyer.style.width=start.width+'px';flyer.style.height=start.height+'px';animationLayer.appendChild(flyer);
   if(playSound)E()?.playCardMotionSound?.();
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{flyer.style.transition='translate '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';flyer.style.translate=(end.left-start.left)+'px '+(end.top-start.top)+'px';flyer.style.width=end.width+'px';flyer.style.height=end.height+'px';flyer.style.opacity=ghost?'.42':'.88'}));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{flyer.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';flyer.style.left=end.left+'px';flyer.style.top=end.top+'px';flyer.style.width=end.width+'px';flyer.style.height=end.height+'px';flyer.style.opacity=ghost?'.42':'.88'}));
   if(reveal){
     const half=Math.max(35,Math.min(65,Math.round(duration*.17))),start=Math.max(25,Math.round(duration*.38));
     const launchedAt=performance.now();
@@ -1295,7 +1550,7 @@ function flyPublicSelectedPickup(event,fromEl,toEl,onFinish){
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+3200);
   const img=document.createElement('img');img.className='gl-flying-card gl-public-pickup-reveal';setCardArtwork(img,art(event.card_id));img.alt='';img.draggable=false;
   const launch=mobileFlightRect(origin);img.style.left=launch.left+'px';img.style.top=launch.top+'px';img.style.width=launch.width+'px';img.style.height=launch.height+'px';
-  img.style.transform='rotateY(0deg)';animationLayer.appendChild(img);
+  img.style.transform=cardFlightTransform('rotateY(0deg)');animationLayer.appendChild(img);
   E()?.playCardMotionSound?.();
   const isCurrent=()=>epoch===glPresentationEpoch;
   const later=(delay,fn)=>setTimeout(()=>{if(!isCurrent()){img.remove();return;}fn();},delay);
@@ -1310,11 +1565,11 @@ function flyPublicSelectedPickup(event,fromEl,toEl,onFinish){
   }));
   // Hold 2,000ms after arriving, not including travel or flip duration.
   later(2350,()=>{
-    img.style.transition='transform 150ms ease';img.style.transform='rotateY(90deg)';
+    img.style.transition='transform 150ms ease';img.style.transform=cardFlightTransform('rotateY(90deg)');
     later(155,()=>{
-      img.src='assets/ui/back-main.webp';img.style.transition='none';img.style.transform='rotateY(-90deg)';
+      img.src='assets/ui/back-main.webp';img.style.transition='none';img.style.transform=cardFlightTransform('rotateY(-90deg)');
       void img.offsetWidth;
-      img.style.transition='transform 150ms ease';img.style.transform='rotateY(0deg)';
+      img.style.transition='transform 150ms ease';img.style.transform=cardFlightTransform('rotateY(0deg)');
       later(165,()=>{
         const final=mobileFlightRect(uiRect(toEl)||target);
         img.style.transition='left 320ms ease,top 320ms ease,width 320ms ease,height 320ms ease,opacity 320ms ease';
@@ -1341,11 +1596,11 @@ function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,pl
   const targetLeft=tcx-targetW/2,targetTop=tcy-targetH/2,rot=exhausted?-90:0;
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);
   const im=document.createElement('img');
-  const launch=mobileFlightRect(fr);im.className='gl-flying-card';setCardArtwork(im,src);im.style.left=launch.left+'px';im.style.top=launch.top+'px';im.style.width=launch.width+'px';im.style.height=launch.height+'px';im.style.transform='rotate(0deg)';im.style.transformOrigin='center center';
+  const launch=mobileFlightRect(fr);im.className='gl-flying-card';setCardArtwork(im,src);im.style.left=launch.left+'px';im.style.top=launch.top+'px';im.style.width=launch.width+'px';im.style.height=launch.height+'px';im.style.transform=cardFlightTransform('rotate(0deg)');im.style.transformOrigin='center center';
   animationLayer.appendChild(im);if(playSound)E()?.playCardMotionSound?.();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     im.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),transform '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';
-    im.style.left=targetLeft+'px';im.style.top=targetTop+'px';im.style.width=targetW+'px';im.style.height=targetH+'px';im.style.transform='rotate('+rot+'deg)';im.style.opacity='.78';
+    im.style.left=targetLeft+'px';im.style.top=targetTop+'px';im.style.width=targetW+'px';im.style.height=targetH+'px';im.style.transform=cardFlightTransform('rotate('+rot+'deg)');im.style.opacity='.78';
   }));
   setTimeout(()=>{im.remove();glPresentationActive=Math.max(0,glPresentationActive-1);glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);if(typeof onFinish==='function')onFinish(true)},duration+24);return true;
 }
@@ -1364,8 +1619,11 @@ function animateHandExpansion(side,before,duration=440){
     cards=[...(host?.querySelectorAll(':scope > .hand-card')||[])];
   cards.slice(0,before.length).forEach((c,i)=>{
     const prev=before[i],next=uiRect(c);if(!prev||!next)return;
-    const dx=prev.left-next.left,dy=prev.top-next.top;
+    let dx=prev.left-next.left,dy=prev.top-next.top;
     if(Math.abs(dx)<.8&&Math.abs(dy)<.8)return;
+    if(isRotatedMobileGameplay()){
+      try{const m=new DOMMatrixReadOnly(getComputedStyle(appRoot).transform),inv=m.inverse();const v=new DOMPoint(dx,dy,0,0).matrixTransform(inv);dx=v.x;dy=v.y;}catch(_){[dx,dy]=[dy,-dx];}
+    }
     // The independent CSS translate property preserves the card's authored
     // rotate()/fan transform. Animating transform would cancel that rotation.
     try{c.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],
@@ -1468,7 +1726,7 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
       const im=document.createElement('img');im.className='gl-flying-card gl-trial-exp-flight';
       setCardArtwork(im,m.src);im.style.left=m.fr.left+'px';im.style.top=m.fr.top+'px';
       im.style.width=m.fr.width+'px';im.style.height=m.fr.height+'px';
-      im.style.translate='0px 0px';fragment.appendChild(im);clones.push(im);
+      if(isRotatedMobileGameplay())im.style.transform=cardFlightTransform();fragment.appendChild(im);clones.push(im);
     });
     animationLayer.appendChild(fragment);active=clones.length;
     glPresentationActive+=active;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+duration+70);
@@ -1477,8 +1735,8 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
       if(settled||epoch!==glPresentationEpoch)return;
       // A single requestAnimationFrame writes all destinations. No stagger.
       movements.forEach((m,i)=>{
-        const im=clones[i];im.style.transition='translate '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';
-        im.style.translate=(m.to.left-m.fr.left)+'px '+(m.to.top-m.fr.top)+'px';
+        const im=clones[i];im.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';
+        im.style.left=m.to.left+'px';im.style.top=m.to.top+'px';
         im.style.width=m.to.width+'px';im.style.height=m.to.height+'px';im.style.opacity='.76';
       });
       // Start the ONE completion timer only after the ONE animation frame
@@ -1579,6 +1837,7 @@ function showNextPresentationNotice(){
   if(presentationNoticeActive||!presentationNoticeQueue.length)return;
   const item=presentationNoticeQueue.shift();presentationNoticeActive=true;
   counterBanner.replaceChildren();
+  counterBanner.style.setProperty('--gl-notice-card-count',String(Math.max(1,item.cardIds?.length||1)));
   const header=document.createElement('strong');header.textContent=item.title;
   counterBanner.append(header);
   if(item.kind==='card-art'){
@@ -2138,12 +2397,12 @@ function layoutAdaptiveHand(track,side){
   // Tablet Hand cards should use the extra space in the same proportion as
   // the tablet hand strip. Dense Hands still shrink to fit the real gap.
   const handFactor=document.documentElement.dataset.glFormFactor==='tablet'?.80:.75;
-  const span=Math.max(1,right-left),normal=baseWidth*handFactor;
+  const span=Math.max(1,right-left),normal=baseWidth*(phonePrototype()?.90:handFactor);
   // Keep the old large size when space permits; reserve extra width for a raised card.
   const gap=4, width=Math.max(1,Math.min(normal,Math.floor((span-12-Math.max(0,n-1)*gap)/Math.max(1,n+0.08)*100)/100));
   const set=(k,v)=>{if(track.style.getPropertyValue(k)!==v)track.style.setProperty(k,v)};
   set('--gl-hand-left',(left-hr.left).toFixed(2)+'px');set('--gl-hand-space',span.toFixed(2)+'px');
-  set('--gl-fit-hand-w',width+'px');set('--gl-fit-hand-h',(width/0.68).toFixed(3)+'px');
+  set('--gl-fit-hand-w',width+'px');set('--gl-fit-hand-h',(width/(phonePrototype()?5/7:.68)).toFixed(3)+'px');
   if(player)set('--gl-hand-action-scale',String(width/81));
   track.classList.toggle('gl-hand-dense',width<normal-.5);
   return true;
@@ -2532,6 +2791,33 @@ function closeCenterChoiceStage(){
   centerChoiceStage.querySelector('.gl-center-choice-cards').innerHTML='';centerChoiceStage.querySelector('.gl-center-choice-actions').innerHTML='';
   setCenterChoiceBodyMode('');
 }
+function renderStonebloodConfirmation(s,p){
+  const panel=centerChoiceStage.querySelector('.gl-stoneblood-panel');
+  const id=String(p.source_hero_card_id||s.playerHeroes?.[p.source_lane]?.card_id||'');
+  const identity='stoneblood|'+JSON.stringify([s.round,s.turn,s.phase,p]);
+  if(centerChoiceKey===identity&&centerChoiceRenderSig===identity)return;
+  centerChoiceKey=identity;centerChoiceRenderSig=identity;resetCenterChoiceVisualState();
+  const trait=E()?.getHeroActions?.('PLAYER',p.source_lane)?.components?.racialTrait;
+  const def=rawCardDef(id)?.racial_ability;
+  const printed=trait?.name==='Stoneblood'?trait.text:def?.name==='Stoneblood'?def.text:'';
+  panel.querySelector('h2').textContent='Stoneblood';
+  panel.querySelector('.gl-phone-ability-kind').textContent='Racial Trait';
+  panel.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(printed||'When this Hero would be defeated, you may spend 1 Racial Token. If you do, this Hero remains on the field with 30 HP.');
+  panel.querySelector('.gl-phone-ability-question').textContent='Activate Stoneblood?';
+  const image=panel.querySelector('img');image.alt=cv(id)?.name||'Hero card';image.hidden=!id;if(id)setCardArtwork(image,art(id));
+  const no=panel.querySelector('.gl-phone-ability-no'),yes=panel.querySelector('.gl-phone-ability-yes');
+  no.disabled=yes.disabled=false;
+  const choose=use=>{
+    const live=st();
+    if(centerChoiceBusy||!live||live.pending?.type!=='racial_stoneblood'||pendingOwner(live.pending)!=='PLAYER'||
+       'stoneblood|'+JSON.stringify([live.round,live.turn,live.phase,live.pending])!==identity)return;
+    centerChoiceBusy=true;no.disabled=yes.disabled=true;
+    const result=intent('resolveStonebloodChoice',[use]);
+    if(result?.ok===false){centerChoiceBusy=false;centerChoiceRenderSig='';}
+  };
+  no.onclick=()=>choose(false);yes.onclick=()=>choose(true);
+  no.focus({preventScroll:true});
+}
 function renderCenterChoiceStage(s){
   const p=s?.pending,mode=centerChoiceModeFor(s);
   // Generic card-search/Legacy modals own the shared hover preview while the
@@ -2547,6 +2833,7 @@ function renderCenterChoiceStage(s){
   // Actual Deck/Discard collection searches use the separate list overlay.
   centerChoiceStage.dataset.glActionPopup='1';
   centerChoiceStage.setAttribute('aria-hidden','false');
+  if(mode==='stoneblood'){if(phoneAbilityConfirmation)closePhoneAbilityConfirmation();renderStonebloodConfirmation(s,p);return;}
   const title=centerChoiceStage.querySelector('.gl-center-choice-title'),helper=centerChoiceStage.querySelector('.gl-center-choice-helper'),status=centerChoiceStage.querySelector('.gl-center-choice-status'),cardsHost=centerChoiceStage.querySelector('.gl-center-choice-cards'),actions=centerChoiceStage.querySelector('.gl-center-choice-actions');
   let identity='',sig='',cards=[],selectedKeys=new Set(),clickableKeys=new Set(),titleText='',helperText='',statusText='',selectedTarget=null,otherTarget=null;
   const makeBtn=(text,cls,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=!!disabled;b.onclick=fn;actions.appendChild(b);return b};
@@ -2635,14 +2922,6 @@ function renderCenterChoiceStage(s){
     cards=id?[{key:id,front:art(id),back:'assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
     otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
-  }else if(mode==='stoneblood'){
-    const id=String(p.source_hero_card_id||s.playerHeroes?.[p.source_lane]?.card_id||'');
-    identity='stoneblood|'+String(p.source_lane||'')+'|'+id;
-    sig=identity;
-    titleText='STONEBLOOD — PREVENT DEFEAT';
-    helperText='Spend 1 Racial Token to prevent defeat and keep this Hero on the field with 30 HP.';
-    statusText='DEFEAT PENDING';
-    cards=id?[{key:id,front:art(id),back:'assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
   }else if(mode==='pay'){
     const responsePay=p.type==='response_payment_choice',info=E().getManaPlan?.(),plan=info?.plan||{},rawPool=info?.pool||s.playerManaPoolCards||[],pool=sortedShardPoolForDisplay(rawPool,'PLAYER'),spentUids=new Set((plan.selected_shard_uids||plan.shards?.map(x=>x.uid)||p.selected_shard_uids||[]).map(String)),cardId=responsePay?p.response_option?.card_id:p.card_id,cost=Number(responsePay?p.mana_cost:p.cost||0),discardNeed=Number(responsePay?p.required_discard_count||0:0),discardHave=Number(responsePay?(p.selected_indices||[]).length:0);
     identity='pay|'+(responsePay?'response':'normal')+'|'+pool.map(x=>x.uid).join('|')+'|'+String(cardId||'')+'|'+cost+'|'+String(p.action?.source_lane||p.response_option?.source_lane||'')+'|'+String(s.playerHeroes?.[p.action?.source_lane]?.card_id||'');
@@ -2808,9 +3087,6 @@ function renderCenterChoiceStage(s){
       if(current)await animateCenterChoiceIntoDeck(current,selectedTarget);
       intent('commitDrawReplacementChoice',[true]);
     });
-  }else if(mode==='stoneblood'){
-    makeBtn('DECLINE & CONTINUE DEFEAT','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('resolveStonebloodChoice',[false])});
-    makeBtn('SPEND 1 TOKEN & STAY AT 30 HP','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('resolveStonebloodChoice',[true])});
   }else if(mode==='pay'){
     const responsePay=p.type==='response_payment_choice',discardReady=!responsePay||Number((p.selected_indices||[]).length)===Number(p.required_discard_count||0),planReady=!!E().getManaPlan?.()?.plan?.ok;
     cardsHost.querySelectorAll('.gl-center-choice-card.is-clickable').forEach(c=>c.onclick=()=>{if(centerChoiceBusy)return;intent(responsePay?'toggleResponseManaShardChoice':'toggleManaShardPaymentChoice',[c.dataset.choiceUid])});
@@ -2977,12 +3253,24 @@ function renderExpInspector(){
     bindChoicePreview(img,id,'contextual');
   });
 }
+function fitTouchExpInspector(){
+  if(!phonePrototype()||!expInspectorOverlay.classList.contains('open'))return;
+  const host=expInspectorOverlay.querySelector('.gl-exp-inspector-list'),tiles=[...host.querySelectorAll('.gl-exp-inspector-card')];
+  if(!tiles.length||host.clientHeight<1)return;
+  const css=getComputedStyle(host),n=v=>parseFloat(v)||0;
+  const usable=host.clientHeight-n(css.paddingTop)-n(css.paddingBottom);
+  const chrome=Math.max(...tiles.map(tile=>Math.max(0,tile.offsetHeight-(tile.querySelector('img')?.offsetHeight||0))));
+  // One complete row where feasible; extra cards remain scrollable. A short
+  // display scrolls the list, not the fixed heading/footer or CLOSE control.
+  const cap=Math.max(48,Math.floor(usable-chrome-8));
+  const value=cap+'px';if(host.style.getPropertyValue('--gl-exp-art-cap')!==value)host.style.setProperty('--gl-exp-art-cap',value);
+}
 function openExpInspector(side,lane){
   if(playerHandIsRaised())return false;
   const hero=sideHeroes(st(),side)?.[lane];if(!hero||hero.legacy_mode)return false;
   hideModalHoverPreview();
   expInspectorReturnFocus=document.activeElement;expInspectorLocation={side,lane};expInspectorSignature='';
-  renderExpInspector();expInspectorOverlay.classList.add('open');
+  renderExpInspector();expInspectorOverlay.classList.add('open');if(phonePrototype())fitTouchExpInspector();
   expInspectorOverlay.querySelector('.gl-exp-inspector-close')?.focus({preventScroll:true});
   return true;
 }
@@ -3025,8 +3313,15 @@ function renderHero(side,lane,h,s){
   hc.querySelector(':scope > .hp')?.remove();
   const legacyMode=!!h?.legacy_mode;
   laneEl.classList.toggle('gl-legacy-slot',legacyMode);
-  laneEl.querySelector(':scope > .gl-legacy-under-hero')?.remove();
-  if(legacyMode){const under=h?.defeated_hero_snapshot?.card_id||h?.original_hero_card_id;if(under){const info=document.createElement('button');info.type='button';info.className='gl-legacy-under-hero';info.textContent='!';info.title='Hover to view Hero under this Legacy';info.setAttribute('aria-label','Hover to view Hero under this Legacy');const showUnder=()=>{setCardArtwork(img,art(under));img.alt=cv(under)?.name||'Hero under Legacy';laneEl.classList.add('gl-legacy-peek')};const restoreLegacy=()=>{setCardArtwork(img,art(id));img.alt=v?.name||'Legacy';laneEl.classList.remove('gl-legacy-peek')};info.addEventListener('mouseenter',showUnder);info.addEventListener('mouseleave',restoreLegacy);info.addEventListener('focus',showUnder);info.addEventListener('blur',restoreLegacy);info.onclick=e=>{e.preventDefault();e.stopPropagation()};laneEl.appendChild(info)}}
+  const legacyInfo=laneEl.querySelector(':scope > .gl-legacy-under-hero');
+  if(!phonePrototype()||!legacyMode)legacyInfo?.remove();
+  if(legacyMode){const under=h?.defeated_hero_snapshot?.card_id||h?.original_hero_card_id;if(under&&(!phonePrototype()||!legacyInfo||legacyInfo.dataset.glUnder!==under)){legacyInfo?.remove();const info=document.createElement('button');info.dataset.glUnder=under;info.type='button';info.className='gl-legacy-under-hero';info.textContent='!';info.title='Hover to view Hero under this Legacy';info.setAttribute('aria-label','Hover to view Hero under this Legacy');const showUnder=()=>{setCardArtwork(img,art(under));img.alt=cv(under)?.name||'Hero under Legacy';laneEl.classList.add('gl-legacy-peek')};const restoreLegacy=()=>{setCardArtwork(img,art(id));img.alt=v?.name||'Legacy';laneEl.classList.remove('gl-legacy-peek')};info.addEventListener('mouseenter',showUnder);info.addEventListener('mouseleave',restoreLegacy);info.addEventListener('focus',showUnder);info.addEventListener('blur',restoreLegacy);info.onclick=e=>{e.preventDefault();e.stopPropagation()};if(phonePrototype())registerMobileCardHold(info,()=>{
+        if(phoneSidebarOpen()||phoneBlockingOverlay())return;
+        promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;
+        battlefieldHoverGeometry={kind:'hero',anchor:hc,src:cardArtwork.original(img)};
+        setCardArtwork(battlefieldHoverImg,art(under));placeBattlefieldHoverPreview('hero',hc);
+        battlefieldHoverPreview.classList.add('open','is-hero');battlefieldHoverPreview.setAttribute('aria-hidden','false');
+      });laneEl.appendChild(info)}}
   let hp=laneEl.querySelector(':scope > .gl-hp-overlay');
   if(legacyMode){ if(hp)hp.remove(); hp=null; }
   else{
@@ -3037,6 +3332,8 @@ function renderHero(side,lane,h,s){
     // Keep the same bar node while its exactly-two-blink feedback is running.
     if(!hp.querySelector('.gl-hp-track'))hp.innerHTML='<span class="gl-hp-text"></span><span class="gl-hp-track"><span class="gl-hp-fill"></span></span>';
     hp.querySelector('.gl-hp-text').textContent=Math.round(hpNow)+'/'+Math.round(hpMax);
+    bindPhoneHeroInfoHold(hp,()=>({title:'HP',description:Math.round(hpNow)+' / '+Math.round(hpMax)+' HP remaining.'}));
+    if(phonePrototype())hp.onclick=e=>{if(hc.onclick){e.stopPropagation();hc.onclick(e);}};
   }
   // v2.13: the existing lower-left EXP label becomes a public EXP inspector
   // button. Keep the same location and hide it for 0 EXP or Legacy, as before.
@@ -3058,6 +3355,7 @@ function renderHero(side,lane,h,s){
     expBadge.disabled=playerHandIsRaised();
     expBadge.setAttribute('aria-disabled',expBadge.disabled?'true':'false');
     expBadge.title=expBadge.disabled?'Move away from the raised Hand card to inspect EXP.':expBadge.dataset.glExpTitle;
+    bindPhoneHeroInfoHold(expBadge,()=>({title:'EXP',description:expBadge.dataset.glExpTitle}));
   }
   // Draw This Turn moved into the existing Hero-information ! tooltip in Stage 1.5.10.
   laneEl.querySelector(':scope > .gl-draw-this-turn')?.remove();
@@ -3152,7 +3450,9 @@ function renderAttachments(laneEl,h,side,lane,s){
     d.classList.toggle('gl-casting-active',casting);if(casting)d.dataset.glCastingHue=hue;else delete d.dataset.glCastingHue;
     d.classList.toggle('gl-self-attachment-active',self);
     let c=d.querySelector(':scope > .attachment-turn');
-    if(show){if(!c){c=document.createElement('span');c.className='attachment-turn';d.appendChild(c);}c.textContent=counter;c.setAttribute('aria-label',(v?.name||'Attachment')+' counter '+counter);}else c?.remove();
+    if(show){if(!c){c=document.createElement('span');c.className='attachment-turn';d.appendChild(c);}c.textContent=counter;c.setAttribute('aria-label',(v?.name||'Attachment')+' counter '+counter);
+      bindPhoneHeroInfoHold(c,()=>({title:v?.name||'Attachment',description:(casting?'Casting counter: ':'Attachment counter: ')+counter+'. '+(rawCardDef(id)?.effect_text||(rawCardDef(id)?.printed?.rows||[]).map(row=>row?.text||'').filter(Boolean).join(' ')||'Tap the attached card to read its effect.')}));
+    }else c?.remove();
   });
   prior.forEach(d=>{if(battlefieldHoverSource&&d.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();d.remove();});
 }
@@ -3163,9 +3463,10 @@ let mobileStatusTipKey=null;
 function closeMobileStatusTip(){mobileStatusTipKey=null;mobileStatusTip.classList.remove('open')}
 function updateMobileStatusTip(){
   if(!mobileStatusTipKey)return;
-  if(!adaptiveStageActive()||document.querySelector('.gl-lobby-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-played-detail-overlay.open,.gl-exp-inspector-overlay.open,.gl-result-overlay.open')||document.querySelector('.sidebar.history-open,.sidebar.battlelog-open'))return closeMobileStatusTip();
+  if(!adaptiveStageActive()||document.querySelector('.gl-lobby-overlay.open,.gl-card-review-overlay.open,.gl-played-detail-overlay.open,.gl-exp-inspector-overlay.open,.gl-result-overlay.open')||
+     (document.querySelector('.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open')&&!(mobileStatusTipKey.fromHold&&st()?.pending?.type==='status_removal_choice'))||document.querySelector('.sidebar.history-open,.sidebar.battlelog-open'))return closeMobileStatusTip();
   const {side,lane,name}=mobileStatusTipKey,host=uiLaneElement(side,lane),button=[...(host?.querySelectorAll('.gl-status-stack button')||[])].find(b=>b.getAttribute('aria-label')===name);
-  if(!button||button.classList.contains('gl-clickable'))return closeMobileStatusTip();
+  if(!button||(button.classList.contains('gl-clickable')&&!mobileStatusTipKey.fromHold))return closeMobileStatusTip();
   const tip=button.parentElement.querySelector('.gl-indicator-tooltip');if(!tip)return closeMobileStatusTip();
   const sig=tip.innerHTML;if(mobileStatusTip.dataset.sig!==sig){mobileStatusTip.dataset.sig=sig;mobileStatusTip.innerHTML=sig;const duration=button.querySelector('small')?.textContent;if(duration)mobileStatusTip.querySelector('strong').textContent=name+' — '+duration+' '+(duration==='1'?'TURN':'TURNS');}
   const rect=uiLayoutRect(button),w=mobileStatusTip.offsetWidth,h=mobileStatusTip.offsetHeight;
@@ -3176,13 +3477,20 @@ function updateMobileStatusTip(){
   mobileStatusTip.style.setProperty('--gl-status-tip-y',Math.max(8,Math.min(rh-h-8,rect.top+(rect.height-h)/2))+'px');
 }
 document.addEventListener('pointerdown',e=>{if(mobileStatusTipKey&&!e.target.closest('.gl-status-stack button'))closeMobileStatusTip()},true);
+function holdMobileStatusTip(button){
+  if(!phonePrototype()||!button?.isConnected)return;
+  const lane=button.closest('.hero-lane');if(!lane)return;
+  closeHeroActionTip();
+  mobileStatusTipKey={side:lane.dataset.side,lane:lane.dataset.lane,name:button.getAttribute('aria-label'),fromHold:true};
+  mobileStatusTip.classList.add('open');updateMobileStatusTip();
+}
 document.addEventListener('click',e=>{
   if(!adaptiveStageActive())return;
   const button=e.target.closest?.('.gl-status-stack button');if(!button||button.classList.contains('gl-clickable'))return;
   const lane=button.closest('.hero-lane');if(!lane)return;
   e.preventDefault();e.stopImmediatePropagation();
   const key={side:lane.dataset.side,lane:lane.dataset.lane,name:button.getAttribute('aria-label')};
-  if(mobileStatusTipKey&&JSON.stringify(key)===JSON.stringify(mobileStatusTipKey))return closeMobileStatusTip();
+  if(mobileStatusTipKey&&['side','lane','name'].every(k=>key[k]===mobileStatusTipKey[k]))return closeMobileStatusTip();
   mobileStatusTipKey=key;mobileStatusTip.classList.add('open');updateMobileStatusTip();
 },true);
 window.addEventListener('resize',()=>requestAnimationFrame(updateMobileStatusTip),{passive:true});
@@ -3193,7 +3501,7 @@ function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
   if(h?.exhausted&&!delayExhaust)info.push(h?.exhaust_reason?('Exhausted — '+String(h.exhaust_reason)):'Exhausted');
   if(h?.casting)info.push('Casting');
   if(heroHasDrawReplacementCounter(h))info.push('Draw This Turn: '+Math.max(0,Number(s?.cardsDrawnThisTurn?.[side]||0)));
-  statuses.forEach(stt=>{const n=getStatusName(stt);if(n&&!negativeStatusName(n)&&!/^(Ready|Exhausted)$/i.test(n))info.push(n)});
+  statuses.forEach(stt=>{const n=getStatusName(stt);if(n&&!negativeStatusName(n)&&!/^(Ready|Exhausted)$/i.test(n)){const detail=phonePrototype()?E().getStatusDetail(stt):'';info.push(detail&&detail!==n?n+' — '+detail:n)}});
   const removal=s.pending?.type==='status_removal_choice'&&s.pending.target_lane===lane&&s.pending.target_side===side;
   const sig=JSON.stringify([info,negative.map(o=>[o.name,o.idx,o.x?.duration||0,E().getStatusDetail(o.x)||'']),removal]);
   // Preserve the hit target between touchstart and touchend even while the
@@ -3206,6 +3514,7 @@ function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
     const inf=document.createElement('div');inf.className='gl-info-indicator';
     const b=document.createElement('button');b.type='button';b.textContent='!';b.setAttribute('aria-label','Hero information');
     const tip=document.createElement('div');tip.className='gl-indicator-tooltip';tip.innerHTML='<strong>Hero Information</strong>'+info.map(x=>'<span>'+esc(x)+'</span>').join('');
+    if(phonePrototype())registerMobileCardHold(b,()=>holdMobileStatusTip(b));
     inf.append(b,tip);wrap.appendChild(inf);
   }
   negative.forEach(({x:stt,idx,name})=>{
@@ -3224,6 +3533,7 @@ function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
         b.classList.add('gl-clickable');b.onclick=()=>{intent('selectStatusRemovalChoice',[idx]);intent('handleChoiceConfirm',[])};
       }
     }
+    if(phonePrototype())registerMobileCardHold(b,()=>holdMobileStatusTip(b));
     holder.append(b,tip);wrap.appendChild(holder);
   });
   laneEl.appendChild(wrap);
@@ -3313,15 +3623,25 @@ function showHeroActionTip(button,title,description){
   heroActionTip.classList.add('open');heroActionTip.setAttribute('aria-hidden','false');
   positionHeroActionTip(button);
 }
+function bindPhoneHeroInfoHold(element,describe){
+  if(!phonePrototype()||!element)return;
+  registerMobileCardHold(element,()=>{
+    if(!element.isConnected)return;
+    const info=describe();if(!info?.description)return;
+    closeMobileStatusTip();showHeroActionTip(element,info.title,info.description);
+  });
+}
 function bindHeroActionTip(button,action){
   if(!action.tooltip)return;
   button.setAttribute('aria-describedby','glHeroActionTip');
+  bindPhoneHeroInfoHold(button,()=>({title:action.label,description:action.tooltip}));
   button.addEventListener('mouseenter',()=>showHeroActionTip(button,action.label,action.tooltip));
   button.addEventListener('mousemove',()=>{if(heroActionTipOwner===button)positionHeroActionTip(button)});
-  button.addEventListener('mouseleave',()=>closeHeroActionTip(button));
+  button.addEventListener('mouseleave',()=>{if(!phonePrototype()||!window.GL_MOBILE_PREVIEW_HOLD?.recentTouch?.())closeHeroActionTip(button)});
   button.addEventListener('focus',()=>showHeroActionTip(button,action.label,action.tooltip));
-  button.addEventListener('blur',()=>closeHeroActionTip(button));
+  button.addEventListener('blur',()=>{if(!phonePrototype()||!window.GL_MOBILE_PREVIEW_HOLD?.recentTouch?.())closeHeroActionTip(button)});
 }
+document.addEventListener('pointerdown',e=>{if(phonePrototype()&&heroActionTipOwner&&!heroActionTipOwner.contains(e.target))closeHeroActionTip();},true);
 // RC22: fit text inside the original Hero-side one-line button footprint.
 // The button column occupies only the already-reserved space to the right of
 // the Hero artwork. Short labels stay at the normal CSS font/auto width.
@@ -3417,9 +3737,9 @@ function renderHeroActions(laneEl,side,lane,s){
   if(existing?.dataset.glSig===sig){fitHeroActionFonts(existing);return;}
   if(existing){if(existing.contains(heroActionTipOwner))closeHeroActionTip();existing.remove();}
   const w=document.createElement('div');w.className='gl-hero-actions';w.dataset.glSig=sig;
-  items.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='gl-hero-action'+(x.responseReady?' gl-response-ready':'');const icon=heroActionIconSrc(x.kind,hero);if(icon){b.classList.add('gl-hero-action-icon');b.setAttribute('aria-label',x.label);const img=document.createElement('img');img.src=icon;img.alt='';img.className='gl-hero-action-image';img.draggable=false;b.appendChild(img)}else b.textContent=x.label;b.disabled=!!x.disabled;bindHeroActionTip(b,x);
+  items.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='gl-hero-action'+(x.responseReady?' gl-response-ready':'');const icon=heroActionIconSrc(x.kind,hero);if(icon){b.classList.add('gl-hero-action-icon');b.setAttribute('aria-label',x.label);const img=document.createElement('img');img.src=icon;img.alt='';img.className='gl-hero-action-image';img.draggable=false;b.appendChild(img)}else b.textContent=x.label;b.disabled=!!x.disabled;const confirmAbility=x.kind==='racial'||x.kind==='class';if(!confirmAbility||!phonePrototype())bindHeroActionTip(b,x);
     if(!icon&&String(x.label||'').length>14)b.classList.add('gl-long-action-name');
-    b.onclick=e=>{e.preventDefault();e.stopPropagation();closeHeroActionTip(b);x.fn()};w.appendChild(b)});
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();closeHeroActionTip(b);if(confirmAbility)openPhoneAbilityConfirmation(b,x,hero,lane);else x.fn()};if(phonePrototype()&&b.disabled&&x.tooltip&&!confirmAbility){const holder=document.createElement('span');holder.className='gl-phone-disabled-help';holder.appendChild(b);bindPhoneHeroInfoHold(holder,()=>({title:x.label,description:x.tooltip}));w.appendChild(holder)}else w.appendChild(b)});
   laneEl.appendChild(w);fitHeroActionFonts(w);
 }
 
@@ -3498,7 +3818,7 @@ function renderCombatStacks(s){
     const stack=document.createElement('div');stack.className='gl-combat-stack';
     arr.forEach((a,i)=>{
       const v=cv(a.card_id);if(!v)return;
-      const c=document.createElement('div');c.className='gl-combat-card';c.style.setProperty('--gl-stack-y',(i*13)+'px');c.style.setProperty('--gl-stack-i',String(i));
+      const c=document.createElement('div');c.className='gl-combat-card';c.dataset.responseCardId=a.card_id;c.dataset.responseSourceSide=a.side||'';c.dataset.responseSourceLane=a.lane||'';c.style.setProperty('--gl-stack-y',(i*13)+'px');c.style.setProperty('--gl-stack-i',String(i));
       const im=document.createElement('img');setCardArtwork(im,art(a.card_id));im.alt=v.name;c.appendChild(im);c.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();openCardReview(a.card_id)});stack.appendChild(c);bindPreview(im);
     });
     host.appendChild(stack);
@@ -3557,10 +3877,47 @@ function targetElementForContext(ctx){
   return heroCardEl(ctx?.target_side,ctx?.target_lane)?.parentElement||heroCardEl(ctx?.target_side,ctx?.target_lane);
 }
 function sourceElementForContext(ctx){
-  if(ctx?.source_kind==='active-card')return activeStage?.querySelector('.active-card-visual')||null;
+  if(ctx?.source_kind==='active-card')return phonePrototype()?null:(activeStage?.querySelector('.active-card-visual')||null);
   return heroCardEl(ctx?.source_side,ctx?.source_lane)?.parentElement||heroCardEl(ctx?.source_side,ctx?.source_lane);
 }
+// Touchscreens: an arrow describes a real interaction between opposing
+// active Heroes. A Defense continues the original interaction, never creates
+// a second connector. Do not infer a target from the response owner of an
+// Item/Event window: its actual action may target a deck, resource, or ally.
+function touchHeroArrowContext(s,frame){
+  if(!frame)return [];
+  const {source_side,source_lane,target_side,target_lane}=frame;
+  if(!['AI','PLAYER'].includes(source_side)||!['AI','PLAYER'].includes(target_side)||source_side===target_side||!source_lane||!target_lane)return [];
+  const src=sideHeroes(s,source_side)?.[source_lane],tar=sideHeroes(s,target_side)?.[target_lane];
+  if(!src||!tar||src.legacy_mode||tar.legacy_mode)return [];
+  return [{source_side,source_lane,target_side,target_lane}];
+}
+function touchAttackFrame(rw){
+  if(!rw)return null;
+  if(rw.kind==='incoming_attack'||rw.kind==='incoming_ability_damage')return rw;
+  return touchAttackFrame(rw.response_continuation)||touchAttackFrame(rw.original_attack_context);
+}
+function touchTargetContexts(s){
+  const p=s?.pending,rw=s?.responseWindow;
+  const frames=[rw,p?.incoming_response_window,p?.after_stoneblood_response];
+  for(const f of frames){const attack=touchAttackFrame(f);if(attack)return touchHeroArrowContext(s,attack);}
+  // For reactive counters, retain the underlying action, if it really was
+  // a Hero-to-Hero interaction. Ignore the defensive card itself.
+  let original=rw||p?.incoming_response_window||p?.after_stoneblood_response;
+  while(original&&(original.response_continuation||original.original_attack_context))original=original.response_continuation||original.original_attack_context;
+  if(original){
+    if(original.kind==='incoming_card'&&original.action&&!isDefenseResponseArrowCard(original.card_id))return touchHeroArrowContext(s,original.action);
+    return [];
+  }
+  // Committed, still-active targeted effects only. Never reuse a recent
+  // resolved card, a zone arrow, or a pre-payment selection.
+  const pa=pendingActionInfo(s,p);
+  if(!pa||isDefenseResponseArrowCard(pa.card_id))return [];
+  const lanes=pa.target_lanes?.length?pa.target_lanes:[pa.target_lane];
+  return lanes.flatMap(lane=>touchHeroArrowContext(s,{source_side:pa.side,source_lane:pa.lane,target_side:pa.target_side,target_lane:lane}));
+}
 function activeTargetContexts(s,chain){
+  if(phonePrototype())return touchTargetContexts(s);
   const p=s?.pending;
   if(transientDefenseConnector){
     // A Defense may be chosen for Hero LEFT, then the same Area Attack opens
@@ -3739,10 +4096,23 @@ window.GL_VSAI_HAND_DROP=Object.freeze({
   getSnapshot:()=>st(),
   getHandModel:()=>E().getHandModel(),
   getLegalActions:()=>E().getLegalActions('PLAYER'),
+  getEffectTributeDrop(index,cardId){return relentlessTributeDropTarget(st(),index,cardId);},
+  performEffectTribute(index,cardId,side,lane,commitToken){
+    const target=relentlessTributeDropTarget(st(),index,cardId);
+    if(!target||target.side!==side||target.lane!==lane||target.commitToken!==commitToken)return false;
+    if(intent('selectCardSearchChoice',[target.choiceIndex])?.ok===false)return false;
+    const s=st(),p=s?.pending,fresh=relentlessTributeDropTarget(s,index,cardId);
+    if(!fresh||fresh.commitToken!==commitToken||fresh.side!==side||fresh.lane!==lane||selectedChoiceIndex(p)!==fresh.choiceIndex)return false;
+    if(!runTributeLikeHeroAction(p,side,lane))return false;
+    const after=st()?.pending;
+    return !(after?.type==='card_search_choice'&&after.source_card_id==='S0-EVT-004'&&(after.commit_token||null)===commitToken);
+  },
   getResponseDrop(index,cardId){
     const s=st(),rw=s?.responseWindow;
     if(!s||s.gameOver||(s.pending&&s.pending.type!=='response_window')||rw?.response_owner!=='PLAYER'||
-       rw?.kind!=='incoming_attack'||rw.target_side!=='PLAYER'||!rw.target_lane||
+       (typeof uiResponseSourceChoice!=='undefined'&&uiResponseSourceChoice)||
+       (typeof phoneBlockingOverlay==='function'&&phoneBlockingOverlay())||
+       !['incoming_attack','incoming_ability_damage'].includes(rw?.kind)||rw.target_side!=='PLAYER'||!rw.target_lane||
        s.playerHand?.[index]!==cardId)return null;
     const options=(rw.options||[]).map((o,i)=>({...o,_response_index:i}))
       .filter(o=>Number(o.hand_index)===index&&o.card_id===cardId);
@@ -3854,7 +4224,7 @@ function renderPhase(s){
   let mode='',label='REPOSITION';
   if(uiResponseSourceChoice){mode='cancel-response-source';label='CANCEL'}
   else if(pendingOwner(p)==='PLAYER'&&p?.type==='response_payment_choice'){mode='cancel-response-payment';label='CANCEL'}
-  else if(responseOwned){mode='pass';label='PASS'}
+  else if(responseOwned&&!s.gameOver&&(!p||p.type==='response_window')){mode='pass';label='PASS'}
   // F17: all optional card-effect Swaps use the dedicated three-button popup.
   // Do not expose a second phase-bar Cancel next to that decision.
   else if(isPrecommitCancelable(s)||p?.type==='manual_reposition'){mode='cancel';label='CANCEL'}
@@ -3868,8 +4238,15 @@ function renderPhase(s){
   const overduePass=mode==='pass'&&responsePassWindowStartedAt>0&&(Date.now()-responsePassWindowStartedAt)>=30000;
   primary.className='phase-action'+(mode==='pass'?' gl-pass':mode.startsWith('cancel')||mode==='decline-swap'?' gl-cancel':mode?'':' gl-hidden')+(overduePass?' gl-response-pass-attention':'');primary.textContent=label;primary.disabled=!mode;
   primary.title=overduePass?'Response is waiting — select PASS or play a Response.':'';
+  const passKey=mode==='pass'?touchResponseWindowKey(s):'';
+  let passConsumed=false;
   primary.onclick=()=>{
-    if(mode==='pass'){responseRollbackSnapshot=null;uiResponseSourceChoice=null;intent('responsePassNoStuck',[])}
+    if(mode==='pass'){
+      const current=st();
+      if(passConsumed||primary.disabled||!passKey||touchResponseWindowKey(current)!==passKey||lobbyIsOpen||phoneBlockingOverlay()||uiResponseSourceChoice||
+         (current.pending&&current.pending.type!=='response_window')||sidebar.classList.contains('history-open')||sidebar.classList.contains('battlelog-open'))return;
+      passConsumed=true;primary.disabled=true;closeTouchResponse();responseRollbackSnapshot=null;uiResponseSourceChoice=null;intent('responsePassNoStuck',[]);
+    }
     else if(mode==='cancel-response-source'){uiResponseSourceChoice=null;responseRollbackSnapshot=null;renderNow()}
     else if(mode==='cancel-response-payment'){if(!cancelResponsePrecommit())intent('cancelPendingAction',[])}
     else if(mode==='cancel'){intent('cancelPendingAction',[])}
@@ -4171,8 +4548,9 @@ function fitCollectionPopup(){
     realGridBudget=Math.max(1,Math.min(maxGridH,grid.clientHeight));rows=[];
     const children=[...grid.children];
     for(let i=0;i<children.length;i+=cols){const row=children.slice(i,i+cols);rows.push(Math.max(...row.map(el=>el.offsetTop+el.offsetHeight))-first.offsetTop);}
-    if(rows.length<2||rows[1]<=realGridBudget+1||tile<=24||attempt===7)break;
-    tile=Math.max(24,tile-Math.max(1,Math.ceil((rows[1]-realGridBudget+3)/2.8)));
+    const checkedRow=mobile?Math.min(2,rows.length)-1:1;
+    if(checkedRow<0||(!mobile&&rows.length<2)||rows[checkedRow]<=realGridBudget+1||tile<=24||attempt===7)break;
+    tile=Math.max(24,tile-Math.max(1,Math.ceil((rows[checkedRow]-realGridBudget+3)/(1.4*(checkedRow+1)))));
   }
   // UI28 RC44 v4: a collection never expands to a third VISIBLE row.
   // 1..columns => one row, columns+1..N => two rows; all later cards scroll
@@ -4576,7 +4954,7 @@ function showGameResult(s){
   const phase=phaseName(s.phase)||'Unknown';
   const body=resultOverlay.querySelector('.gl-result-body');
   resultOverlay.querySelector('#glResultTitle').textContent='Game Result';
-  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?'Local AI':String(s.turn||''))+' &middot; '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small class="gl-result-countdown">Returning to Lobby in 15s</small></div>';
+  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?'Local AI':String(s.turn||''))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small class="gl-result-countdown">Returning to Lobby in 15s</small></div>';
   updateCompletedMatchCountdown();
   body.querySelector('.gl-result-close').onclick=()=>resultOverlay.classList.remove('open');
   body.querySelector('.gl-result-back').onclick=returnToLobbyAfterResult;
@@ -4645,7 +5023,8 @@ function renderNow(){
   for(const side of ['PLAYER','AI'])for(const lane of laneOrder)renderHero(side,lane,sideHeroes(s,side)?.[lane],s);
   E()?.syncBattleFeedbackGeometry?.();
   updateMobileStatusTip();
-  renderHand(s);renderOpponentHand(s);syncExpButtonLock();renderExpInspector();renderMana();renderCenterChoiceStage(s);renderPhase(s);renderPay(s);renderInteractionFocus(s);renderResponseRouteGuide(s);renderDeckActions(s);renderSidebar(s,chain);renderAttackLine(s,chain);renderAllowedModal(s);renderRails(s);syncSoundButton();syncMatchActionButton(s);preparePresentationTargets(presentationPlan);showGameResult(s);renderStatusReminder(s);renderSwapCancellationNotice(s);
+  if(phonePrototype()&&heroActionTipOwner&&!heroActionTipOwner.isConnected)closeHeroActionTip();
+  renderHand(s);renderOpponentHand(s);syncExpButtonLock();renderExpInspector();renderMana();renderCenterChoiceStage(s);renderPhase(s);renderPay(s);renderInteractionFocus(s);renderResponseRouteGuide(s);renderDeckActions(s);renderSidebar(s,chain);renderAttackLine(s,chain);renderAllowedModal(s);renderRails(s);syncSoundButton();syncMatchActionButton(s);preparePresentationTargets(presentationPlan);showGameResult(s);renderStatusReminder(s);renderSwapCancellationNotice(s);syncPhoneOverlays();renderTouchResponse(s);fitTouchExpInspector();
     requestAnimationFrame(()=>{
     syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();
     layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);
@@ -4765,7 +5144,19 @@ window.addEventListener('glviewportchange',()=>requestAnimationFrame(()=>{
   if(sidebarHoverPreview.classList.contains('open')&&sidebarHoverSource?.isConnected)placeSidebarHoverPreview(sidebarHoverSource);
 }),{passive:true});
 
+const sidebarInfoBackdrop=document.createElement('div');
+sidebarInfoBackdrop.className='gl-sidebar-info-backdrop';sidebarInfoBackdrop.setAttribute('aria-hidden','true');appRoot.appendChild(sidebarInfoBackdrop);
+function closeSidebarInfo(){
+  hideSidebarHoverPreview();sidebar.classList.remove('history-open','battlelog-open');
+}
+sidebarInfoBackdrop.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();closeSidebarInfo();});
+sidebar.addEventListener('click',e=>{
+  const panel=sidebar.classList.contains('history-open')?document.getElementById('historyPanel'):
+    sidebar.classList.contains('battlelog-open')?battleLogPanel:null;
+  if(!panel||panel.contains(e.target)||e.target.closest?.('.gl-phone-sidebar-close,.gl-phone-fullscreen'))return;
+  e.preventDefault();e.stopImmediatePropagation();closeSidebarInfo();
+},true);
 function initSidebarControls(){document.getElementById('fullHistoryBtn').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.add('history-open');sidebar.classList.remove('battlelog-open')};document.getElementById('historyClose').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.remove('history-open')};document.getElementById('battleLogBtn').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.add('battlelog-open');sidebar.classList.remove('history-open');requestAnimationFrame(()=>{battleLogPanel.scrollTop=battleLogPanel.scrollHeight})};document.getElementById('battleLogClose').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.remove('battlelog-open')};initSoundSettings();matchActionBtn.onclick=()=>{const s=st();if(s?.gameOver){openGameResult();return}if(!lobbyIsOpen&&confirm('Surrender this match?'))intent('executeConfirmedSurrender',[])};syncMatchActionButton(st());syncSoundButton();}
-function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initSidebarControls();lockPrimaryActionWidth();renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:renderNow,state:st,intent,openLobby:()=>{lobbyIsOpen=true;syncS0MusicForGameState();renderLobby()},closeInspect:closeInspectModal};}
+function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initSidebarControls();initPhoneOverlayControls();lockPrimaryActionWidth();renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:renderNow,state:st,intent,openLobby:()=>{lobbyIsOpen=true;syncS0MusicForGameState();renderLobby()},closeInspect:closeInspectModal};}
 boot();
 })();

@@ -1,7 +1,7 @@
-/* RC44 v11 - optional touch Hand drag/drop and incoming Attack response.
+/* RC44 v9 - optional touch Hand drag/drop.
  * The existing PLAY/TRIBUTE buttons stay in place. Gameplay legality and
  * resolution are exclusively the existing GL_GAME_ENGINE authority.
- * Desktop/cursor profile is intentionally untouched.
+ * Desktop/cursor supports legal incoming damage Response and committed Relentless Leveling only.
  */
 (()=>{'use strict';
   const bridge=window.GL_VSAI_HAND_DROP;
@@ -25,11 +25,7 @@
   const tributeButton=menu.querySelector('.gl-touch-action-tribute');
   const cancelButton=menu.querySelector('.gl-touch-action-cancel');
   const targetKey=(side,lane)=>side+'|'+lane;
-  // Bind each gesture to its original response window, not just its Hero lane.
-  function responseKey(snap=bridge.getSnapshot()){
-    const rw=snap?.responseWindow;
-    return rw?JSON.stringify([rw.response_window_token||'',rw.kind,rw.card_id,rw.source_side,rw.source_lane,rw.target_side,rw.target_lane,rw.response_owner]):'';
-  }
+  const responseKey=()=>{const s=bridge.getSnapshot();return s?.responseWindow?JSON.stringify([s.round,s.phase,s.responseWindow]):'';};
   function gameReady(){
     const state=bridge.getSnapshot();
     return state&&!state.pending&&!state.responseWindow&&state.turn==='PLAYER'&&!state.gameOver&&
@@ -37,20 +33,22 @@
   }
   function computeTargets(index,cardId){
     const out=new Map();
-    if(!touchProfile())return out;
     const snap=bridge.getSnapshot();
     if(!snap||snap.gameOver||snap.playerHand?.[index]!==cardId)return out;
+    const effect=bridge.getEffectTributeDrop?.(index,cardId);
+    if(effect){out.set(targetKey(effect.side,effect.lane),{...effect,play:false,tribute:true,effectTribute:true});return out;}
     if(snap.responseWindow){
       // Defense/Reaction can be dropped on the Hero receiving the active
       // incoming Attack. The engine already exposes only legal options for
       // this individual Response Window (including Area Attack targets).
       const response=bridge.getResponseDrop?.(index,cardId);
       if(response){out.set(targetKey(response.side,response.lane),{
-        side:response.side,lane:response.lane,play:true,tribute:false,response:true,responseKey:responseKey(snap)
+        side:response.side,lane:response.lane,play:true,tribute:false,response:true,
+        responseToken:JSON.stringify([snap.round,snap.phase,snap.responseWindow])
       });}
       return out;
     }
-    if(!gameReady())return out;
+    if(!touchProfile()||!gameReady())return out;
     const hand=bridge.getHandModel();
     if(hand[index]?.card_id!==cardId)return out;
     const canPlay=hand[index].canPlay,canTribute=hand[index].canTribute;
@@ -137,7 +135,11 @@
     if(!d.card.isConnected||d.responseKey!==responseKey())return false;
     const now=computeTargets(d.index,d.cardId);
     if(!now.size)return false;
+    // Do not switch an in-flight gesture from an effect choice to normal play.
+    if([...d.targets.values()].some(x=>x.effectTribute)&&![...now.values()].some(x=>x.effectTribute&&[...d.targets.values()].some(y=>y.effectTribute&&y.commitToken===x.commitToken&&y.side===x.side&&y.lane===x.lane)))return false;
+    if([...d.targets.values()].some(x=>x.response)&&![...now.values()].some(x=>x.response&&[...d.targets.values()].some(y=>y.response&&y.responseToken===x.responseToken)))return false;
     d.targets=now;d.dragging=true;d.card.classList.add('gl-dragging-source');
+    if(touchProfile()||[...now.values()].some(x=>x.effectTribute||x.response))window.dispatchEvent(new Event('gl-phone-hand-drag-start')); 
     const r=d.card.getBoundingClientRect(),portrait=root.classList.contains('gl-stage-portrait');
     ghost.classList.toggle('gl-ghost-portrait',portrait);
     ghost.style.width=Math.max(20,portrait?r.height:r.width)+'px';
@@ -149,8 +151,9 @@
   }
   function perform(index,cardId,hit,mode){
     const fresh=computeTargets(index,cardId).get(targetKey(hit.side,hit.lane));
-    if(!fresh||!!fresh.response!==!!hit.response||(fresh.response&&fresh.responseKey!==hit.responseKey))return false;
-    if(fresh.response)return mode==='PLAY'&&bridge.performResponse?.(index,cardId,hit.side,hit.lane)===true;
+    if(!fresh)return false;
+    if(hit.effectTribute||fresh.effectTribute)return mode==='TRIBUTE'&&hit.effectTribute&&fresh.effectTribute&&hit.commitToken===fresh.commitToken&&bridge.performEffectTribute?.(index,cardId,hit.side,hit.lane,hit.commitToken)===true;
+    if(hit.response||fresh.response)return mode==='PLAY'&&hit.response&&fresh.response&&hit.responseToken===fresh.responseToken&&bridge.performResponse?.(index,cardId,hit.side,hit.lane)===true;
     if(!(mode==='PLAY'?fresh.play:fresh.tribute))return false;
     return bridge.perform(index,cardId,hit.side,hit.lane,mode)===true;
   }
@@ -164,7 +167,7 @@
   tributeButton.addEventListener('click',()=>commitChoice('TRIBUTE'));
   cancelButton.addEventListener('click',hideSelection);
   document.addEventListener('pointerdown',e=>{
-    if(!touchProfile()||e.button!==0||!(e.pointerType==='touch'||e.pointerType==='pen'))return;
+    if(e.button!==0||!(touchProfile()?(e.pointerType==='touch'||e.pointerType==='pen'):e.pointerType==='mouse'))return;
     if(menuSelection&&!menu.contains(e.target))hideSelection();
     if(gesture)return;
     const card=e.target?.closest?.(handSelector);
@@ -172,9 +175,10 @@
     const index=Number(card.dataset.handIndex),cardId=card.dataset.glCardId;
     if(!Number.isInteger(index)||!cardId)return;
     const targets=computeTargets(index,cardId);
-    if(!targets.size)return; // Ordinary tap/hold preview remains unchanged.
+    if(!targets.size||(!touchProfile()&&![...targets.values()].some(x=>x.effectTribute||x.response)))return; // Ordinary desktop PLAY/TRIBUTE remains unchanged.
     gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null,responseKey:responseKey()};
   },true);
+  document.addEventListener('dragstart',e=>{if(gesture)e.preventDefault();},true);
   document.addEventListener('pointermove',e=>{
     const d=gesture;
     if(!d||d.pointerId!==e.pointerId)return;

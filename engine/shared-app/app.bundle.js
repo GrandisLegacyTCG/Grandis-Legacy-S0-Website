@@ -6,7 +6,7 @@
   var GL_APP_MODE=String((typeof window!=='undefined'&&window.GL_APP_MODE)||'LOCAL_AI').toUpperCase();
   var IS_PVP_APP=GL_APP_MODE==='PVP';
   var IS_TUTORIAL_APP=GL_APP_MODE==='TUTORIAL';
-  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC44 · Main Deck R4.0 · Legacy Deck R4.0 · Rulebook v3.6');
+  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC45 · Main Deck R4.0 · Legacy Deck R4.0 · Rulebook v3.6');
   var PHASES=['Draw','Deploy','Battle','Reform','End'];
   var LANE_ORDER=['LEFT','CENTER','RIGHT'];
   var EXP_MAX_TOTAL=700;
@@ -17,7 +17,7 @@
   var GL_LAB_MANA_ASSET={Generic:'card-art/S0-MAN-001.webp',Warrior:'card-art/S0-MAN-002.webp',Mage:'card-art/S0-MAN-003.webp',Cleric:'card-art/S0-MAN-004.webp',Thief:'card-art/S0-MAN-005.webp',Archer:'card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-stage4':'gl-vs-ai-s0-rc44-r40-20261129';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-stage4':'gl-vs-ai-s0-rc45-20261202';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -13770,7 +13770,7 @@ function getActivatedHeroAbilities(state, side, lane){
     var root=$('app');
     root.innerHTML=''+
       '<main class="deck-setup-screen runtime-ui-v14-setup">'+
-        '<header class="ai-lobby-topbar">'+(IS_TUTORIAL_APP?'<div class="ai-lobby-logo"><img src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"></div>':'<a class="ai-lobby-logo" href="https://grandislegacytcg.github.io/" aria-label="Grandis Legacy homepage"><img src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"></a>')+'<div class="ai-lobby-heading"><h1>'+(IS_TUTORIAL_APP?'NON-SCRIPTED — TUTORIAL GAMEPLAY':'VS AI LOBBY')+'</h1></div>'+(IS_TUTORIAL_APP?'':'<nav class="ai-lobby-actions" aria-label="Grandis Legacy applications"><a id="aiLobbyDeckBuilderButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.github.io/Grandis-Legacy-Deck-Builder/style-1/">GO TO DECK BUILDER</a><a id="aiLobbyTutorialButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.github.io/Grandis-Legacy-VS-AI/tutorial/">GO TO TUTORIAL</a><a id="aiLobbyPvpButton" class="ai-lobby-btn ai-lobby-btn--blue" href="https://grandislegacytcg.github.io/pvp/">GO TO PVP LOBBY</a></nav>')+'</header>'+
+        '<header class="ai-lobby-topbar">'+(IS_TUTORIAL_APP?'<div class="ai-lobby-logo"><img src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"></div>':'<a class="ai-lobby-logo" href="https://grandislegacytcg.web.id/" aria-label="Grandis Legacy homepage"><img src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"></a>')+'<div class="ai-lobby-heading"><h1>'+(IS_TUTORIAL_APP?'NON-SCRIPTED — TUTORIAL GAMEPLAY':'VS AI LOBBY')+'</h1></div>'+(IS_TUTORIAL_APP?'':'<nav class="ai-lobby-actions" aria-label="Grandis Legacy applications"><a id="aiLobbyDeckBuilderButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.web.id/deck-builder/">GO TO DECK BUILDER</a><a id="aiLobbyPvpButton" class="ai-lobby-btn ai-lobby-btn--blue" href="https://grandislegacytcg.web.id/pvp/">GO TO PVP LOBBY</a></nav>')+'</header>'+
         '<section class="deck-setup-shell">'+deckSetupHtml()+'</section>'+ 
       '</main>';
     closeChoice();
@@ -17402,6 +17402,91 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     getRepositionPairs:function(){return clone(manualRepositionPairs(appState)||[]);},
     getManaPlan:function(){var s=appState,p=s&&s.pending;if(!p)return null;if(p.type==='mana_shard_payment_choice'){var c=card(p.card_id),plan=computeExactManaPayment(s,p.side,c,p.cost,p.selected_shard_uids||[]);return clone({pending:p,plan:plan,pool:manaPoolCardsForSide(s,p.side),surge:manaPaymentSurgeSummary(s,p)});}if(p.type==='response_payment_choice'&&Number(p.mana_cost||0)>0){var rc=card(p.response_option&&p.response_option.card_id),rplan=computeExactManaPayment(s,p.side,rc,p.mana_cost,p.selected_shard_uids||[]);return clone({pending:p,plan:rplan,pool:manaPoolCardsForSide(s,p.side)});}return null;},
     getResponseModel:function(){var s=appState;return s&&s.responseWindow?clone(s.responseWindow):null;},
+    // Read-only presentation of the current, public incoming action. Never
+    // simulate resolution, spend a resource, or create a Response Window.
+    getResponsePresentation:function(){
+      var s=appState,rw=s&&s.responseWindow;
+      if(!rw||rw.response_owner!=='PLAYER')return null;
+      var c=card(rw.card_id)||{},source=rw.source_side&&rw.source_lane?sideHeroes(s,rw.source_side)[rw.source_lane]:null;
+      var ability=rw.kind==='incoming_ability_damage',a=ability&&source?resolvedRacialTrait(source):null;
+      var abilityKind=a&&a.name===rw.ability_name?'Racial Trait':'Ability';
+      if(ability&&(!a||a.name!==rw.ability_name)){a=source?resolvedClassAbility(source):null;if(a&&a.name===rw.ability_name)abilityKind='Class Ability';}
+      var branch=branchEffectText(c,source),text=ability?(a&&a.name===rw.ability_name&&a.text?cleanDisplayText(a.text,''):''):(branch||cleanDisplayText(c.card_text||'','')||summarizeCard(c));
+      var incoming=conditionalAttackInfo(s,rw),damage=incoming?Number(incoming.damage):null,modifiers=[];
+      var continuation=rw.response_continuation||rw.original_attack_context;
+      // Explicit, printed activation conditions have already been paid/checked.
+      // Do not remove actual conditional effects (e.g. "When this Attack hits").
+      function compact(t){return String(t||'').replace(/(^|\s)MANA COST\s*\+\s*\d+\s*/gi,'$1').replace(/(^|\s)CONDITION\s*:?\s*[^.]+\.\s*/gi,'$1').replace(/\s*\(While exhausted, you can still use this card\.(?:\s*Using this card will not exhaust your hero\.)?\)/gi,'').trim();}
+      text=compact(text);
+      if(incoming){
+        // Match the old compact damage notice, while keeping the actual
+        // secondary outcome, attack restrictions and committed modifiers.
+        var printed=source?printedClassDamage(c,source):0,badge=/^([0-9]+)(?:\s+|$)/.exec(text);
+        if(badge&&printed>0&&Number(badge[1])===printed)text=compact(text.slice(badge[0].length));
+        // These print rows only describe how the already-committed attack was
+        // prepared. Grand Finale also has a real persistent effect, retained.
+        var setupOnly=['S0-ARC-010','S0-ARC-021','S0-ARC-025','S0-ARC-030','S0-MAG-027','S0-THF-018'];
+        if(setupOnly.indexOf(rw.card_id)!==-1)text='';
+        if(rw.card_id==='S0-CLE-031')text='Until the start of your next turn, gain INVINCIBLE.';
+        // Print conditions for these two attacks are damage modifiers, not a
+        // separate damage event. Keep actual committed math below instead.
+        if(rw.card_id==='S0-THF-015'||rw.card_id==='S0-WAR-010'||rw.card_id==='S0-ARC-018'||rw.card_id==='S0-MAG-025'){
+          text=text.replace(/(?:If[^.]+(?:extra \d+ damage|double that damage)|Multiply the Mana cost and the damage based on your Mana Regen)\.?/gi,'').trim();
+        }
+        text=text.replace(/\b(?:MELEE|RANGE)\b\s*/g,'').replace(/\bCasting time\s+\d+\s+turns?\.\s*/gi,'');
+        // Strip only the duplicated primary damage statement. Keep effects
+        // following it (HEAL, statuses, on-hit, on-Dodge etc.).
+        text=text.replace(/\bDeal\s+(?:\d+\s+)?(?:Area\s+)?(?:Physical|Magical)\s+(?:Attack\s+)?damage(?:\s+to\s+(?:ALL OPPONENTS|2 target opponent Heroes|the selected Hero))?(?:\s+and\s+|\.\s*|$)/gi,'').trim();
+        if(ability){text=text.replace(/\bDeal\s+\d+\s+(?:Physical|Magical)\s+damage(?:\s+to\s+(?:the selected Hero|one of your opponent.s Heroes|an opponent.s Hero|a target Hero))?\.?/gi,'').trim();
+          // Racial token activation prose belongs to the activation, not the
+          // recipient's damage notice. Primal Strike has no separate follow-up.
+          if(String(rw.ability_id||'').toLowerCase()==='primal_strike')text='';
+        }
+        if(/^\d+$/.test(text))text='';
+        // Preserve actual SURE HIT / PIERCING restrictions, not range/setup.
+        var restrictions=[];
+        if(/\bSURE HIT\b/i.test(text)||rw.cannot_dodge)restrictions.push('SURE HIT');
+        if(/\bPIERCING\b/i.test(text)||rw.cannot_block)restrictions.push('PIERCING');
+        text=text.replace(/\b(?:SURE HIT|PIERCING)\b\s*/gi,'').trim();
+        if(restrictions.length)modifiers.push(restrictions.join(' · '));
+        var calc=incoming.calculation||{},committed=Number(rw.damage||0);
+        if(incoming.declared_formula)modifiers.push(incoming.declared_formula);
+        else if(printed>0&&committed!==printed)modifiers.push('Attack modifier: '+(committed>printed?'+':'')+(committed-printed)+' damage.');
+        if(calc.burn_damage)modifiers.push('Burn: +'+calc.burn_damage+' incoming damage.');
+        if(calc.passive_block)modifiers.push('Passive reduction: -'+calc.passive_block+' damage.');
+        if(calc.active_reduction)modifiers.push('Active reduction: -'+calc.active_reduction+' damage.');
+        if(calc.formation_reduction)modifiers.push('Defensive Formation: -'+calc.formation_reduction+' damage.');
+        if(calc.response_block)modifiers.push('Committed BLOCK: -'+calc.response_block+' damage.');
+        if(calc.prevented)modifiers.push('Incoming damage prevented.');
+      }else{
+        // A committed Defense can itself be countered. Its continuation carries
+        // the actual attack damage type and the source/recipient Hero.
+        var attack=continuation;
+        while(attack&&attack.kind!=='incoming_attack'&&attack.kind!=='incoming_ability_damage')attack=attack.response_continuation||attack.original_attack_context;
+        var defenseType=attack&&/^(Physical|Magical)$/i.test(String(attack.damage_type||''))?attack.damage_type:'';
+        var recipient=attack&&attack.target_side&&attack.target_lane?sideHeroes(s,attack.target_side)[attack.target_lane]:null;
+        var user=isAlliedSourceDefenseCard(c)?source:(recipient||source);
+        if(attack&&/\bBLOCK incoming\b/i.test(text)){
+          var block=responseBlockAmount(c,attack,user);
+          var blockLine=block>0?'BLOCK -'+block+' ('+(defenseType?defenseType+' ':'')+'Damage)':(attack.cannot_block?'BLOCK prevented (PIERCING)':'BLOCK');
+          var match=/\bBLOCK incoming\s+(?:Physical(?:\s+(?:or|and)\s+Magical)?|Magical)\s+damage(\s+(?:dealt\s+)?to\s+(?:one|all) of your [Hh]ero(?:es|s)?)?/i;
+          // Negative amount badges are printed separately from the effect.
+          text=text.replace(/^[-−]\d+\s+(?=BLOCK\b)/i,'').replace(match,function(_,scope){return blockLine+(/all of your/i.test(scope||'')?scope:'');});
+          if(/\.\s+and\s+/i.test(text))text=text.replace(/\.\s+and\s+/i,'. ');
+        }else if(/\bBLOCK incoming\b/i.test(text)){
+          // Without a real attack context do not invent a damage type/amount.
+          text=text.replace(/^[-−](\d+)\s+BLOCK\s+incoming\s+((?:Physical(?:\s+(?:or|and)\s+Magical)?|Magical)\s+damage)/i,function(_,amount,dt){return 'BLOCK -'+amount+' ('+dt+')';});
+        }
+        if(defenseType&&/\bDODGE incoming\b/i.test(text))text=text.replace(/\bDODGE incoming\s+(?:Physical(?:\s+(?:or|and)\s+Magical)?|Magical)\s+damage(?:\s+to one of your [Hh]eroes)?/gi,'DODGE incoming '+defenseType+' Damage');
+        // Heal badges are meaningful effect values, not attack damage.
+        var heal=firstHealAmountForSource(c,source);
+        if(heal>0&&/\bHEAL\b/i.test(text)&&!(/\bHEAL[^.]*\+\d+/i.test(text))){text=text.replace(/^\d+\s+(?=HEAL\b)/i,'').replace(/\bHEAL\b/i,'HEAL +'+heal+' HP');}
+        // Drop redundant timing/eligibility clauses on committed reaction cards,
+        // but preserve limitations that describe the effect itself.
+        text=text.replace(/^REACTION\s+/i,'').replace(/^Use this card when [^,]+,\s*/i,'').trim();
+      }
+      return {card_id:rw.card_id,name:ability?(rw.ability_name||cardName(c)):cardName(c),kind:ability?abilityKind:[cardFamily(c),cardSubtype(c)].filter(Boolean).join(' · '),effect:text,modifier:modifiers.join('\n'),damage:damage,damage_summary:incoming?incoming.summary:'',damage_type:incoming?(rw.damage_type||''):''};
+    },
     setExternalHumanUi:function(active){EXTERNAL_HUMAN_UI=!!active;return EXTERNAL_HUMAN_UI;},
     getExternalHumanUi:function(){return !!EXTERNAL_HUMAN_UI;},
     getStatusLabel:function(st){return statusName(st);},

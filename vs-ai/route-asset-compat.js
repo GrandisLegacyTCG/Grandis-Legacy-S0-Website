@@ -8,7 +8,7 @@
   const root=new URL('../',window.location.href);
   const nestedPath=new URL('vs-ai/',root).pathname;
   const cardPath=new URL('card-art/',root).pathname;
-  const artworkRevision='gl-vs-ai-rc44-r40-20261129';
+  const artworkRevision='gl-vs-ai-s0-rc45-20261202';
   const fix=value=>{
     if(typeof value!=='string'||!value)return value;
     let original;

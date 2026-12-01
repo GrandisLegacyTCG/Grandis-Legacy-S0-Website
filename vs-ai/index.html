@@ -293,14 +293,14 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 .opponent-field .zone>.count,.opponent-field .opponent-mana-pool>.count{left:-4px;right:auto;top:auto;bottom:-4px}
 </style>
 
-<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=20261201-v11-web">
-<link rel="stylesheet" href="shared-ui/touchscreen-layout.css?v=20261201-v11-web">
-<link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc44-r40-20261127-web-v1">
+<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=rc45-20261202">
+<link rel="stylesheet" href="shared-ui/touchscreen-layout.css?v=rc45-20261202">
+<link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc45-20261202">
 <link rel="stylesheet" href="assets/css/gl-header-parity.css?v=20261129-v9-gold">
 <link rel="stylesheet" href="assets/css/gl-site-brand.css?v=20261129-v9-gold">
 <link rel="stylesheet" href="assets/css/gl-site-navigation.css?v=20261129-v9-gold">
 <link rel="stylesheet" href="assets/css/gl-site-header-layout.css?v=20261129-v9-gold">
-<link rel="stylesheet" href="vs-ai/lobby-import-pvp-style.css?v=rc42-instant-art-shared-header-20261125-v1">
+<link rel="stylesheet" href="vs-ai/lobby-import-pvp-style.css?v=rc45-20261202">
 <script defer src="/assets/js/gl-site-analytics.js?v=20261120-v1"></script>
 </head>
 <body>
@@ -394,7 +394,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     <section class="history-panel" id="historyPanel" aria-hidden="true"><div class="history-head"><h3>Full Card History</h3><button class="history-close" id="historyClose" type="button">Close</button></div><div class="history-grid"></div></section>
   </aside>
 </div>
-<script src="shared-ui/platform.js?v=20261201-v11-web"></script>
+<script src="shared-ui/platform.js?v=rc45-20261202"></script>
 <script id="gl-responsive-stage-js">
 (() => {
   const REF_W=1600, REF_H=747, STEP=.05, NORMAL_MIN=.85, NORMAL_MAX=1.20, EMERGENCY_MIN=.75;
@@ -445,14 +445,21 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
       const phaseH=46.8;
 
       // Grow all battlefield card families from their existing shared base
-      // (Hero, Mana/Deck, Hand). Cap growth at +20%, but lower it on tighter
+      // (Hero, Mana/Deck, Hand). Cap growth at +34%, but lower it on tighter
       // viewports so two Hero lanes, the deck/pile borders, and the Mana Pool
       // still fit. CSS artwork keeps its existing intrinsic aspect ratio.
-      const standardBase=108, zonePerBase=.65/.68, handPerBase=(.75*.85)/.68;
+      const touchSizing=window.GL_PLATFORM.isTouch();
+      // Shared touch review: wider hands use the same height budget as both fields.
+      const standardBase=108, cardRatio=5/7, zonePerBase=.65/cardRatio, handPerBase=(.90*.85)/cardRatio;
+      // Touchscreen: two deck rows + the reserved Hand strip on each side, and a
+      // three-zone vertical Mana rail. Keep chrome/rail gaps in the budget;
+      // a wide screen alone must not enlarge cards beyond the vertical fit.
+      // The width guard reserves attachment, EXP and action-button footprints.
       const laneFit=(logicalH-phaseH-66)/(2*handPerBase+4*zonePerBase);
       const manaFit=((logicalH-phaseH)/2-40)/(3*zonePerBase);
+      const widthFit=Math.max(1,(logicalW-60)/10.5);
       const mobileBaseW=Math.max(1,
-        Math.floor(Math.min(standardBase*1.20,laneFit,manaFit)*10)/10);
+        Math.floor(Math.min(standardBase*1.34,laneFit,manaFit,widthFit)*10)/10);
       root.style.setProperty('--gl-stage-logical-w',logicalW+'px');
       root.style.setProperty('--gl-stage-logical-h',logicalH+'px');
       root.style.setProperty('--gl-stage-phase-height',phaseH+'px');
@@ -465,7 +472,15 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
       // publish() is also used by the unchanged desktop path. Apply this
       // adaptive card base on touch stages only, after publish() has run.
       root.style.setProperty('--hero-base-w-logical',mobileBaseW+'px');
-      root.style.setProperty('--gl-hero-ui-scale',String(mobileBaseW/standardBase));
+      root.style.setProperty('--gl-hero-ui-scale',String(mobileBaseW/standardBase*(1.32/1.14)));
+      if(touchSizing){
+        root.style.setProperty('--gl-phone-sidebar-w',Math.min(logicalW*.34,Math.max(330,logicalW*.18))+'px');
+        // Actual CSS-screen margins, converted once to the scaled stage.
+        root.style.setProperty('--gl-phone-edge-inset',(2/scale)+'px');
+        root.style.setProperty('--gl-phone-ability-copy',Math.max(22,14/scale)+'px');
+        root.style.setProperty('--gl-phone-ability-title',Math.max(32,20/scale)+'px');
+        root.style.setProperty('--gl-phone-ability-button-h',Math.max(52,36/scale)+'px');
+      }
       refreshDependentGeometry();
       return;
     }
@@ -492,6 +507,8 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   updateResponsiveScale();
   window.addEventListener('resize',requestResponsiveScale,{passive:true});
   window.addEventListener('orientationchange',requestResponsiveScale,{passive:true});
+  document.addEventListener('fullscreenchange',requestResponsiveScale);
+  document.addEventListener('webkitfullscreenchange',requestResponsiveScale);
   window.visualViewport?.addEventListener('resize',requestResponsiveScale,{passive:true});
   window.visualViewport?.addEventListener('scroll',requestResponsiveScale,{passive:true});
 })();
@@ -507,26 +524,26 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     <div id="hoverCardZoom" hidden><img id="hoverCardZoomImage" alt=""></div>
     <div id="glAnimationLayer"></div>
   </div>
-  <script>window.GL_APP_MODE="LOCAL_AI";</script>
-  <script src="engine/shared-ui/battlefield-ui.js"></script>
-  <script src="engine/js/static-data.js?v=rc41-r39-20261118"></script>
-  <script src="engine/js/runtime-authority.js"></script>
-  <script src="engine/shared-app/active-starters.js?v=rc42-starters-r394-20261122-sync2"></script>
-  <script src="shared-app/rc42-card-thumbnails.js?v=20261129-v9-gold"></script>
-  <script src="shared-app/rc42-card-art-loader.js?v=rc44-cleanup-20261127"></script>
-  <script src="shared-app/db158-card-review.js?v=rc44-cleanup-20261127"></script>
-  <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=20261129-v9-gold"></script>
-  <script src="runtime/season0-generated/rc44-card-review-current.js?v=rc44-cleanup-20261127"></script>
-  <script src="engine/shared-app/app.bundle.js?v=20261129-v9-gold"></script>
-  <script src="vs-ai/route-asset-compat.js?v=20261129-v9-gold"></script>
-  <script src="runtime/adapters/authority-adapter.js"></script>
-  <script src="runtime/adapters/local-ai-adapter.js"></script>
-  <script src="shared-ui/mobile-preview-hold.js?v=20261129-v9-gold"></script>
-  <script src="shared-app/app-runtime.js?v=20261201-v11-web"></script>
-  <script src="shared-ui/touch-hand-drag.js?v=20261201-v11-web"></script>
-  <script src="shared-ui/mobile-card-list-scroll.js?v=rc43-20261126"></script>
-  <script src="shared-ui/mobile-landscape-lobby.js?v=rc44-r40-20261127-web-v1"></script>
+  <script>window.GL_APP_MODE="LOCAL_AI";window.GL_SITE_CONTEXT="website";</script>
+  <script src="engine/shared-ui/battlefield-ui.js?v=rc45-20261202"></script>
+  <script src="engine/js/static-data.js?v=rc45-20261202"></script>
+  <script src="engine/js/runtime-authority.js?v=rc45-20261202"></script>
+  <script src="engine/shared-app/active-starters.js?v=rc45-20261202"></script>
+  <script src="shared-app/rc45-card-thumbnails.js?v=rc45-20261202"></script>
+  <script src="shared-app/rc45-card-art-loader.js?v=rc45-20261202"></script>
+  <script src="shared-app/db158-card-review.js?v=rc45-20261202"></script>
+  <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=rc45-20261202"></script>
+  <script src="runtime/season0-generated/rc44-card-review-current.js?v=rc45-20261202"></script>
+  <script src="engine/shared-app/app.bundle.js?v=rc45-20261202"></script>
+  <script src="vs-ai/route-asset-compat.js?v=rc45-20261202"></script>
+  <script src="runtime/adapters/authority-adapter.js?v=rc45-20261202"></script>
+  <script src="runtime/adapters/local-ai-adapter.js?v=rc45-20261202"></script>
+  <script src="shared-ui/mobile-preview-hold.js?v=rc45-20261202"></script>
+  <script src="shared-app/app-runtime.js?v=rc45-20261202"></script>
+  <script src="shared-ui/touch-hand-drag.js?v=rc45-20261202"></script>
+  <script src="shared-ui/mobile-card-list-scroll.js?v=rc45-20261202"></script>
+  <script src="shared-ui/mobile-landscape-lobby.js?v=rc45-20261202"></script>
 
-  <script src="vs-ai/route-nav-compat.js?v=20261129-v9-gold"></script>
+  <script src="vs-ai/route-nav-compat.js?v=rc45-20261202"></script>
 </body>
 </html>

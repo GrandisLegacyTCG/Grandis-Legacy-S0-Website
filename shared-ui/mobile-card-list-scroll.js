@@ -6,7 +6,7 @@
   const root=document.documentElement;
   const bound=new WeakSet();
   const portrait=()=>root.classList.contains('gl-adaptive-stage')&&root.classList.contains('gl-stage-portrait');
-  const modalSelector='.gl-vsai-choice-overlay.open,.gl-played-detail-overlay.open,.gl-card-review-overlay.open,.gl-exp-inspector-overlay.open,.gl-progression-overlay.open,.gl-result-overlay.open,.gl-coin-overlay.open,.gl-center-choice-stage.open,.sidebar.history-open .history-panel,.sidebar.battlelog-open .battlelog-panel,.gl-sound-panel:not([hidden])';
+  const modalSelector='.gl-touch-response-overlay.open,.gl-phone-ability-overlay.open,.gl-vsai-choice-overlay.open,.gl-played-detail-overlay.open,.gl-card-review-overlay.open,.gl-exp-inspector-overlay.open,.gl-progression-overlay.open,.gl-result-overlay.open,.gl-coin-overlay.open,.gl-center-choice-stage.open,.sidebar.history-open .history-panel,.sidebar.battlelog-open .battlelog-panel,.gl-sound-panel:not([hidden])';
   function ownerFor(target,review){
     const overlay=review?target.closest?.('#cardReviewDialog'):target.closest?.(modalSelector);
     if(!overlay)return null;
