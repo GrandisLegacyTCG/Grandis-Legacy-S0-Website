@@ -56,12 +56,6 @@ for(const edge of ['top','left','right']){const shield=document.createElement('d
 const playedDetailOverlay=document.createElement('div');playedDetailOverlay.className='gl-played-detail-overlay';playedDetailOverlay.innerHTML='<section class="gl-played-detail-panel" role="dialog" aria-modal="true" aria-labelledby="glPlayedDetailTitle"><header class="gl-played-detail-head"><h2 id="glPlayedDetailTitle">Card Played</h2><button type="button" class="gl-played-detail-close" aria-label="Close Card Played detail">CLOSE</button></header><div class="gl-played-detail-body"></div></section>';document.body.appendChild(playedDetailOverlay);
 const cardReviewOverlay=document.createElement('div');cardReviewOverlay.className='gl-card-review-overlay';cardReviewOverlay.innerHTML='<section class="gl-card-review-panel" role="dialog" aria-modal="true" aria-label="Card Review"><div class="gl-card-review-body"></div></section>';document.body.appendChild(cardReviewOverlay);
 const expInspectorOverlay=document.createElement('div');expInspectorOverlay.className='gl-exp-inspector-overlay';expInspectorOverlay.innerHTML='<section class="gl-exp-inspector-panel" id="glExpInspectorDialog" role="dialog" aria-modal="true" aria-labelledby="glExpInspectorTitle"><header class="gl-exp-inspector-head"><div><span class="gl-exp-inspector-eyebrow">HERO EXP CARDS</span><h2 id="glExpInspectorTitle">EXP Cards</h2></div><button type="button" class="gl-exp-inspector-close">CLOSE</button></header><div class="gl-exp-inspector-summary"></div><div class="gl-exp-inspector-list"></div><p class="gl-exp-inspector-foot">Hover to enlarge (as in Legacy Deck); click for full Card Review. Ultimate EXP cannot return to Hand.</p></section>';document.body.appendChild(expInspectorOverlay);
-// Phone-only safety gate: ordinary Tribute never commits before confirmation.
-const glTributeConfirmOverlay=document.createElement('div');
-glTributeConfirmOverlay.className='gl-tribute-confirm-overlay';
-glTributeConfirmOverlay.setAttribute('aria-hidden','true');
-glTributeConfirmOverlay.innerHTML='<section class="gl-tribute-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="glTributeConfirmTitle"><h2 id="glTributeConfirmTitle">CONFIRM TRIBUTE</h2><p>Are you sure you want to Tribute this card?</p><dl><div><dt>CARD</dt><dd class="gl-tc-card"></dd></div><div><dt>HERO</dt><dd class="gl-tc-hero"></dd></div><div><dt>EXP GAINED</dt><dd class="gl-tc-exp"></dd></div></dl><footer><button type="button" class="gl-tc-cancel">CANCEL</button><button type="button" class="gl-tc-confirm">CONFIRM</button></footer></section>';
-document.body.appendChild(glTributeConfirmOverlay);
 const animationLayer=document.createElement('div');animationLayer.className='gl-animation-layer';animationLayer.setAttribute('aria-hidden','true');document.body.appendChild(animationLayer);
 const modalHoverPreview=document.createElement('div');modalHoverPreview.className='gl-modal-hover-preview';modalHoverPreview.setAttribute('aria-hidden','true');const modalHoverImg=document.createElement('img');modalHoverPreview.appendChild(modalHoverImg);document.body.appendChild(modalHoverPreview);
 const sidebarHoverPreview=document.createElement('div');sidebarHoverPreview.className='gl-sidebar-hover-preview';sidebarHoverPreview.setAttribute('aria-hidden','true');const sidebarHoverImg=document.createElement('img');sidebarHoverPreview.appendChild(sidebarHoverImg);document.body.appendChild(sidebarHoverPreview);
@@ -1559,65 +1553,9 @@ function queueBattlefieldSourceExpMotion(p,lane){
   const from=playerHandTrack?.querySelector('.hand-card[data-hand-index="'+handIndex+'"] .hand-art'),to=heroCardEl('PLAYER',lane);
   return flyToHeroOrientation(art(cardId),from,to,'PLAYER',lane,430,null,true);
 }
-let glTributeConfirmation=null;
-function glCloseTributeConfirmation(cancel=false){
-  const request=glTributeConfirmation;
-  glTributeConfirmation=null;
-  glTributeConfirmOverlay.classList.remove('open');
-  glTributeConfirmOverlay.setAttribute('aria-hidden','true');
-  if(cancel&&request){
-    const live=st()?.pending;
-    if(live?.type==='tribute_target'&&live.card_id===request.cardId&&Number(live.hand_index)===request.index)
-      intent('cancelPendingAction',[]);
-  }
-}
-function glRequestPhoneTributeConfirmation(p,lane){
-  if(!window.GL_PLATFORM?.isPhone?.())return false;
-  if(glTributeConfirmation)return true;
-  const live=st(),candidate=live?.pending;
-  if(candidate?.type!=='tribute_target'||candidate.card_id!==p?.card_id||
-     Number(candidate.hand_index)!==Number(p?.hand_index)||!(candidate.legal_targets||[]).includes(lane))return true;
-  const hero=live.playerHeroes?.[lane],cardId=candidate.card_id;
-  const name=cv(cardId)?.name||cardId;
-  const heroName=cv(heroImageId(hero))?.name||lane;
-  const exp=cv(cardId)?.isUltimate?200:100;
-  glTributeConfirmation={cardId,index:Number(candidate.hand_index),lane};
-  glTributeConfirmOverlay.querySelector('.gl-tc-card').textContent=name;
-  glTributeConfirmOverlay.querySelector('.gl-tc-hero').textContent=heroName+' ('+lane+')';
-  glTributeConfirmOverlay.querySelector('.gl-tc-exp').textContent='+'+exp+' EXP';
-  glTributeConfirmOverlay.classList.add('open');
-  glTributeConfirmOverlay.setAttribute('aria-hidden','false');
-  glTributeConfirmOverlay.querySelector('.gl-tc-cancel').focus({preventScroll:true});
-  return true;
-}
-glTributeConfirmOverlay.querySelector('.gl-tc-cancel').addEventListener('click',()=>glCloseTributeConfirmation(true));
-glTributeConfirmOverlay.querySelector('.gl-tc-confirm').addEventListener('click',()=>{
-  const request=glTributeConfirmation,live=st(),p=live?.pending;
-  glCloseTributeConfirmation(false);
-  // Recheck the exact card/hand/target at commit time. No cost or EXP is
-  // modified by opening the confirmation panel.
-  if(!request||p?.type!=='tribute_target'||p.card_id!==request.cardId||
-     Number(p.hand_index)!==request.index||live?.playerHand?.[request.index]!==request.cardId||
-     !(p.legal_targets||[]).includes(request.lane))return;
-  queueBattlefieldTributeMotion(p,request.lane);
-  intent('chooseHeroFromBoard',['PLAYER',request.lane]);
-});
-glTributeConfirmOverlay.addEventListener('click',e=>{if(e.target===glTributeConfirmOverlay)glCloseTributeConfirmation(true)});
-document.addEventListener('keydown',e=>{
-  if(!glTributeConfirmation)return;
-  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();glCloseTributeConfirmation(true)}
-  if(e.key==='Tab'){
-    const buttons=[...glTributeConfirmOverlay.querySelectorAll('button:not(:disabled)')];
-    if(!buttons.length)return;
-    const i=buttons.indexOf(document.activeElement);
-    if(e.shiftKey&&i<=0){e.preventDefault();buttons[buttons.length-1].focus()}
-    else if(!e.shiftKey&&i===buttons.length-1){e.preventDefault();buttons[0].focus()}
-  }
-},true);
 function runTributeLikeHeroAction(p,side,lane){
   if(side!=='PLAYER'||!lane)return false;
   if(p?.type==='tribute_target'){
-    if(glRequestPhoneTributeConfirmation(p,lane))return true;
     queueBattlefieldTributeMotion(p,lane);
     intent('chooseHeroFromBoard',[side,lane]);
     return true;
@@ -2090,7 +2028,8 @@ function confirmResponseOption(optionIndex){
   const before=st(),rw=before?.responseWindow,opt=rw?.options?.[Number(optionIndex)];
   if(opt?.card_id&&isDefenseResponseArrowCard(opt.card_id)){
     const target=protectedHeroFromResponse(rw);
-    if(target)transientDefenseConnector={card_id:opt.card_id,...target};
+    if(target)transientDefenseConnector={card_id:opt.card_id,...target,
+      response_token:String(rw?.response_window_token||''),incoming_card_id:String(rw?.card_id||'')};
   }
   uiResponseSourceChoice=null;
   intent('responseSelectNoStuck',[Number(optionIndex)]);
@@ -2195,7 +2134,11 @@ function layoutAdaptiveHand(track,side){
   const n=cards.length;
   const left=Math.max(hr.left+8,player?(pool?.right||hr.left)+10:Math.max(identity?.right||hr.left,tokens?.right||hr.left)+10);
   const right=Math.min(hr.right-8,player?Math.min(identity?.left||hr.right,tokens?.left||hr.right)-10:(pool?.left||hr.right)-10);
-  const span=Math.max(1,right-left),normal=(parseFloat(document.documentElement.style.getPropertyValue('--hero-base-w-logical'))||108)*.75;
+  const baseWidth=parseFloat(document.documentElement.style.getPropertyValue('--hero-base-w-logical'))||108;
+  // Tablet Hand cards should use the extra space in the same proportion as
+  // the tablet hand strip. Dense Hands still shrink to fit the real gap.
+  const handFactor=document.documentElement.dataset.glFormFactor==='tablet'?.80:.75;
+  const span=Math.max(1,right-left),normal=baseWidth*handFactor;
   // Keep the old large size when space permits; reserve extra width for a raised card.
   const gap=4, width=Math.max(1,Math.min(normal,Math.floor((span-12-Math.max(0,n-1)*gap)/Math.max(1,n+0.08)*100)/100));
   const set=(k,v)=>{if(track.style.getPropertyValue(k)!==v)track.style.setProperty(k,v)};
@@ -3620,7 +3563,19 @@ function sourceElementForContext(ctx){
 function activeTargetContexts(s,chain){
   const p=s?.pending;
   if(transientDefenseConnector){
-    if(combatChainStillActive(s)||p?.type==='response_payment_choice'||s?.responseWindow)return[{source_kind:'active-card',target_kind:'hero',target_side:transientDefenseConnector.target_side,target_lane:transientDefenseConnector.target_lane,card_id:transientDefenseConnector.card_id}];
+    // A Defense may be chosen for Hero LEFT, then the same Area Attack opens
+    // the CENTER and RIGHT Response Windows. The old UI kept the LEFT arrow
+    // until the entire multi-target chain ended. Bind the connector to its
+    // particular response token, Hero and attack, never to the whole chain.
+    const live=p?.type==='response_payment_choice'?(p.incoming_response_window||null):s?.responseWindow;
+    const current=live?.kind==='incoming_attack'?live:findAttackContextInWindow(live);
+    const sameHero=current?.target_side===transientDefenseConnector.target_side&&
+      current?.target_lane===transientDefenseConnector.target_lane;
+    const sameToken=!!current&&String(current.response_window_token||'')===transientDefenseConnector.response_token;
+    const sameAttack=!!current&&String(current.card_id||'')===transientDefenseConnector.incoming_card_id;
+    if(sameHero&&sameToken&&sameAttack){
+      return[{source_kind:'active-card',target_kind:'hero',target_side:transientDefenseConnector.target_side,target_lane:transientDefenseConnector.target_lane,card_id:transientDefenseConnector.card_id}];
+    }
     transientDefenseConnector=null;
   }
   // Pre-commit Mana selection is still the acting player's decision. Do not show a source->target
@@ -3784,6 +3739,22 @@ window.GL_VSAI_HAND_DROP=Object.freeze({
   getSnapshot:()=>st(),
   getHandModel:()=>E().getHandModel(),
   getLegalActions:()=>E().getLegalActions('PLAYER'),
+  getResponseDrop(index,cardId){
+    const s=st(),rw=s?.responseWindow;
+    if(!s||s.gameOver||(s.pending&&s.pending.type!=='response_window')||rw?.response_owner!=='PLAYER'||
+       rw?.kind!=='incoming_attack'||rw.target_side!=='PLAYER'||!rw.target_lane||
+       s.playerHand?.[index]!==cardId)return null;
+    const options=(rw.options||[]).map((o,i)=>({...o,_response_index:i}))
+      .filter(o=>Number(o.hand_index)===index&&o.card_id===cardId);
+    if(!options.length)return null;
+    return{side:rw.target_side,lane:rw.target_lane,optionIndices:options.map(o=>o._response_index)};
+  },
+  performResponse(index,cardId,side,lane){
+    const target=this.getResponseDrop(index,cardId);
+    if(!target||side!==target.side||lane!==target.lane)return false;
+    beginResponseFromHand(index,target.optionIndices);
+    return true;
+  },
   perform(index,cardId,side,lane,mode){
     const s=st();
     if(!s||s.turn!=='PLAYER'||s.pending||s.responseWindow||s.gameOver||
@@ -4659,11 +4630,6 @@ function renderStatusReminder(s){
 }
 function renderNow(){
   const s=st();if(!s)return;
-  if(glTributeConfirmation){
-    const p=s.pending,r=glTributeConfirmation;
-    if(p?.type!=='tribute_target'||p.card_id!==r.cardId||Number(p.hand_index)!==r.index)
-      glCloseTributeConfirmation(false);
-  }
   syncS0MusicForGameState();
   // Only normalize objectively inconsistent Response state. Mandatory gameplay choices are never force-cleared.
   if(repairBlockingStateIfNeeded(s)){setTimeout(renderNow,0);return;}

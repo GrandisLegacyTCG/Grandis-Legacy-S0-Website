@@ -1,4 +1,4 @@
-/* RC44 v9 - optional touch Hand drag/drop.
+/* RC44 v11 - optional touch Hand drag/drop and incoming Attack response.
  * The existing PLAY/TRIBUTE buttons stay in place. Gameplay legality and
  * resolution are exclusively the existing GL_GAME_ENGINE authority.
  * Desktop/cursor profile is intentionally untouched.
@@ -25,16 +25,34 @@
   const tributeButton=menu.querySelector('.gl-touch-action-tribute');
   const cancelButton=menu.querySelector('.gl-touch-action-cancel');
   const targetKey=(side,lane)=>side+'|'+lane;
+  // Bind each gesture to its original response window, not just its Hero lane.
+  function responseKey(snap=bridge.getSnapshot()){
+    const rw=snap?.responseWindow;
+    return rw?JSON.stringify([rw.response_window_token||'',rw.kind,rw.card_id,rw.source_side,rw.source_lane,rw.target_side,rw.target_lane,rw.response_owner]):'';
+  }
   function gameReady(){
     const state=bridge.getSnapshot();
-    return state&&state.turn==='PLAYER'&&!state.pending&&!state.responseWindow&&!state.gameOver&&
+    return state&&!state.pending&&!state.responseWindow&&state.turn==='PLAYER'&&!state.gameOver&&
       !document.querySelector('.gl-lobby-overlay.open')&&!document.querySelector('.gl-result-overlay.open');
   }
   function computeTargets(index,cardId){
     const out=new Map();
-    if(!touchProfile()||!gameReady())return out;
-    const snap=bridge.getSnapshot(),hand=bridge.getHandModel();
-    if(snap.playerHand?.[index]!==cardId||hand[index]?.card_id!==cardId)return out;
+    if(!touchProfile())return out;
+    const snap=bridge.getSnapshot();
+    if(!snap||snap.gameOver||snap.playerHand?.[index]!==cardId)return out;
+    if(snap.responseWindow){
+      // Defense/Reaction can be dropped on the Hero receiving the active
+      // incoming Attack. The engine already exposes only legal options for
+      // this individual Response Window (including Area Attack targets).
+      const response=bridge.getResponseDrop?.(index,cardId);
+      if(response){out.set(targetKey(response.side,response.lane),{
+        side:response.side,lane:response.lane,play:true,tribute:false,response:true,responseKey:responseKey(snap)
+      });}
+      return out;
+    }
+    if(!gameReady())return out;
+    const hand=bridge.getHandModel();
+    if(hand[index]?.card_id!==cardId)return out;
     const canPlay=hand[index].canPlay,canTribute=hand[index].canTribute;
     if(!canPlay&&!canTribute)return out;
     const actions=bridge.getLegalActions()||[];
@@ -116,7 +134,7 @@
     ghost.style.left=x+'px';ghost.style.top=y+'px';
   }
   function startDragging(d,e){
-    if(!d.card.isConnected)return false;
+    if(!d.card.isConnected||d.responseKey!==responseKey())return false;
     const now=computeTargets(d.index,d.cardId);
     if(!now.size)return false;
     d.targets=now;d.dragging=true;d.card.classList.add('gl-dragging-source');
@@ -131,7 +149,9 @@
   }
   function perform(index,cardId,hit,mode){
     const fresh=computeTargets(index,cardId).get(targetKey(hit.side,hit.lane));
-    if(!fresh||!(mode==='PLAY'?fresh.play:fresh.tribute))return false;
+    if(!fresh||!!fresh.response!==!!hit.response||(fresh.response&&fresh.responseKey!==hit.responseKey))return false;
+    if(fresh.response)return mode==='PLAY'&&bridge.performResponse?.(index,cardId,hit.side,hit.lane)===true;
+    if(!(mode==='PLAY'?fresh.play:fresh.tribute))return false;
     return bridge.perform(index,cardId,hit.side,hit.lane,mode)===true;
   }
   function commitChoice(mode){
@@ -153,11 +173,12 @@
     if(!Number.isInteger(index)||!cardId)return;
     const targets=computeTargets(index,cardId);
     if(!targets.size)return; // Ordinary tap/hold preview remains unchanged.
-    gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null};
+    gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null,responseKey:responseKey()};
   },true);
   document.addEventListener('pointermove',e=>{
     const d=gesture;
     if(!d||d.pointerId!==e.pointerId)return;
+    if(d.responseKey!==responseKey()){clearGesture();hideMenu();return;}
     if(!d.dragging){
       if(Math.hypot(e.clientX-d.downX,e.clientY-d.downY)<MOVE_PX)return;
       // Hold-to-enlarge wins if it has already fired. A movement before
@@ -178,11 +199,11 @@
     if(!d||d.pointerId!==e.pointerId)return;
     if(!d.dragging){gesture=null;return;}
     const hit=targetAt(e.clientX,e.clientY,d.targets);
-    const candidate=hit?.entry||null;
+    const candidate=d.responseKey===responseKey()?(hit?.entry||null):null;
     suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};
     clearGesture();
     if(!candidate){hideMenu();return;}
-    if(candidate.play&&candidate.tribute){
+    if(candidate.play&&candidate.tribute&&!candidate.response){
       menuSelection={index:d.index,cardId:d.cardId,hit:candidate};
       revealMenu(hit,false);
       playButton.focus({preventScroll:true});

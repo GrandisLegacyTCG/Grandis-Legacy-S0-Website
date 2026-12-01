@@ -1,4 +1,38 @@
 'use strict';
+// Thumbnail-first Homepage: real previews are embedded in the HTML, so they
+// need no artwork request or JavaScript to appear. Replace only decoded images.
+function readyToShow(image){
+ if(typeof image.decode==='function')return image.decode();
+ if(image.complete)return image.naturalWidth?Promise.resolve():Promise.reject(new Error('Image unavailable'));
+ return new Promise((resolve,reject)=>{
+  function finish(ok){image.removeEventListener('load',loaded);image.removeEventListener('error',failed);ok?resolve():reject(new Error('Image unavailable'));}
+  function loaded(){finish(true)}function failed(){finish(false)}
+  image.addEventListener('load',loaded);image.addEventListener('error',failed);
+ });
+}
+(()=>{
+ const previews=[...document.querySelectorAll('img[data-full-src]:not(#hero-card)')];
+ async function upgrade(preview){
+  const image=new Image();
+  image.decoding='async';image.fetchPriority=preview.classList.contains('hero-fan')?'high':'auto';
+  image.src=preview.dataset.fullSrc;
+  try{await readyToShow(image);}catch(_){return;} // Keep the real preview on failure.
+  if(!preview.isConnected)return;
+  for(const attr of preview.attributes){
+   if(!['src','data-full-src','loading','decoding','fetchpriority'].includes(attr.name))image.setAttribute(attr.name,attr.value);
+  }
+  preview.replaceWith(image);
+ }
+ const deferred=previews.filter(image=>image.closest('.feature'));
+ previews.filter(image=>!image.closest('.feature')).forEach(upgrade);
+ if(typeof IntersectionObserver==='function'){
+  const observer=new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);upgrade(entry.target);}
+  },{rootMargin:'350px'});
+  deferred.forEach(image=>observer.observe(image));
+ }else deferred.forEach(upgrade);
+})();
+
 (()=>{
  const classes=[
  {name:'Warrior',key:'warrior',group:'WAR',start:1,hero:'Draxen Blacksand'},
@@ -8,22 +42,62 @@
  {name:'Archer',key:'archer',group:'ARC',start:1,hero:'Fenrir Ironfang'}
  ];
  const rankNames=[["Warrior", "Gladiator", "Conqueror"], ["Cleric", "Priest", "Saint"], ["Mage", "Elementalist", "Elemental Lord"], ["Thief", "Rogue", "Renegade"], ["Archer", "Marksman", "Grand Ranger"]];
- let selected=0,rank=0;
+ let selected=0,rank=0,shownClass=0,shownRank=0,requestId=0;
  const tabs=[...document.querySelectorAll('[role=tab]')],card=document.querySelector('#hero-card'),panel=document.querySelector('#class-panel'),emblem=document.querySelector('.class-emblem'),down=document.querySelector('#rank-down'),up=document.querySelector('#rank-up'),status=document.querySelector('#rank-status');
- const resetCard = initHeroRotation(card, changeRank);
- const cardView = card.closest('.hero-card-view');
+ const front=card.closest('.hero-card-front');
+ const resetCard = initHeroRotation(front);
+ const cardView = front.closest('.hero-card-view');
  const fitCard = initResponsiveHeroSize(cardView);
- function update(){
-  cardView.dataset.rank=String(rank+1);
+
+ // Keep R9's atomic Rank/foil commit, including on a slow or failed load.
+ function makeCard(i,r){
+  const c=classes[i],image=new Image(1000,1400);
+  image.draggable=false;image.decoding='async';
+  image.fetchPriority=i===0&&r===0?'high':'low';
+  image.alt=`${c.hero} — ${rankNames[i][r]}, Rank ${['I','II','III'][r]}`;
+  image.src=i===0&&r===0?card.dataset.fullSrc:`card-art/S0-${c.group}-H${String(c.start+r).padStart(3,'0')}.webp`;
+  return image;
+ }
+ const images=classes.map((c,i)=>rankNames[i].map((_,r)=>{
+  const image=makeCard(i,r);
+  readyToShow(image).catch(()=>{}); // A failed preload must not break navigation.
+  return image;
+ }));
+ // Upgrade the initial HTML thumbnail without resetting pose, Rank or foil.
+ // If a different card has already been committed, leave it alone.
+ readyToShow(images[0][0]).then(()=>{
+  if(front.firstElementChild===card){
+   images[0][0].id='hero-card';front.replaceChildren(images[0][0]);
+  }
+ }).catch(()=>{});
+ function syncRankButtons(){down.disabled=rank===0;up.disabled=rank===2;}
+ async function update(){
+  const id=++requestId,i=selected,r=rank,c=classes[i];
+  let image=images[i][r];
+  syncRankButtons(); // Keep rapid button presses relative to the requested Rank.
+  if(image!==front.firstElementChild){
+   try{
+    if(image.complete&&!image.naturalWidth)image=images[i][r]=makeCard(i,r);
+    image.fetchPriority='high';
+    // Decode again on demand, in case the browser discarded predecoded pixels.
+    await readyToShow(image);
+   }catch(error){
+    if(id===requestId){selected=shownClass;rank=shownRank;syncRankButtons();console.warn('Hero card image could not be loaded',error);}
+    return;
+   }
+   if(id!==requestId)return; // Ignore superseded loads and out-of-order responses.
+   image.id='hero-card';
+   front.replaceChildren(image);
+  }
+  // No asynchronous boundary between the image swap and the foil/Rank commit.
+  // The previous card and its foil remain intact throughout image loading.
+  cardView.dataset.rank=String(r+1);
+  shownClass=i;shownRank=r;
   resetCard();
-  const c=classes[selected];
-  card.src=`card-art/S0-${c.group}-H${String(c.start+rank).padStart(3,'0')}.webp`;
-  card.alt=`${c.hero} — ${rankNames[selected][rank]}, Rank ${['I','II','III'][rank]}`;
-  status.textContent=card.alt;emblem.src=`assets/site/web-s0/icon-${c.key}.svg`;
+  status.textContent=image.alt;emblem.src=`assets/site/web-s0/icon-${c.key}.svg`;
   panel.setAttribute('aria-labelledby',`tab-${c.key}`);
-  down.disabled=rank===0;up.disabled=rank===2;
-  tabs.forEach((t,i)=>{t.setAttribute('aria-selected',String(i===selected));t.tabIndex=i===selected?0:-1;
-   const label=t.querySelector('.class-label'),name=rankNames[i][rank];
+  tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;
+   const label=t.querySelector('.class-label'),name=rankNames[j][r];
    if(label.textContent!==name){label.getAnimations().forEach(a=>a.cancel());label.textContent=name;
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)label.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
    }
@@ -234,105 +308,154 @@ function initResponsiveHeroSize(view) {
   return schedule;
 }
 
-function initHeroRotation(front, changeRank) {
+function initHeroRotation(front) {
   const rotor = front.closest('.hero-card-rotor');
   const view = rotor.closest('.hero-card-view');
   const hoverMedia = matchMedia('(hover: hover) and (pointer: fine)');
-  const back = rotor.querySelector('.hero-card-back');
+  const mobileMedia = matchMedia('(hover: none) and (pointer: coarse)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const rankThreshold = 720;
-  const jitter = 2; // CSS px; any larger reversal cancels Rank for the whole gesture.
-  let angle = 0;
-  let motion = 0;
-  let target = null;
-  let drag = null;
-
-  let hover = null;
-  let lastMouse = null;
+  let angle = 0, motion = 0, target = null, drag = null;
+  let pose = null, poseKind = '', lastMouse = null;
+  let sensorPose = null, neutral = null, sensorFrame = 0, visible = true;
+  let permissionRequested = false;
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const signedAngle = n => ((n + 180) % 360 + 360) % 360 - 180;
 
   function updateFoil() {
     if (view.dataset.rank !== '3') {
       for (const prop of ['--foil-opacity', '--foil-x', '--foil-y']) view.style.removeProperty(prop);
       return;
     }
-    const tilt = ((angle + 180) % 360 + 360) % 360 - 180;
-    const horizontal = tilt + (hover?.rxY || 0);
-    const vertical = hover?.rxX || 0;
+    const tilt = signedAngle(angle);
+    const horizontal = tilt + (pose?.rxY || 0);
+    const vertical = pose?.rxX || 0;
     const frontFacing = Math.abs(tilt) <= 90;
     const oblique = Math.min(90, Math.hypot(horizontal, vertical));
     const reflected = Math.max(0, Math.sin(2 * oblique * Math.PI / 180));
-    const strength = frontFacing ? .17 + .22 * reflected + (hover ? .08 : 0) : 0;
-    const x = hover ? 50 + hover.nx * 43 : 50 + clamp(tilt, -90, 90) * .48;
-    const y = hover ? 50 + hover.ny * 43 : 100 - x;
+    const strength = frontFacing ? .17 + .22 * reflected + (pose ? .08 : 0) : 0;
+    const x = pose ? 50 + pose.nx * (poseKind === 'mouse' ? 43 : 35) +
+      (poseKind === 'mouse' ? 0 : clamp(tilt, -90, 90) * .15) : 50 + clamp(tilt, -90, 90) * .48;
+    const y = pose ? 50 + pose.ny * 43 : 100 - x;
     view.style.setProperty('--foil-opacity', strength.toFixed(3));
     view.style.setProperty('--foil-x', clamp(x, 0, 100).toFixed(1) + '%');
     view.style.setProperty('--foil-y', clamp(y, 0, 100).toFixed(1) + '%');
   }
 
-  function setHover(point) {
-    if (!point || drag || !hoverMedia.matches || reduced.matches) {
-      hover = null;
-      view.classList.remove('is-hovering');
+  // Transform the visual pose, never the hit area. The independent rotor
+  // is the only part that flips the card, and never changes Rank.
+  function applyPose(next, kind = '') {
+    pose = reduced.matches ? null : next;
+    poseKind = pose ? kind : '';
+    for (const [name, active] of [['is-hovering', kind === 'mouse'], ['is-touching', kind === 'touch'],
+      ['is-device-tilting', kind === 'sensor']]) view.classList.toggle(name, !!pose && active);
+    if (!pose) {
       for (const prop of ['--hover-x','--hover-y','--hover-scale','--hover-rx','--hover-ry']) view.style.removeProperty(prop);
-      updateFoil();
-      return;
+    } else {
+      const move = Math.min(kind === 'sensor' ? 5 : 9, view.clientWidth * .04);
+      view.style.setProperty('--hover-scale', kind === 'sensor' ? '1' : '1.05');
+      view.style.setProperty('--hover-x', (pose.nx * move).toFixed(2) + 'px');
+      view.style.setProperty('--hover-y', (pose.ny * move).toFixed(2) + 'px');
+      view.style.setProperty('--hover-rx', pose.rxX.toFixed(2) + 'deg');
+      view.style.setProperty('--hover-ry', pose.rxY.toFixed(2) + 'deg');
     }
-    const r = view.getBoundingClientRect();
-    if (!r.width || !r.height || point.x < r.left || point.x > r.right || point.y < r.top || point.y > r.bottom) {
-      setHover(null); return;
-    }
-    const nx = clamp((point.x-r.left)/r.width*2-1,-1,1);
-    const ny = clamp((point.y-r.top)/r.height*2-1,-1,1);
-    const move = Math.min(9, r.width * .04);
-    hover = {nx, ny, rxX: -ny * 9, rxY: nx * 11};
-    view.classList.add('is-hovering');
-    view.style.setProperty('--hover-scale', '1.05');
-    view.style.setProperty('--hover-x', (nx * move).toFixed(2)+'px');
-    view.style.setProperty('--hover-y', (ny * move).toFixed(2)+'px');
-    view.style.setProperty('--hover-rx', hover.rxX.toFixed(2)+'deg');
-    view.style.setProperty('--hover-ry', hover.rxY.toFixed(2)+'deg');
     updateFoil();
   }
 
+  function pointPose(point, kind) {
+    const r = view.getBoundingClientRect();
+    if (!r.width || !r.height || (kind === 'mouse' &&
+        (point.x < r.left || point.x > r.right || point.y < r.top || point.y > r.bottom))) return false;
+    const nx = clamp((point.x-r.left)/r.width*2-1,-1,1);
+    const ny = clamp((point.y-r.top)/r.height*2-1,-1,1);
+    applyPose({nx, ny, rxX: -ny * 9, rxY: nx * 11}, kind);
+    return true;
+  }
+  function idlePose() {
+    if (drag) return;
+    if (lastMouse && hoverMedia.matches && pointPose(lastMouse, 'mouse')) return;
+    if (visible && !document.hidden && mobileMedia.matches && sensorPose && !reduced.matches) {
+      applyPose(sensorPose, 'sensor'); return;
+    }
+    applyPose(null);
+  }
   function trackHover(event) {
     if (event.pointerType !== 'mouse') return;
     lastMouse = {x: event.clientX, y: event.clientY};
-    if (!drag) setHover(lastMouse);
+    if (!drag) idlePose();
   }
   view.addEventListener('pointerenter', trackHover);
   view.addEventListener('pointermove', trackHover);
-  view.addEventListener('pointerleave', () => {lastMouse = null; if (!drag) setHover(null);});
-  hoverMedia.addEventListener('change', () => setHover(lastMouse));
-  reduced.addEventListener('change', () => setHover(lastMouse));
-  window.addEventListener('blur', () => {lastMouse = null; setHover(null);});
+  view.addEventListener('pointerleave', () => {lastMouse = null; idlePose();});
+  hoverMedia.addEventListener('change', idlePose);
+
+  // Device orientation is optional, local to the card, and never drives
+  // the rotor or rank buttons. Calibrate to the user's first holding angle.
+  function resetSensor() {
+    neutral = null; sensorPose = null;
+    cancelAnimationFrame(sensorFrame); sensorFrame = 0;
+    idlePose();
+  }
+  function onOrientation(event) {
+    if (!mobileMedia.matches || reduced.matches || !visible || document.hidden ||
+        !Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+    const screenAngle = screen.orientation?.angle ?? window.orientation ?? 0;
+    if (!neutral || neutral.screenAngle !== screenAngle) {
+      neutral = {beta: event.beta, gamma: event.gamma, screenAngle}; sensorPose = null;
+      idlePose(); return;
+    }
+    const b = signedAngle(event.beta - neutral.beta), g = signedAngle(event.gamma - neutral.gamma);
+    const radians = screenAngle * Math.PI / 180;
+    const x = g * Math.cos(radians) + b * Math.sin(radians);
+    const y = b * Math.cos(radians) - g * Math.sin(radians);
+    const nx = clamp(x / 25, -1, 1), ny = clamp(y / 25, -1, 1);
+    const prev = sensorPose || {nx:0,ny:0};
+    const sx = Math.abs(nx) < .025 ? prev.nx * .65 : prev.nx * .65 + nx * .35;
+    const sy = Math.abs(ny) < .025 ? prev.ny * .65 : prev.ny * .65 + ny * .35;
+    sensorPose = Math.hypot(sx, sy) < .025 ? null : {nx:sx, ny:sy, rxX:-sy*12, rxY:sx*14};
+    if (!sensorFrame && !drag) sensorFrame = requestAnimationFrame(() => {sensorFrame = 0; idlePose();});
+  }
+  // Browsers without sensor permission prompts can deliver events directly.
+  // iOS-style prompts must run within a user activation, so use the first
+  // deliberate tap (not a swipe or a vertical scroll) on the card.
+  function requestSensor() {
+    const api = window.DeviceOrientationEvent;
+    if (!mobileMedia.matches || reduced.matches || !window.isSecureContext || permissionRequested ||
+        typeof api?.requestPermission !== 'function') return;
+    permissionRequested = true;
+    try { Promise.resolve(api.requestPermission()).catch(() => {}); } catch (_) {}
+  }
+  window.addEventListener('deviceorientation', onOrientation, {passive:true});
+  mobileMedia.addEventListener('change', resetSensor);
+  reduced.addEventListener('change', resetSensor);
+  if (typeof IntersectionObserver === 'function') {
+    const observer = new IntersectionObserver(entries => {
+      visible = entries[0].isIntersecting;
+      if (!visible) resetSensor();
+    });
+    observer.observe(view);
+  }
+  screen.orientation?.addEventListener?.('change', resetSensor);
+  document.addEventListener('visibilitychange', resetSensor);
 
   function show(degrees) {
     angle = degrees;
     rotor.style.transform = 'rotateY(' + angle + 'deg)';
-    const tilt = ((angle + 180) % 360 + 360) % 360 - 180;
-    const showingBack = Math.abs(tilt) > 90;
+    const showingBack = Math.abs(signedAngle(angle)) > 90;
     front.setAttribute('aria-hidden', String(showingBack));
-    back.setAttribute('aria-hidden', String(!showingBack));
+    rotor.querySelector('.hero-card-back').setAttribute('aria-hidden', String(!showingBack));
     updateFoil();
   }
-
   function stop() {
     cancelAnimationFrame(motion);
     target = null;
     view.classList.remove('is-settling');
   }
-
   function settle(to, duration) {
     stop();
-    if (reduced.matches || Math.abs(to - angle) < 1) {
-      show(to % 360);
-      return;
-    }
+    if (reduced.matches || Math.abs(to - angle) < 1) { show(to % 360); return; }
     target = to;
     view.classList.add('is-settling');
-    const from = angle;
-    const start = performance.now();
+    const from = angle, start = performance.now();
     function frame(now) {
       const t = Math.min(1, (now - start) / duration);
       show(from + (to - from) * (1 - (1 - t) ** 3));
@@ -341,43 +464,33 @@ function initHeroRotation(front, changeRank) {
     }
     motion = requestAnimationFrame(frame);
   }
-
   function release() {
     const id = drag?.id;
     drag = null;
     view.classList.remove('is-dragging');
     if (id != null && view.hasPointerCapture(id)) view.releasePointerCapture(id);
   }
-
   view.addEventListener('pointerdown', event => {
     if (drag || !event.isPrimary || event.button !== 0) return;
     stop();
-    drag = {id: event.pointerId, startX: event.clientX, x: event.clientX,
-      startAngle: angle, lastTime: event.timeStamp, speed: 0,
-      direction: 0, peak: 0, reversed: false, scale: 180 / Math.max(1, view.clientWidth)};
+    const touch = event.pointerType === 'touch' || event.pointerType === 'pen';
+    drag = {id:event.pointerId, touch, startX:event.clientX, startY:event.clientY, x:event.clientX,
+      startAngle:angle, lastTime:event.timeStamp, speed:0, travel:0,
+      scale:(touch ? 360 : 180) / Math.max(1, view.clientWidth)};
     view.setPointerCapture(event.pointerId);
     view.classList.add('is-dragging');
-    setHover(null);
+    if (touch) {
+      lastMouse = null;
+      pointPose({x:event.clientX,y:event.clientY}, 'touch');
+    } else applyPose(null);
   });
   function move(sample) {
     const dx = sample.clientX - drag.x;
-    if (!dx) return;
     const displacement = sample.clientX - drag.startX;
-    // Lock the angle-per-pixel ratio once. Retain the original sensitivity
-    // where possible, but let a single horizontal swipe reach 720 degrees
-    // before hitting the edge of a small screen (especially touch devices).
-    if (!drag.direction && Math.abs(displacement) >= jitter) {
-      drag.direction = Math.sign(displacement);
-      const viewport = document.documentElement.clientWidth;
-      const travel = drag.direction < 0 ? drag.startX : viewport - drag.startX;
-      const usableTravel = Math.max(1, travel * .88);
-      drag.scale = Math.max(drag.scale, rankThreshold / usableTravel);
-    }
-    if (drag.direction) {
-      const progress = displacement * drag.direction;
-      drag.peak = Math.max(drag.peak, progress);
-      if (drag.peak - progress > jitter) drag.reversed = true;
-    }
+    const dy = sample.clientY - drag.startY;
+    drag.travel = Math.max(drag.travel, Math.hypot(displacement, dy));
+    if (drag.touch) pointPose({x:sample.clientX,y:sample.clientY}, 'touch');
+    if (!dx) return;
     const next = drag.startAngle + displacement * drag.scale;
     const elapsed = Math.max(8, sample.timeStamp - drag.lastTime);
     drag.speed = .35 * drag.speed + .65 * (next - angle) / elapsed;
@@ -387,8 +500,6 @@ function initHeroRotation(front, changeRank) {
   }
   view.addEventListener('pointermove', event => {
     if (event.pointerId !== drag?.id) return;
-    // Account for intermediate samples, so a fast reversal cannot be hidden
-    // by normal browser event coalescing.
     for (const sample of event.getCoalescedEvents?.() || []) move(sample);
     move(event);
   });
@@ -396,30 +507,30 @@ function initHeroRotation(front, changeRank) {
     if (event.pointerId !== drag?.id) return;
     const released = event.type === 'pointerup';
     if (released) move(event);
-    const heldRotation = angle - drag.startAngle;
-    const rankMove = released && drag.direction && !drag.reversed &&
-      Math.abs(heldRotation) >= rankThreshold - 1e-7 ? -drag.direction : 0;
-    const speed = released && event.timeStamp - drag.lastTime < 90 ? drag.speed : 0;
+    const tap = released && event.pointerType === 'touch' && drag.travel < 8;
+    const speed = released && drag.travel >= 8 && event.timeStamp - drag.lastTime < 90 ? drag.speed : 0;
     release();
-    // Count ONLY rotation while held, never momentum, prior gestures, or a
-    // cancelled pointer. One gesture can change at most one Rank.
-    if (event.pointerType === 'mouse' && released) lastMouse = {x: event.clientX, y: event.clientY};
+    if (event.pointerType === 'mouse' && released) lastMouse = {x:event.clientX,y:event.clientY};
     else lastMouse = null;
-    if (rankMove && changeRank(rankMove)) { setHover(lastMouse); return; }
-    setHover(lastMouse);
-    const extra = reduced.matches ? 0 : Math.max(-360, Math.min(360, speed * 160));
+    idlePose();
+    const extra = reduced.matches ? 0 : clamp(speed * 160, -360, 360);
     const face = Math.round((angle + extra) / 180) * 180;
     settle(face, Math.min(850, 250 + Math.abs(face - angle) * 1.6));
+    if (tap) requestSensor();
   }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(type, finish);
-  // No visible flip button: keep the existing front/back action keyboard accessible.
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) view.addEventListener(type, finish);
+  window.addEventListener('blur', () => {
+    if (drag) { release(); settle(Math.round(angle / 180) * 180, 250); }
+    lastMouse = null; resetSensor();
+  });
+  // No visible flip button: keyboard-accessible front/back action remains.
   view.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    release();
+    release(); idlePose();
     const face = Math.round((target ?? angle) / 180);
     settle((face + 1) * 180, 420);
   });
   show(0);
-  return () => { release(); stop(); show(0); setHover(lastMouse); };
+  return () => { release(); stop(); show(0); idlePose(); };
 }
