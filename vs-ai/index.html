@@ -251,8 +251,7 @@ button{font:inherit}
 </style>
 
 <style id="gl-responsive-stage">
-/* Desktop keeps the approved v6.90.9 scaling. Touch devices use the exact same
-   desktop canvas and controls; only uniform scale and, in portrait, stage rotation change. */
+/* F19: retain logical battlefield geometry; continuous CSS-pixel scale and orientation-aware units. */
 :root{
   --ui-scale:1;
   --logical-w:100vw;
@@ -293,14 +292,14 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 .opponent-field .zone>.count,.opponent-field .opponent-mana-pool>.count{left:-4px;right:auto;top:auto;bottom:-4px}
 </style>
 
-<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=rc45-20261202-reviewfix3">
-<link rel="stylesheet" href="shared-ui/touchscreen-layout.css?v=rc45-20261202-reviewfix3">
-<link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc45-20261202-reviewfix3">
+<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=rc45-20261203-v6">
+<link rel="stylesheet" href="shared-ui/touchscreen-layout.css?v=rc45-20261203-v6">
+<link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc45-20261203-v6">
 <link rel="stylesheet" href="assets/css/gl-header-parity.css?v=20261129-v9-gold">
 <link rel="stylesheet" href="assets/css/gl-site-brand.css?v=20261129-v9-gold">
 <link rel="stylesheet" href="assets/css/gl-site-navigation.css?v=20261129-v9-gold">
 <link rel="stylesheet" href="assets/css/gl-site-header-layout.css?v=20261129-v9-gold">
-<link rel="stylesheet" href="vs-ai/lobby-import-pvp-style.css?v=rc45-20261202-reviewfix3">
+<link rel="stylesheet" href="vs-ai/lobby-import-pvp-style.css?v=rc45-20261203-v6">
 <script defer src="/assets/js/gl-site-analytics.js?v=20261120-v1"></script>
 </head>
 <body>
@@ -394,16 +393,13 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     <section class="history-panel" id="historyPanel" aria-hidden="true"><div class="history-head"><h3>Full Card History</h3><button class="history-close" id="historyClose" type="button">Close</button></div><div class="history-grid"></div></section>
   </aside>
 </div>
-<script src="shared-ui/platform.js?v=rc45-20261202-reviewfix3"></script>
+<script src="shared-ui/platform.js?v=rc45-20261203-v6"></script>
 <script id="gl-responsive-stage-js">
 (() => {
-  const REF_W=1600, REF_H=747, STEP=.05, NORMAL_MIN=.85, NORMAL_MAX=1.20, EMERGENCY_MIN=.75;
+  const REF_W=1600, REF_H=747;
   const root=document.documentElement, body=document.body;
-  const round2=v=>Math.round(v*100)/100;
-  const snapNearest=v=>round2(Math.round(v/STEP)*STEP);
-  const snapDown=v=>round2(Math.floor((v+1e-9)/STEP)*STEP);
-  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
   const touchDevice=()=>window.GL_PLATFORM.isMobile();
+  const responsiveBreakpoints=[['max', 'height', 620, 'gl-rwd-max-height-620'], ['max', 'height', 650, 'gl-rwd-max-height-650'], ['max', 'width', 430, 'gl-rwd-max-width-430'], ['max', 'width', 600, 'gl-rwd-max-width-600'], ['max', 'width', 620, 'gl-rwd-max-width-620'], ['max', 'width', 650, 'gl-rwd-max-width-650'], ['max', 'width', 700, 'gl-rwd-max-width-700'], ['max', 'width', 760, 'gl-rwd-max-width-760'], ['max', 'width', 820, 'gl-rwd-max-width-820'], ['max', 'width', 1050, 'gl-rwd-max-width-1050'], ['min', 'width', 1250, 'gl-rwd-min-width-1250']];
   function publish(scale,logicalW,logicalH){
     root.style.setProperty('--ui-scale',String(scale));
     root.style.setProperty('--logical-w',logicalW+'px');
@@ -439,6 +435,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
       // tall empty Phase container. Desktop uses its untouched branch below.
       const stageW=portrait?cssH:cssW;
       const stageH=portrait?cssW:cssH;
+      responsiveBreakpoints.forEach(([op,axis,n,key])=>{const v=axis==='width'?stageW:stageH;root.classList.toggle(key,op==='max'?v<=n:v>=n);});
       const scale=Math.min(stageW/REF_W,stageH/REF_H);
       const logicalW=stageW/scale;
       const logicalH=stageH/scale;
@@ -477,9 +474,9 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
         root.style.setProperty('--gl-phone-sidebar-w',Math.min(logicalW*.34,Math.max(330,logicalW*.18))+'px');
         // Actual CSS-screen margins, converted once to the scaled stage.
         root.style.setProperty('--gl-phone-edge-inset',(2/scale)+'px');
-        root.style.setProperty('--gl-phone-ability-copy',Math.max(22,14/scale)+'px');
-        root.style.setProperty('--gl-phone-ability-title',Math.max(32,20/scale)+'px');
-        root.style.setProperty('--gl-phone-ability-button-h',Math.max(52,36/scale)+'px');
+        root.style.setProperty('--gl-phone-ability-copy',Math.min(29,Math.max(25,logicalH*.036))+'px');
+        root.style.setProperty('--gl-phone-ability-title',Math.min(42,Math.max(36,logicalH*.051))+'px');
+        root.style.setProperty('--gl-phone-ability-button-h',Math.min(72,Math.max(62,logicalH*.091))+'px');
       }
       refreshDependentGeometry();
       return;
@@ -491,12 +488,14 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     root.style.removeProperty('--gl-stage-phase-height');
     root.style.removeProperty('--gl-hero-ui-scale');
     body.style.removeProperty('transform');
-    const dpr=Math.max(1,window.devicePixelRatio||1),physicalW=cssW*dpr,physicalH=cssH*dpr;
-    let scale=clamp(snapNearest(physicalW/REF_W),NORMAL_MIN,NORMAL_MAX);
-    const heightCeiling=snapDown(physicalH/REF_H);
-    if(heightCeiling<scale)scale=Math.max(EMERGENCY_MIN,heightCeiling);
-    scale=round2(scale);
-    publish(scale,cssW/scale,cssH/scale);
+    responsiveBreakpoints.forEach(([, , ,key])=>root.classList.remove(key));
+    // CSS pixels describe available screen space; DPR only controls raster density.
+    // Keep the 1600x747 reference and scale continuously, not in 5% steps.
+    const scale=Math.min(cssW/REF_W,cssH/REF_H);
+    const lw=cssW/scale,lh=cssH/scale;
+    publish(scale,lw,lh);
+    // Very wide monitors cannot grow the Hero beyond the vertical lane budget.
+    root.style.setProperty('--hero-base-w-logical',Math.min(lw*.0675,lh*(108/747))+'px');
     refreshDependentGeometry();
   }
   let scaleFrame=0;
@@ -525,25 +524,25 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     <div id="glAnimationLayer"></div>
   </div>
   <script>window.GL_APP_MODE="LOCAL_AI";window.GL_SITE_CONTEXT="website";</script>
-  <script src="engine/shared-ui/battlefield-ui.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="engine/js/static-data.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="engine/js/runtime-authority.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="engine/shared-app/active-starters.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-app/rc45-card-thumbnails.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-app/rc45-card-art-loader.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-app/db158-card-review.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="runtime/season0-generated/rc44-card-review-current.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="engine/shared-app/app.bundle.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="vs-ai/route-asset-compat.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="runtime/adapters/authority-adapter.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="runtime/adapters/local-ai-adapter.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-ui/mobile-preview-hold.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-app/app-runtime.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-ui/touch-hand-drag.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-ui/mobile-card-list-scroll.js?v=rc45-20261202-reviewfix3"></script>
-  <script src="shared-ui/mobile-landscape-lobby.js?v=rc45-20261202-reviewfix3"></script>
+  <script src="engine/shared-ui/battlefield-ui.js?v=rc45-20261203-v6"></script>
+  <script src="engine/js/static-data.js?v=rc45-20261203-v6"></script>
+  <script src="engine/js/runtime-authority.js?v=rc45-20261203-v6"></script>
+  <script src="engine/shared-app/active-starters.js?v=rc45-20261203-v6"></script>
+  <script src="shared-app/rc45-card-thumbnails.js?v=rc45-20261203-v6"></script>
+  <script src="shared-app/rc45-card-art-loader.js?v=rc45-20261203-v6"></script>
+  <script src="shared-app/db158-card-review.js?v=rc45-20261203-v6"></script>
+  <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=rc45-20261203-v6"></script>
+  <script src="runtime/season0-generated/rc44-card-review-current.js?v=rc45-20261203-v6"></script>
+  <script src="engine/shared-app/app.bundle.js?v=rc45-20261203-v6"></script>
+  <script src="vs-ai/route-asset-compat.js?v=rc45-20261203-v6"></script>
+  <script src="runtime/adapters/authority-adapter.js?v=rc45-20261203-v6"></script>
+  <script src="runtime/adapters/local-ai-adapter.js?v=rc45-20261203-v6"></script>
+  <script src="shared-ui/mobile-preview-hold.js?v=rc45-20261203-v6"></script>
+  <script src="shared-app/app-runtime.js?v=rc45-20261203-v6"></script>
+  <script src="shared-ui/touch-hand-drag.js?v=rc45-20261203-v6"></script>
+  <script src="shared-ui/mobile-card-list-scroll.js?v=rc45-20261203-v6"></script>
+  <script src="shared-ui/mobile-landscape-lobby.js?v=rc45-20261203-v6"></script>
 
-  <script src="vs-ai/route-nav-compat.js?v=rc45-20261202-reviewfix3"></script>
+  <script src="vs-ai/route-nav-compat.js?v=rc45-20261203-v6"></script>
 </body>
 </html>

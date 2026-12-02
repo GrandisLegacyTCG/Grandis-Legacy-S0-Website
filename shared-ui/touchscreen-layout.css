@@ -56,7 +56,7 @@ html[data-gl-platform="mobile"] .hero-lane.gl-drop-play-ready{outline:2px solid 
 html[data-gl-platform="mobile"] .hero-lane.gl-drop-tribute-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:0 0 20px #e6aa3688,inset 0 0 18px #de9e3150!important;}
 html[data-gl-platform="mobile"] .hero-lane.gl-drop-both-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:-10px 0 20px #16bf6b88,10px 0 20px #e7bc3488,inset 0 0 18px #45d59c66!important;}
 html[data-gl-platform="mobile"] .hero-lane.gl-drop-over{outline-width:4px!important;filter:brightness(1.17);}
-.gl-touch-action-popup{display:none;position:fixed;z-index:18030;min-width:185px;max-width:min(260px,calc(100vw - 20px));padding:10px;border:1px solid #d2a94b;border-radius:12px;background:#081e31f5;box-shadow:0 12px 35px #000c;color:#ffdf8d;text-align:center;transform:translate(-50%,-50%);pointer-events:auto;}
+.gl-touch-action-popup{display:none;position:fixed;z-index:18030;min-width:185px;max-width:min(260px,calc(calc(100 * var(--gl-layout-vw, 1vw)) - 20px));padding:10px;border:1px solid #d2a94b;border-radius:12px;background:#081e31f5;box-shadow:0 12px 35px #000c;color:#ffdf8d;text-align:center;transform:translate(-50%,-50%);pointer-events:auto;}
 .gl-touch-action-popup.open{display:block;}
 .gl-touch-action-popup.gl-action-portrait{transform:translate(-50%,-50%) rotate(90deg);}
 .gl-touch-action-popup.gl-action-guiding{pointer-events:none;opacity:.85;}
@@ -203,14 +203,14 @@ html[data-gl-platform="mobile"] .gl-vsai-choice-overlay.gl-collection-popup .cho
 /* R5: shared frameless Response. The actual Phase Tracker is the lower
    bound. Desktop uses viewport coordinates; touch uses the logical stage. */
 .gl-touch-response-overlay{display:none;}
-.gl-touch-response-overlay.open{display:block;position:fixed;inset:0;z-index:11850;pointer-events:none;overflow:hidden;--gl-response-font:clamp(16px,1.35vw,24px);}
+.gl-touch-response-overlay.open{display:block;position:fixed;inset:0;z-index:11850;pointer-events:none;overflow:hidden;--gl-response-font:clamp(16px,calc(1.35 * var(--gl-layout-vw, 1vw)),24px);}
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .gl-touch-response-overlay.open{
   inset:auto;left:0;top:0;width:var(--gl-stage-logical-w);height:var(--gl-stage-logical-h);
   transform:var(--gl-stage-transform);transform-origin:0 0;
   --gl-response-font:calc(var(--gl-phone-ability-copy,22px) * .87);
 }
 .gl-touch-response-panel{position:absolute;left:var(--gl-touch-response-x,0px);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 12px;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
-.gl-touch-response-body{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.2vw,24px);width:100%;min-height:0;flex:1 1 auto;}
+.gl-touch-response-body{display:flex;align-items:center;justify-content:center;gap:clamp(10px,calc(1.2 * var(--gl-layout-vw, 1vw)),24px);width:100%;min-height:0;flex:1 1 auto;}
 .gl-touch-response-copy{flex:0 1 auto;min-width:0;max-width:78%;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;pointer-events:auto;font-size:var(--gl-response-font);line-height:1.28;overflow-wrap:anywhere;scrollbar-width:thin;}
 .gl-touch-response-copy h2{font-size:calc(var(--gl-response-font)*1.19);line-height:1.15;margin:0 0 4px;color:#f4d77c;}
 .gl-touch-response-damage{display:block;color:#ffdf85;margin-bottom:4px;}
@@ -223,7 +223,7 @@ body:has(.gl-phone-ability-overlay.open,.gl-card-review-overlay.open,.gl-vsai-ch
 
 /* R5: the existing touch confirmation design becomes universal. */
 html[data-gl-platform="desktop"] .gl-phone-ability-overlay.open{position:fixed;inset:0;z-index:28500;display:grid;place-items:center;background:rgba(0,0,0,.70);pointer-events:auto;padding:20px;box-sizing:border-box;}
-html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel){--gl-phone-ability-copy:clamp(17px,1.45vw,25px);--gl-phone-ability-title:clamp(26px,2.3vw,38px);--gl-phone-ability-button-h:clamp(42px,6vh,58px);}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel){--gl-phone-ability-copy:clamp(17px,calc(1.45 * var(--gl-layout-vw, 1vw)),25px);--gl-phone-ability-title:clamp(26px,calc(2.3 * var(--gl-layout-vw, 1vw)),38px);--gl-phone-ability-button-h:clamp(42px,calc(6 * var(--gl-layout-vh, 1vh)),58px);}
 .gl-phone-ability-overlay .gl-phone-ability-panel,.gl-stoneblood-panel{width:min(1050px,90%);min-height:0;max-height:94%;}
 .gl-phone-ability-body{flex:0 1 auto;}
 .gl-phone-ability-body>img[hidden]{display:none;}
@@ -239,7 +239,7 @@ body.gl-center-stoneblood .gl-center-focus-backdrop{background:rgba(0,0,0,.70);}
 /* R5: Game Result keeps the existing panel, outcome and countdown logic.
    Scale every element in the actual available stage rather than just the box. */
 html[data-gl-platform] .gl-result-card{
-  --gl-result-unit:calc(clamp(16px,1.5vw,24px)*.80);
+  --gl-result-unit:calc(clamp(16px,calc(1.5 * var(--gl-layout-vw, 1vw)),24px)*.80);
   width:min(864px,75.2%)!important;max-width:75.2%!important;max-height:92%!important;
   box-sizing:border-box!important;overflow-y:auto!important;
 }
@@ -283,7 +283,7 @@ html[data-gl-platform] .phase-actions .phase-action.next{box-sizing:border-box!i
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-actions .phase-action.next{width:114px!important;min-width:114px!important;max-width:114px!important;flex:0 0 114px!important;height:34px!important;min-height:34px!important;max-height:34px!important;}
 /* All dialog portals are screen-centered; rotated touch uses the existing
    logical stage. Hand-owned collections retain their safe vertical band. */
-html[data-gl-platform="desktop"] :is(.gl-vsai-choice-overlay,.gl-played-detail-overlay,.gl-progression-overlay,.gl-coin-overlay,.gl-result-overlay,.gl-exp-inspector-overlay,.gl-phone-ability-overlay,.gl-center-choice-stage).open{left:0!important;right:0!important;width:100vw!important;max-width:100vw!important;justify-content:center!important;}
+html[data-gl-platform="desktop"] :is(.gl-vsai-choice-overlay,.gl-played-detail-overlay,.gl-progression-overlay,.gl-coin-overlay,.gl-result-overlay,.gl-exp-inspector-overlay,.gl-phone-ability-overlay,.gl-center-choice-stage).open{left:0!important;right:0!important;width:calc(100 * var(--gl-layout-vw, 1vw))!important;max-width:calc(100 * var(--gl-layout-vw, 1vw))!important;justify-content:center!important;}
 /* Explicitly remove gold/decorative outside strokes from actual buttons.
    Leave active selection outlines, card art, card targets and keyboard focus. */
 /* Card faces are artwork/selection tiles rather than ordinary UI buttons. */
@@ -328,7 +328,7 @@ html[data-gl-platform="mobile"] .gl-touch-response-copy{
 }
 html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-weight:900;color:#ffe27b;}
 .gl-touch-response-content>img[hidden]{display:none!important;}
-html[data-gl-platform="desktop"] .gl-touch-response-overlay.open{--gl-response-font:clamp(13px,1vw,17px);}
+html[data-gl-platform="desktop"] .gl-touch-response-overlay.open{--gl-response-font:clamp(13px,calc(1 * var(--gl-layout-vw, 1vw)),17px);}
 html[data-gl-platform="desktop"] .gl-touch-response-panel{justify-content:flex-start;padding:0;}
 html[data-gl-platform="desktop"] .gl-touch-response-body{
   flex:0 1 auto;width:max-content;min-width:min(225px,100%);max-width:100%;min-height:0;max-height:100%;box-sizing:border-box;
@@ -371,11 +371,11 @@ html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscap
   box-sizing:border-box;max-width:min(1375px,calc(var(--gl-stage-logical-w,1600px) - 32px))!important;
   padding:16.25px 30px;gap:6.25px;
 }
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,2.5vw,25px)*1.25);}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,1.3vw,14px)*1.25);overflow-wrap:anywhere;}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,calc(2.5 * var(--gl-layout-vw, 1vw)),25px)*1.25);}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,calc(1.3 * var(--gl-layout-vw, 1vw)),14px)*1.25);overflow-wrap:anywhere;}
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:13.75px 17.5px;gap:8.75px;}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>strong{font-size:calc(clamp(12px,1.7vw,17px)*1.25);}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>small{font-size:calc(clamp(9px,1.2vw,12px)*1.25);}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>strong{font-size:calc(clamp(12px,calc(1.7 * var(--gl-layout-vw, 1vw)),17px)*1.25);}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>small{font-size:calc(clamp(9px,calc(1.2 * var(--gl-layout-vw, 1vw)),12px)*1.25);}
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner .gl-card-notice-gallery{max-width:min(1312.5px,calc(var(--gl-stage-logical-w,1600px) - 80px))!important;gap:7.5px;padding:3.75px;}
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner .gl-public-card-art{width:min(118.75px,calc((var(--gl-stage-logical-w,1600px) - 100px - (var(--gl-notice-card-count,1) - 1)*7.5px)/var(--gl-notice-card-count,1)));}
 
@@ -385,7 +385,8 @@ html[data-gl-platform="desktop"] .hand.bottom .hand-card.gl-dragging-source{opac
 html[data-gl-platform="desktop"] .hero-lane.gl-drop-tribute-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:0 0 20px #e6aa3688,inset 0 0 18px #de9e3150!important;}
 html[data-gl-platform="desktop"] .hero-lane.gl-drop-over{outline-width:4px!important;filter:brightness(1.17);}
 /* Portrait's pre-existing narrow-viewport card notice padding was 8px. */
-@media(max-width:620px){html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:10px;}}
+@media (max-width:620px){html:where(:not(.gl-adaptive-stage))[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:10px;}}
+html:where(.gl-adaptive-stage.gl-rwd-max-width-620)[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:10px;}
 
 /* RC45 owner-review F01: custom HTML deck selector lives inside the rotated Lobby. */
 .gl-lobby-deck-select{position:relative;min-width:0;}
@@ -404,8 +405,8 @@ html.gl-mobile-landscape-lobby .gl-lobby-deck-options{max-height:270px;}
 html.gl-mobile-landscape-lobby .gl-lobby-picker .gl-lobby-deck-options>button{min-height:40px;font-size:14px!important;padding:9px 10px!important;}
 /* F02: logical-width turn notification typography, independent of portrait viewport. */
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai){padding:16.25px 30px;gap:6.25px;}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,2.5vmax,25px)*1.25);}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,1.3vmax,14px)*1.25);}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,calc(2.5 * var(--gl-layout-vmax, 1vmax)),25px)*1.25);}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,calc(1.3 * var(--gl-layout-vmax, 1vmax)),14px)*1.25);}
 /* F03: center the complete panel (not the copy); normal notices fit four lines. */
 html[data-gl-platform="mobile"] .gl-touch-response-content{align-items:center;}
 html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-size:calc(var(--gl-response-font)*1.16);}
@@ -431,3 +432,45 @@ html[data-gl-platform="mobile"] .gl-touch-response-panel{
   --gl-notice-pad:clamp(5px,calc(var(--gl-response-font)*.4),11px);
   --gl-notice-gap:clamp(6px,calc(var(--gl-response-font)*.4),12px);
 }
+
+
+/* RC45 v4 F19. Logical units are inherited only by actually scaled surfaces.
+   The root's physical-space defaults preserve fixed tooltips and flight layers. */
+:root{--gl-layout-vw:1vw;--gl-layout-vh:1dvh;--gl-layout-vmin:1vmin;--gl-layout-vmax:1vmax;}
+html .app{
+  --gl-layout-vw:calc(var(--logical-w,1600px)/100);
+  --gl-layout-vh:calc(var(--logical-h,747px)/100);
+  --gl-layout-vmin:min(var(--gl-layout-vw),var(--gl-layout-vh));
+  --gl-layout-vmax:max(var(--gl-layout-vw),var(--gl-layout-vh));
+}
+html.gl-adaptive-stage :is(.app,.gl-center-choice-stage,.gl-vsai-choice-overlay,.gl-played-detail-overlay,.gl-card-review-overlay,.gl-exp-inspector-overlay,.gl-progression-overlay,.gl-result-overlay,.gl-phone-ability-overlay,.gl-touch-response-overlay,.gl-counter-banner,.gl-counter-chain-banner,.gl-turn-banner,.gl-response-route-guide){
+  --gl-layout-vw:calc(var(--gl-stage-logical-w,1600px)/100);
+  --gl-layout-vh:calc(var(--gl-stage-logical-h,747px)/100);
+  --gl-layout-vmin:min(var(--gl-layout-vw),var(--gl-layout-vh));
+  --gl-layout-vmax:max(var(--gl-layout-vw),var(--gl-layout-vh));
+}
+html.gl-mobile-landscape-stage :is(.gl-lobby-overlay,.gl-coin-overlay,.gl-card-review-overlay,.gl-progression-overlay){
+  --gl-layout-vw:calc(var(--gl-mobile-lobby-w,1180px)/100);
+  --gl-layout-vh:calc(var(--gl-mobile-lobby-h,545px)/100);
+  --gl-layout-vmin:min(var(--gl-layout-vw),var(--gl-layout-vh));
+  --gl-layout-vmax:max(var(--gl-layout-vw),var(--gl-layout-vh));
+}
+html.gl-adaptive-stage .turn{font-size:14px!important;}
+html.gl-adaptive-stage .turn small{font-size:10px!important;}
+/* Keep v3 Battlefield cards/HP/Attachment anchors. Only the HUD typography
+   and shared popup/content scaling change here. */
+.gl-outgoing-notice[hidden],.gl-outgoing-notice [hidden]{display:none!important;}
+.gl-outgoing-notice{
+  --gl-outgoing-base-font:clamp(13px,calc(1.05 * var(--gl-layout-vw)),18px);
+  font-size:var(--gl-outgoing-fit-font,var(--gl-outgoing-base-font));
+  display:block;box-sizing:border-box;width:max-content;max-width:100%;min-width:0;
+  padding:.45em .85em;background:#081521;border:1px solid #bd9b48;border-radius:8px;
+  margin:0 auto clamp(10px,calc(.85 * var(--gl-layout-vw)),15px);color:#fff;text-align:center;line-height:1.2;
+  overflow:visible;overflow-wrap:anywhere;text-shadow:none;white-space:normal;
+}
+.gl-outgoing-notice h2{margin:0 0 .1em;font-size:1.13em;line-height:1.14;color:#ffe27b;font-weight:900;}
+.gl-outgoing-notice p{margin:0;line-height:1.2;white-space:pre-line;}
+.gl-outgoing-notice .gl-outgoing-damage{font-weight:800;}
+html.gl-adaptive-stage .gl-outgoing-notice{--gl-outgoing-base-font:clamp(18px,calc(1.34 * var(--gl-layout-vw)),24px);}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open.gl-center-mode-pay:has(.gl-outgoing-notice:not([hidden])){gap:clamp(6px,calc(.9 * var(--gl-layout-vh)),12px)!important;padding-block:8px!important;}
+.gl-center-mode-pay:has(.gl-outgoing-notice:not([hidden])) .gl-center-choice-copy{gap:3px;}

@@ -63,7 +63,7 @@ const payBtn=document.createElement('button');payBtn.className='gl-pay-button';p
 const focusDimmer=document.createElement('div');focusDimmer.className='gl-focus-dimmer';focusDimmer.setAttribute('aria-hidden','true');appRoot.appendChild(focusDimmer);
 const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');BF.appendChild(responseRouteGuide);
 const centerFocusBackdrop=document.createElement('div');centerFocusBackdrop.className='gl-center-focus-backdrop';centerFocusBackdrop.setAttribute('aria-hidden','true');document.body.appendChild(centerFocusBackdrop);
-const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);
+const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><section class="gl-outgoing-notice" hidden aria-live="polite"><h2></h2><p class="gl-outgoing-damage"></p><p class="gl-outgoing-modifier"></p><p class="gl-outgoing-effect"></p></section><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);
 centerChoiceStage.insertAdjacentHTML('beforeend',abilityConfirmationMarkup('glStonebloodAbilityTitle','gl-stoneblood-panel'));
 const battlefieldHoverPreview=document.createElement('div');battlefieldHoverPreview.className='gl-battlefield-hover-preview';battlefieldHoverPreview.setAttribute('aria-hidden','true');const battlefieldHoverImg=document.createElement('img');battlefieldHoverPreview.appendChild(battlefieldHoverImg);document.body.appendChild(battlefieldHoverPreview);
 const matchTimer=document.getElementById('matchTimer');
@@ -689,20 +689,37 @@ function keepMobilePopupPreviewBriefly(){
     if(hasUnifiedMobilePreviewStage())hideModalHoverPreview();
   },1600);
 }
-function cardFlightTransform(extra=''){
-  const base=isRotatedMobileGameplay()?'rotate(90deg)':'';
-  return [base,extra].filter(Boolean).join(' ')||'none';
-}
-function mobileFlightRect(rect){
+// F20: the visible card, not the device, defines a flight endpoint.
+// Screen-space animation layer stays untransformed. Measure the card's actual
+// ancestor rotation, including the Hero/EXP pose and Hand fan, exactly once.
+function flightPose(el,rect=uiRect(el)){
   if(!rect)return null;
-  const r={left:rect.left,top:rect.top,width:rect.width,height:rect.height};
-  if(!isRotatedMobileGameplay())return r;
-  // Screen rects are already +90deg: swap CSS dimensions back to portrait,
-  // keeping the exact same visual bounding box centered on the same point.
-  r.left=rect.left+(rect.width-rect.height)/2;
-  r.top=rect.top+(rect.height-rect.width)/2;
-  r.width=rect.height;r.height=rect.width;
-  return r;
+  let angle=0,hasElement=!!el?.nodeType;
+  if(hasElement){
+    try{for(let n=el;n&&n.nodeType===1;n=n.parentElement){const tr=getComputedStyle(n).transform;if(tr&&tr!=='none'){const m=new DOMMatrixReadOnly(tr);angle+=Math.atan2(m.b,m.a)*180/Math.PI;}}}catch(_){}
+  }else if(Number.isFinite(rect.angle))angle=rect.angle;
+  else { // Saved snapshots may contain only a visual bounding box.
+    const base=isRotatedMobileGameplay()?90:0,landscape=rect.width>rect.height;
+    angle=base+((base===90?!landscape:landscape)?-90:0);
+  }
+  const radians=angle*Math.PI/180,c=Math.abs(Math.cos(radians)),t=Math.abs(Math.sin(radians));
+  // Fit the 5:7 artwork into its measured rotated footprint without stretch.
+  const w=Math.max(1,Math.min(rect.width/Math.max(.001,c+1.4*t),rect.height/Math.max(.001,t+1.4*c))),h=w*1.4;
+  return {left:rect.left+(rect.width-w)/2,top:rect.top+(rect.height-h)/2,width:w,height:h,angle};
+}
+function writeFlightPose(el,pose,extra=''){
+  el.style.left=pose.left+'px';el.style.top=pose.top+'px';el.style.width=pose.width+'px';el.style.height=pose.height+'px';
+  el.style.transform='rotate('+pose.angle+'deg)'+(extra?' '+extra:'');
+}
+// The center choice animations are inside the transformed popup, not the
+// fixed flight layer. Convert both endpoints to that local coordinate system.
+function choiceMotionRect(el){return adaptiveStageActive()?mobilePopupLogicalRect(el):uiRect(el);}
+function choiceMotionPose(el){
+  const p=flightPose(el);if(!p)return null;
+  let matrix=new DOMMatrixReadOnly();
+  try{const t=getComputedStyle(centerChoiceStage).transform;if(t!=='none')matrix=new DOMMatrixReadOnly(t);}catch(_){}
+  const scale=Math.hypot(matrix.a,matrix.b)||1,center=new DOMPoint(p.left+p.width/2,p.top+p.height/2).matrixTransform(matrix.inverse());
+  return {x:center.x,y:center.y,width:p.width/scale,height:p.height/scale,angle:p.angle-Math.atan2(matrix.b,matrix.a)*180/Math.PI};
 }
 function placeBattlefieldHoverPreview(kind,anchor){
   if(!anchor||!battlefieldHoverPreview)return;
@@ -1556,11 +1573,10 @@ function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=f
   flyer.className='gl-flying-card'+(ghost?' gl-return-ghost':'')+(reveal?' gl-draw-flip-flight':'');
   const im=reveal?document.createElement('img'):flyer;
   setCardArtwork(im,src);im.alt='';if(reveal)flyer.appendChild(im);
-  const start=mobileFlightRect(fr),end=mobileFlightRect(tr);
-  if(isRotatedMobileGameplay())flyer.style.transform=cardFlightTransform();
-  if(ghost)flyer.style.opacity='.55';flyer.style.left=start.left+'px';flyer.style.top=start.top+'px';flyer.style.width=start.width+'px';flyer.style.height=start.height+'px';animationLayer.appendChild(flyer);
+  const start=flightPose(fromEl,fr),end=flightPose(toEl,tr);
+  if(ghost)flyer.style.opacity='.55';writeFlightPose(flyer,start);animationLayer.appendChild(flyer);
   if(playSound)E()?.playCardMotionSound?.();
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{flyer.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';flyer.style.left=end.left+'px';flyer.style.top=end.top+'px';flyer.style.width=end.width+'px';flyer.style.height=end.height+'px';flyer.style.opacity=ghost?'.42':'.88'}));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{flyer.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease,transform '+duration+'ms ease';writeFlightPose(flyer,end);flyer.style.opacity=ghost?'.42':'.88'}));
   if(reveal){
     const half=Math.max(35,Math.min(65,Math.round(duration*.17))),start=Math.max(25,Math.round(duration*.38));
     const launchedAt=performance.now();
@@ -1585,18 +1601,20 @@ function flyPublicSelectedPickup(event,fromEl,toEl,onFinish){
   const from=fromEl&&uiRect(fromEl),target=uiRect(toEl),vw=window.innerWidth,vh=window.innerHeight;
   if(!target||target.width<1||target.height<1)return false;
   const side=event.side==='AI'?'AI':'PLAYER',epoch=glPresentationEpoch;
-  const width=Math.min(146,Math.max(90,Math.round(vw*.12))),height=Math.round(width*1.4);
-  const rotated=isRotatedMobileGameplay();
-  const visualW=rotated?height:width,visualH=rotated?width:height;
-  const visualLeft=Math.max(10,Math.min(vw-visualW-10,target.left+target.width/2-visualW/2));
-  const preferred=side==='AI'?target.bottom+20:target.top-visualH-20;
-  const visualTop=Math.max(8,Math.min(vh-visualH-8,preferred));
-  const hold=mobileFlightRect({left:visualLeft,top:visualTop,width:visualW,height:visualH});
-  const origin=from&&from.width>=1?from:{left:target.left,top:target.top,width:target.width,height:target.height};
+  const localTarget=choiceMotionRect(toEl)||target,app=appRoot;
+  const lw=adaptiveStageActive()?app.clientWidth:vw,lh=adaptiveStageActive()?app.clientHeight:vh;
+  const targetPose=flightPose(toEl,target),scale=adaptiveStageActive()?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale'))||1):1;
+  const width=Math.min(lw*.20,Math.max(targetPose.width/scale,Math.min(adaptiveStageActive()?220:146,lw*.12))),height=width*1.4;
+  const left=Math.max(10,Math.min(lw-width-10,localTarget.left+localTarget.width/2-width/2));
+  const preferred=side==='AI'?localTarget.bottom+20:localTarget.top-height-20;
+  const top=Math.max(8,Math.min(lh-height-8,preferred));
+  let center={x:left+width/2,y:top+height/2},angle=0;
+  if(adaptiveStageActive()){const m=new DOMMatrixReadOnly(getComputedStyle(app).transform);center=new DOMPoint(center.x,center.y).matrixTransform(m);angle=Math.atan2(m.b,m.a)*180/Math.PI;}
+  const hold={left:center.x-width*scale/2,top:center.y-height*scale/2,width:width*scale,height:height*scale,angle};
+  const launch=from&&from.width>=1?flightPose(fromEl,from):targetPose;
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+3200);
   const img=document.createElement('img');img.className='gl-flying-card gl-public-pickup-reveal';setCardArtwork(img,art(event.card_id));img.alt='';img.draggable=false;
-  const launch=mobileFlightRect(origin);img.style.left=launch.left+'px';img.style.top=launch.top+'px';img.style.width=launch.width+'px';img.style.height=launch.height+'px';
-  img.style.transform=cardFlightTransform('rotateY(0deg)');animationLayer.appendChild(img);
+  writeFlightPose(img,launch);animationLayer.appendChild(img);
   E()?.playCardMotionSound?.();
   const isCurrent=()=>epoch===glPresentationEpoch;
   const later=(delay,fn)=>setTimeout(()=>{if(!isCurrent()){img.remove();return;}fn();},delay);
@@ -1607,19 +1625,19 @@ function flyPublicSelectedPickup(event,fromEl,toEl,onFinish){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     if(!isCurrent())return;
     img.style.transition='left 350ms ease,top 350ms ease,width 350ms ease,height 350ms ease,transform 180ms ease';
-    img.style.left=hold.left+'px';img.style.top=hold.top+'px';img.style.width=hold.width+'px';img.style.height=hold.height+'px';
+    writeFlightPose(img,hold);
   }));
   // Hold 2,000ms after arriving, not including travel or flip duration.
   later(2350,()=>{
-    img.style.transition='transform 150ms ease';img.style.transform=cardFlightTransform('rotateY(90deg)');
+    img.style.transition='transform 150ms ease';img.style.transform='rotate('+hold.angle+'deg) rotateY(90deg)';
     later(155,()=>{
-      img.src='assets/ui/back-main.webp';img.style.transition='none';img.style.transform=cardFlightTransform('rotateY(-90deg)');
+      img.src='assets/ui/back-main.webp';img.style.transition='none';img.style.transform='rotate('+hold.angle+'deg) rotateY(-90deg)';
       void img.offsetWidth;
-      img.style.transition='transform 150ms ease';img.style.transform=cardFlightTransform('rotateY(0deg)');
+      img.style.transition='transform 150ms ease';img.style.transform='rotate('+hold.angle+'deg) rotateY(0deg)';
       later(165,()=>{
-        const final=mobileFlightRect(uiRect(toEl)||target);
-        img.style.transition='left 320ms ease,top 320ms ease,width 320ms ease,height 320ms ease,opacity 320ms ease';
-        img.style.left=final.left+'px';img.style.top=final.top+'px';img.style.width=Math.max(1,final.width)+'px';img.style.height=Math.max(1,final.height)+'px';img.style.opacity='.74';
+        const final=flightPose(toEl,uiRect(toEl)||target);
+        img.style.transition='left 320ms ease,top 320ms ease,width 320ms ease,height 320ms ease,opacity 320ms ease,transform 320ms ease';
+        writeFlightPose(img,final);img.style.opacity='.74';
         later(345,finish);
       });
     });
@@ -1631,22 +1649,21 @@ function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,pl
   const fr=uiRect(fromEl),tr=uiRect(toEl);
   if(fr.width<1||fr.height<1||tr.width<1||tr.height<1)return false;
   const h=sideHeroes(st(),side)?.[lane],exhausted=!!h?.exhausted;
-  const tcx=tr.left+tr.width/2,tcy=tr.top+tr.height/2;
-  // The flying card remains the moving object.  For an Exhausted Hero the card
-  // rotates smoothly to landscape while preserving the destination's visual box.
-  // Using final left/top (rather than a center delta while width/height change)
-  // prevents the clone from jumping off-target or disappearing on landscape Heroes.
-  const rotated=isRotatedMobileGameplay();
-  const targetW=rotated?(exhausted?Math.max(1,tr.width):Math.max(1,tr.height)):(exhausted?Math.max(1,tr.height):Math.max(1,tr.width));
-  const targetH=rotated?(exhausted?Math.max(1,tr.height):Math.max(1,tr.width)):(exhausted?Math.max(1,tr.width):Math.max(1,tr.height));
-  const targetLeft=tcx-targetW/2,targetTop=tcy-targetH/2,rot=exhausted?-90:0;
+  const launch=flightPose(fromEl,fr),dest=flightPose(toEl,tr);
+  // Destination may still be animating its own rotation. Use the actual card
+  // state's final angle and the unrotated card dimensions, not a device flag.
+  const appMatrix=new DOMMatrixReadOnly(getComputedStyle(appRoot).transform==='none'?'matrix(1,0,0,1,0,0)':getComputedStyle(appRoot).transform);
+  const appScale=Math.hypot(appMatrix.a,appMatrix.b)||1;
+  const w=Math.min(toEl.offsetWidth||dest.width/appScale,(toEl.offsetHeight||dest.height/appScale)*5/7)*appScale,hgt=w*7/5;
+  dest.width=w;dest.height=hgt;dest.left=tr.left+(tr.width-w)/2;dest.top=tr.top+(tr.height-hgt)/2;
+  dest.angle=Math.atan2(appMatrix.b,appMatrix.a)*180/Math.PI+(exhausted?-90:0);
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);
   const im=document.createElement('img');
-  const launch=mobileFlightRect(fr);im.className='gl-flying-card';setCardArtwork(im,src);im.style.left=launch.left+'px';im.style.top=launch.top+'px';im.style.width=launch.width+'px';im.style.height=launch.height+'px';im.style.transform=cardFlightTransform('rotate(0deg)');im.style.transformOrigin='center center';
+  im.className='gl-flying-card';setCardArtwork(im,src);writeFlightPose(im,launch);im.style.transformOrigin='center center';
   animationLayer.appendChild(im);if(playSound)E()?.playCardMotionSound?.();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     im.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),transform '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';
-    im.style.left=targetLeft+'px';im.style.top=targetTop+'px';im.style.width=targetW+'px';im.style.height=targetH+'px';im.style.transform=cardFlightTransform('rotate('+rot+'deg)');im.style.opacity='.78';
+    writeFlightPose(im,dest);im.style.opacity='.78';
   }));
   setTimeout(()=>{im.remove();glPresentationActive=Math.max(0,glPresentationActive-1);glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);if(typeof onFinish==='function')onFinish(true)},duration+24);return true;
 }
@@ -1667,9 +1684,7 @@ function animateHandExpansion(side,before,duration=440){
     const prev=before[i],next=uiRect(c);if(!prev||!next)return;
     let dx=prev.left-next.left,dy=prev.top-next.top;
     if(Math.abs(dx)<.8&&Math.abs(dy)<.8)return;
-    if(isRotatedMobileGameplay()){
-      try{const m=new DOMMatrixReadOnly(getComputedStyle(appRoot).transform),inv=m.inverse();const v=new DOMPoint(dx,dy,0,0).matrixTransform(inv);dx=v.x;dy=v.y;}catch(_){[dx,dy]=[dy,-dx];}
-    }
+    try{const m=new DOMMatrixReadOnly(getComputedStyle(appRoot).transform),inv=m.inverse();const v=new DOMPoint(dx,dy,0,0).matrixTransform(inv);dx=v.x;dy=v.y;}catch(_){}
     // The independent CSS translate property preserves the card's authored
     // rotate()/fan transform. Animating transform would cancel that rotation.
     try{c.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],
@@ -1754,7 +1769,7 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
       const target=hand?.querySelector('.hand-card[data-hand-index="'+Number(item.hand_index)+'"]');
       const from=item.from,fr=uiRect(from),to=uiRect(target);
       if(!fr||!to||fr.width<1||fr.height<1||to.width<1||to.height<1){missing.push(item);continue;}
-      movements.push({src:item.src||((side==='AI')?'assets/ui/back-main.webp':art(item.card_id)),fr:mobileFlightRect(fr),to:mobileFlightRect(to)});
+      movements.push({src:item.src||((side==='AI')?'assets/ui/back-main.webp':art(item.card_id)),fr:flightPose(from,fr),to:flightPose(target,to)});
     }
     if(missing.length){
       // Recover the final Hand nodes if the periodic renderer replaced them.
@@ -1770,9 +1785,7 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
     const duration=440,fragment=document.createDocumentFragment();
     movements.forEach(m=>{
       const im=document.createElement('img');im.className='gl-flying-card gl-trial-exp-flight';
-      setCardArtwork(im,m.src);im.style.left=m.fr.left+'px';im.style.top=m.fr.top+'px';
-      im.style.width=m.fr.width+'px';im.style.height=m.fr.height+'px';
-      if(isRotatedMobileGameplay())im.style.transform=cardFlightTransform();fragment.appendChild(im);clones.push(im);
+      setCardArtwork(im,m.src);writeFlightPose(im,m.fr);fragment.appendChild(im);clones.push(im);
     });
     animationLayer.appendChild(fragment);active=clones.length;
     glPresentationActive+=active;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+duration+70);
@@ -1781,9 +1794,8 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
       if(settled||epoch!==glPresentationEpoch)return;
       // A single requestAnimationFrame writes all destinations. No stagger.
       movements.forEach((m,i)=>{
-        const im=clones[i];im.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';
-        im.style.left=m.to.left+'px';im.style.top=m.to.top+'px';
-        im.style.width=m.to.width+'px';im.style.height=m.to.height+'px';im.style.opacity='.76';
+        const im=clones[i];im.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease,transform '+duration+'ms ease';
+        writeFlightPose(im,m.to);im.style.opacity='.76';
       });
       // Start the ONE completion timer only after the ONE animation frame
       // actually starts. Slow displays previously revealed too early.
@@ -1801,7 +1813,7 @@ function animateTrialExpChoiceCommit(p,cardsHost,discardTarget){
     oldState=st(),oldLength=(side==='AI'?oldState?.aiHand:oldState?.playerHand)?.length||0;
   if(selected.some(i=>!Number.isInteger(i)||i<0||i>=all.length))return false;
   const oldEventIds=new Set((oldState?.presentationEvents||[]).map(e=>e.id));
-  const flights=all.map((el,i)=>{const r=uiRect(el);return {index:i,card_id:p.candidates?.[i]?.card_id,rect:r?{left:r.left,top:r.top,width:r.width,height:r.height}:null};});
+  const flights=all.map((el,i)=>{const r=uiRect(el);return {index:i,card_id:p.candidates?.[i]?.card_id,rect:r?{left:r.left,top:r.top,width:r.width,height:r.height,angle:flightPose(el,r).angle}:null};});
   // Pre-lock the committed positions before calling the engine; after commit,
   // reconcile with its authoritative hand indices (never trust UI ordering).
   selected.forEach((_,i)=>{
@@ -2694,17 +2706,20 @@ function animateCenterChoiceEntrance(origin,mode='',p=null){
   if(!origin)return;
   // Mana center modes are clone-only. Each center clone starts from the real card's
   // current Pool slot; the Pool container and its original cards never move/reflow.
-  const fallback=uiRect(origin),fx=fallback.left+fallback.width/2,fy=fallback.top+fallback.height/2;
+  const fallback=choiceMotionRect(origin),fx=fallback.left+fallback.width/2,fy=fallback.top+fallback.height/2;
   centerChoiceStage.querySelectorAll('.gl-center-choice-card').forEach((card,i)=>{
-    const r=uiRect(card),cx=r.left+r.width/2,cy=r.top+r.height/2,uid=card.dataset.choiceUid||'';
+    const r=choiceMotionRect(card),cx=r.left+r.width/2,cy=r.top+r.height/2,uid=card.dataset.choiceUid||'';
     let src=null;
     if((mode==='pay'||mode==='opponent-shard')&&uid){
       const side=mode==='pay'?'PLAYER':(p?.target_side||'AI');
       src=centerPoolCardTarget(side,uid);
     }
-    const sr=uiRect(src),sx=sr&&sr.width>0?sr.left+sr.width/2:fx,sy=sr&&sr.height>0?sr.top+sr.height/2:fy;
-    const scale=sr&&sr.width>0?Math.max(.34,Math.min(1.15,sr.width/Math.max(1,r.width))):.58;
-    try{card.animate([{transform:`translate(${sx-cx}px,${sy-cy}px) scale(${scale})`,opacity:.2},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:360+i*18,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'}).finished.catch(()=>{});}catch{}
+    const sr=choiceMotionPose(src||origin),cr=choiceMotionPose(card);
+    const sx=sr?.x??fx,sy=sr?.y??fy,scale=sr?sr.width/Math.max(1,cr?.width||r.width):.58;
+    const angle=(sr?.angle||0)-(cr?.angle||0);
+    // Selected cards retain their existing CSS raised position throughout.
+    const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
+    try{card.animate([{transform:`translate(${sx-cx}px,${sy-cy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.2},{transform:rest,opacity:1}],{duration:360+i*18,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}).finished.catch(()=>{});}catch{}
   });
 }
 function animateCenterChoiceFlip(cards,faceUp=true){
@@ -2714,22 +2729,21 @@ function animateCenterChoiceFlip(cards,faceUp=true){
 }
 function animateCenterChoiceTo(card,target,duration=430){
   if(!card||!target)return Promise.resolve();
-  const r=uiRect(card),tr=uiRect(target),cx=r.left+r.width/2,cy=r.top+r.height/2,tx=tr.left+tr.width/2,ty=tr.top+tr.height/2;
-  try{return card.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${tx-cx}px,${ty-cy}px) scale(.48)`,opacity:.12}],{duration,easing:'cubic-bezier(.25,.7,.2,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
+  const r=choiceMotionPose(card),tr=choiceMotionPose(target.querySelector?.('.zoneCard')||target.querySelector?.('img')||target);
+  if(!r||!tr)return Promise.resolve();
+  const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
+  const dx=tr.x-r.x,dy=tr.y-r.y,scale=tr.width/Math.max(1,r.width),angle=tr.angle-r.angle;
+  try{return card.animate([{transform:rest,opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.12}],{duration,easing:'cubic-bezier(.25,.7,.2,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
 }
 function animateCenterChoiceIntoDeck(card,target,duration=520){
   if(!card||!target)return Promise.resolve();
-  const r=uiRect(card),targetCard=target.querySelector?.('.zoneCard')||target.querySelector?.('img')||target,tr=uiRect(targetCard),cx=r.left+r.width/2,cy=r.top+r.height/2,tx=tr.left+tr.width/2,ty=tr.top+tr.height/2;
-  const endScale=Math.max(.34,Math.min(.82,(tr.width||r.width*.48)/Math.max(1,r.width)));
-  const dx=tx-cx,dy=ty-cy;
-  // Keep the Shard fully visible all the way into the deck. Fade only after it has
-  // visibly reached the deck, so PAY/opponent-choice never looks like a teleport.
-  const frames=[
-    {offset:0,transform:'translate(0,0) scale(1)',opacity:1},
-    {offset:.78,transform:`translate(${dx*.82}px,${dy*.82}px) scale(${Math.max(endScale,.58)})`,opacity:1},
-    {offset:.94,transform:`translate(${dx}px,${dy}px) scale(${endScale})`,opacity:1},
-    {offset:1,transform:`translate(${dx}px,${dy}px) scale(${endScale*.96})`,opacity:0}
-  ];
+  const r=choiceMotionPose(card),tr=choiceMotionPose(target.querySelector?.('.zoneCard')||target.querySelector?.('img')||target);
+  if(!r||!tr)return Promise.resolve();
+  const endScale=tr.width/Math.max(1,r.width),dx=tr.x-r.x,dy=tr.y-r.y,angle=tr.angle-r.angle;
+  const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
+  const at=(t,scale)=>`translate(${dx*t}px,${dy*t}px) rotate(${angle*t}deg) scale(${scale}) ${rest}`;
+  // Keep the Mana artwork visible until it actually reaches its deck card.
+  const frames=[{offset:0,transform:rest,opacity:1},{offset:.78,transform:at(.82,1+(endScale-1)*.82),opacity:1},{offset:.94,transform:at(1,endScale),opacity:1},{offset:1,transform:at(1,endScale*.96),opacity:0}];
   try{return card.animate(frames,{duration,easing:'cubic-bezier(.2,.72,.18,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
 }
 function centerPoolCardTarget(side,uid){
@@ -2794,6 +2808,7 @@ function fitDirectActionRow(stage,row,n,availableHeight,usableWidth=null){
 }
 function fitCenterActionCards(){
   if(!centerChoiceStage.classList.contains('open'))return;
+  fitOutgoingNotice();
   const row=centerChoiceStage.querySelector('.gl-center-choice-cards');
   const copy=centerChoiceStage.querySelector('.gl-center-choice-copy');
   const actions=centerChoiceStage.querySelector('.gl-center-choice-actions');
@@ -2838,6 +2853,7 @@ function closeCenterChoiceStage(){
   setCenterChoiceBodyMode('');
 }
 function renderStonebloodConfirmation(s,p){
+  renderOutgoingNotice(null);
   const panel=centerChoiceStage.querySelector('.gl-stoneblood-panel');
   const id=String(p.source_hero_card_id||s.playerHeroes?.[p.source_lane]?.card_id||'');
   const identity='stoneblood|'+JSON.stringify([s.round,s.turn,s.phase,p]);
@@ -2864,6 +2880,24 @@ function renderStonebloodConfirmation(s,p){
   no.onclick=()=>choose(false);yes.onclick=()=>choose(true);
   no.focus({preventScroll:true});
 }
+function renderOutgoingNotice(view){
+  const box=centerChoiceStage.querySelector('.gl-outgoing-notice');if(!box)return;
+  box.hidden=!view;centerChoiceStage.classList.toggle('gl-has-outgoing-notice',!!view);
+  if(!view)return;
+  for(const [selector,value] of [['h2',view.name],['.gl-outgoing-damage',view.damage_summary],['.gl-outgoing-modifier',view.modifier],['.gl-outgoing-effect',view.effect]]){
+    const row=box.querySelector(selector);row.textContent=value||'';row.hidden=!value;
+  }
+  box.dataset.fitKey='';fitOutgoingNotice();
+}
+function fitOutgoingNotice(){
+  const box=centerChoiceStage.querySelector('.gl-outgoing-notice');if(!box||box.hidden||!centerChoiceStage.clientWidth)return;
+  const width=Math.max(1,centerChoiceStage.clientWidth*.5),key=[width,centerChoiceStage.clientHeight,box.textContent,document.fonts?.status].join('|');
+  if(box.dataset.fitKey===key)return;box.dataset.fitKey=key;
+  box.style.maxWidth=width+'px';box.style.removeProperty('--gl-outgoing-fit-font');
+  const base=parseFloat(getComputedStyle(box).fontSize)||16,rows=[...box.children].filter(x=>!x.hidden);
+  const fits=()=>rows.reduce((n,r)=>n+Math.max(1,Math.round(r.offsetHeight/(parseFloat(getComputedStyle(r).lineHeight)||base))),0)<=4&&box.scrollWidth<=box.clientWidth+1;
+  if(!fits()){let lo=5,hi=base;for(let i=0;i<12;i++){let m=(lo+hi)/2;box.style.setProperty('--gl-outgoing-fit-font',m+'px');if(fits())lo=m;else hi=m;}box.style.setProperty('--gl-outgoing-fit-font',Math.floor(lo*10)/10+'px');}
+}
 function renderCenterChoiceStage(s){
   const p=s?.pending,mode=centerChoiceModeFor(s);
   // Generic card-search/Legacy modals own the shared hover preview while the
@@ -2881,7 +2915,7 @@ function renderCenterChoiceStage(s){
   centerChoiceStage.setAttribute('aria-hidden','false');
   if(mode==='stoneblood'){if(phoneAbilityConfirmation)closePhoneAbilityConfirmation();renderStonebloodConfirmation(s,p);return;}
   const title=centerChoiceStage.querySelector('.gl-center-choice-title'),helper=centerChoiceStage.querySelector('.gl-center-choice-helper'),status=centerChoiceStage.querySelector('.gl-center-choice-status'),cardsHost=centerChoiceStage.querySelector('.gl-center-choice-cards'),actions=centerChoiceStage.querySelector('.gl-center-choice-actions');
-  let identity='',sig='',cards=[],selectedKeys=new Set(),clickableKeys=new Set(),titleText='',helperText='',statusText='',selectedTarget=null,otherTarget=null;
+  let outgoing=null,identity='',sig='',cards=[],selectedKeys=new Set(),clickableKeys=new Set(),titleText='',helperText='',statusText='',selectedTarget=null,otherTarget=null;
   const makeBtn=(text,cls,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=!!disabled;b.onclick=fn;actions.appendChild(b);return b};
 
   if(mode==='purify'){
@@ -2969,6 +3003,7 @@ function renderCenterChoiceStage(s){
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
     otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
   }else if(mode==='pay'){
+    outgoing=E()?.getCalculatedPaymentPresentation?.()||null;
     const responsePay=p.type==='response_payment_choice',info=E().getManaPlan?.(),plan=info?.plan||{},rawPool=info?.pool||s.playerManaPoolCards||[],pool=sortedShardPoolForDisplay(rawPool,'PLAYER'),spentUids=new Set((plan.selected_shard_uids||plan.shards?.map(x=>x.uid)||p.selected_shard_uids||[]).map(String)),cardId=responsePay?p.response_option?.card_id:p.card_id,cost=Number(responsePay?p.mana_cost:p.cost||0),discardNeed=Number(responsePay?p.required_discard_count||0:0),discardHave=Number(responsePay?(p.selected_indices||[]).length:0);
     identity='pay|'+(responsePay?'response':'normal')+'|'+pool.map(x=>x.uid).join('|')+'|'+String(cardId||'')+'|'+cost+'|'+String(p.action?.source_lane||p.response_option?.source_lane||'')+'|'+String(s.playerHeroes?.[p.action?.source_lane]?.card_id||'');
     sig=identity+'|'+[...spentUids].join(',')+'|'+discardHave+'/'+discardNeed+'|'+String(p.use_magical_surge||false)+'|'+String(info?.surge?.available||false)+'|'+String(info?.surge?.reason||'')+'|'+String(info?.surge?.selected&&info.surge.surge_mana_uid||'');
@@ -3002,7 +3037,10 @@ function renderCenterChoiceStage(s){
 
   const newSession=centerChoiceKey!==identity;if(newSession){classChoiceHoverOwner=null;hideModalHoverPreview();centerChoiceKey=identity;centerChoiceRenderSig='';resetCenterChoiceVisualState();if(mode==='magic-scope')centerChoiceMagicRevealed=false}
   sig=mode==='magic-scope'?identity+'|'+String(centerChoiceMagicRevealed):sig;
-  if(centerChoiceRenderSig===sig)return;
+  if(mode==='pay')sig+='|'+JSON.stringify(outgoing);
+  centerChoiceStage.classList.toggle('gl-has-outgoing-notice',!!outgoing);
+  if(centerChoiceRenderSig===sig){if(outgoing)fitOutgoingNotice();return;}
+  renderOutgoingNotice(outgoing);
   centerChoiceRenderSig=sig;title.parentElement?.classList.remove('is-fading');actions.classList.remove('is-fading');centerChoiceStage.classList.toggle('is-busy',!!centerChoiceBusy);title.textContent=titleText;helper.textContent=helperText;status.textContent=statusText;
   // The PAY MANA buttons are rebuilt when a Surge toggle/payment changes.
   // Do not leave a tooltip anchored to a now-detached button/wrapper.
