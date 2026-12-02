@@ -425,7 +425,7 @@ function touchResponseWindowKey(s){
   return JSON.stringify([rw.response_window_token||rw.commit_token||rw.card_played_chain_id||'',rw.kind,rw.card_id,rw.ability_id,rw.source_side,rw.source_lane,rw.target_side,rw.target_lane,rw.damage,rw.card_played_chain_target_step,s.round,s.phase,rw.options||[]]);
 }
 function closeTouchResponse(){
-  touchResponseKey='';touchResponseSignature='';touchResponseOverlay.classList.remove('open');
+  touchResponseKey='';touchResponseSignature='';responseFitKey='';touchResponseOverlay.classList.remove('open');
   document.body.classList.remove('gl-touch-response-active');
   document.querySelectorAll('.gl-combat-card.gl-response-duplicate').forEach(el=>el.classList.remove('gl-response-duplicate'));
 }
@@ -458,17 +458,47 @@ function renderTouchResponse(s){
   const inset=touch?8:Math.min(60,Math.max(8,(phase.top-field.top)*.14));
   const band=Math.max(0,phase.top-field.top-inset-8);
   const screenW=touch?uiLayoutRect(appRoot).width:uiViewportSize().width;
-  const w=touch?Math.min(screenW-16,field.width*.76,1180):Math.min(screenW-16,640,screenW*.62);
+  const w=Math.max(1,Math.min(screenW*.50,screenW-16));
   const x=(screenW-w)/2;
   touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
   touchResponseOverlay.classList.add('open');document.body.classList.add('gl-touch-response-active');
+  fitResponseNotification(w,band,sig);
   // Hide only the duplicated incoming card face, not its underlying action or arrow.
   document.querySelectorAll('.gl-combat-card[data-response-card-id]').forEach(el=>el.classList.toggle('gl-response-duplicate',
     !!info.card_id&&el.dataset.responseCardId===info.card_id&&el.dataset.responseSourceSide===String(rw.source_side||'')&&
     (!rw.source_lane||el.dataset.responseSourceLane===String(rw.source_lane))));
+}
+// F14: a four-line, screen-centered notice. Full text remains in Card Review.
+// Fit real line boxes, including long card names, with no clipping/scroll region.
+let responseFitKey='';
+function fitResponseNotification(width,height,signature){
+  const copy=touchResponseOverlay.querySelector('.gl-touch-response-copy');
+  const body=touchResponseOverlay.querySelector('.gl-touch-response-body');
+  const content=touchResponseOverlay.querySelector('.gl-touch-response-content');
+  if(!copy||!body||!content)return;
+  const key=[width,height,signature,document.fonts?.status||''].join('|');
+  if(responseFitKey===key)return;
+  responseFitKey=key;
+  // Resolve the CSS variable through a real computed font size, including clamp/calc.
+  copy.style.removeProperty('--gl-response-fit-font');
+  const base=parseFloat(getComputedStyle(copy).fontSize)||16;
+  const rows=[...copy.children].filter(el=>!el.hidden);
+  const fits=()=>{
+    const lines=rows.reduce((sum,el)=>sum+Math.max(1,Math.round(el.getBoundingClientRect().width===0?0:el.offsetHeight/(parseFloat(getComputedStyle(el).lineHeight)||base))),0);
+    return lines<=4&&body.offsetHeight<=height+1&&body.offsetWidth<=width+1&&copy.scrollWidth<=copy.clientWidth+1;
+  };
+  if(fits())return;
+  // Only exceptionally long effects need a smaller size. Retain every word
+  // rather than hiding the end of a sentence to meet a fixed line budget.
+  let lo=4,hi=base;
+  for(let i=0;i<12;i++){
+    const mid=(lo+hi)/2;copy.style.setProperty('--gl-response-fit-font',mid+'px');
+    if(fits())lo=mid;else hi=mid;
+  }
+  copy.style.setProperty('--gl-response-fit-font',Math.floor(lo*10)/10+'px');
 }
 function syncPhoneOverlays(){
   if(phoneAbilityConfirmation&&!phoneAbilityStillCurrent())closePhoneAbilityConfirmation();
@@ -492,7 +522,7 @@ function promoteTemporaryCardPreview(active){
   });
   if(active&&active.parentElement===document.body)document.body.appendChild(active);
 }
-let battlefieldHoverSource=null,sidebarHoverSource=null,modalHoverSource=null;
+let battlefieldHoverSource=null,sidebarHoverSource=null,modalHoverSource=null,modalPreviewSide=null;
 let battlefieldHoverGeometry=null;
 function hideBattlefieldHoverPreview(){battlefieldHoverGeometry=null;battlefieldHoverSource=null;battlefieldHoverPreview.classList.remove('open','is-hero');battlefieldHoverPreview.style.removeProperty('width');battlefieldHoverPreview.style.removeProperty('height');battlefieldHoverPreview.setAttribute('aria-hidden','true');battlefieldHoverImg.removeAttribute('src')}
 function hasUnifiedMobilePreviewStage(){
@@ -575,33 +605,20 @@ function mobilePreviewPlacement(x,y,met){
   const py=Math.min(met.logicalH-met.height-met.gap,Math.max(met.gap,y));
   return {x:px,y:py,left:px,top:py,right:px+met.width,bottom:py+met.height};
 }
-function placeMobilePopupPreview(anchor){
+function placeMobilePopupPreview(anchor,lockedSide=null){
   if(!hasUnifiedMobilePreviewStage()||!anchor)return false;
   normalizeRotatedMobilePreview(modalHoverPreview);
   const compact=mobilePreviewIsCollectionChoice(anchor);
   const met=mobilePreviewMetrics(!compact);
   const ar=mobilePopupLogicalRect(anchor),group=mobilePreviewGroupBounds(anchor);
   if(!ar||!group)return false;
-  const y=ar.top+(ar.height-met.height)/2,g=met.gap;
-  const candidates=[
-    mobilePreviewPlacement(group.right+g,y,met),
-    mobilePreviewPlacement(group.left-met.width-g,y,met),
-    mobilePreviewPlacement(ar.left+(ar.width-met.width)/2,group.top-met.height-g,met),
-    mobilePreviewPlacement(ar.left+(ar.width-met.width)/2,group.bottom+g,met)
-  ];
-  // Never choose a side purely from the full-width invisible selection frame.
-  // Score against actual visible cards and footer actions to keep the enlarged
-  // image outside the choice whenever its available space permits it.
-  const choiceGroup=anchor.closest?.('.gl-center-choice-cards,.choice-grid');
-  const choices=[...choiceGroup?.querySelectorAll('.gl-center-choice-card,.card-search-choice,.discard-choice,.gl-inspect-card')||[]]
-    .map(mobilePopupLogicalRect).filter(Boolean);
-  const actions=mobilePopupLogicalRect(anchor.closest?.('.gl-center-choice-stage')?.querySelector('.gl-center-choice-actions'));
-  const best=candidates.map((p,i)=>{
-    const overlap=choices.reduce((sum,c)=>sum+mobilePreviewOverlap(p,c),0);
-    const actionOverlap=actions?mobilePreviewOverlap(p,actions):0;
-    const dist=Math.hypot((p.x+met.width/2)-(ar.left+ar.width/2),(p.y+met.height/2)-(ar.top+ar.height/2));
-    return {p,score:overlap*8+actionOverlap*8+dist*.06+i*.01};
-  }).sort((a,b)=>a.score-b.score)[0].p;
+  const g=met.gap,y=(met.logicalH-met.height)/2;
+  const inset=Math.max(g,Math.min(68,Math.round(met.logicalW*.042)));
+  const left=mobilePreviewPlacement(inset,y,met),right=mobilePreviewPlacement(met.logicalW-inset-met.width,y,met);
+  const preferred=(ar.left+ar.width/2)<met.logicalW/2?right:left;
+  const other=preferred===right?left:right;
+  const best=lockedSide==='left'?left:lockedSide==='right'?right:mobilePreviewOverlap(preferred,ar)>0&&mobilePreviewOverlap(other,ar)===0?other:preferred;
+  modalPreviewSide=best===left?'left':'right';
   modalHoverPreview.classList.toggle('gl-mobile-preview-large',!compact);
   modalHoverPreview.style.setProperty('--gl-popup-preview-width',Math.round(met.width)+'px');
   modalHoverPreview.style.setProperty('--gl-popup-preview-height',Math.round(met.height)+'px');
@@ -816,7 +833,7 @@ function bindSidebarPreview(img){
   img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e))hideSidebarHoverPreview()});
   registerMobileCardHold(img,show);
 }
-function hideModalHoverPreview(){modalHoverSource=null;modalHoverPreview.style.removeProperty('width');modalHoverPreview.style.removeProperty('height');modalHoverPreview.classList.remove('open');modalHoverPreview.setAttribute('aria-hidden','true');modalHoverImg.removeAttribute('src')}
+function hideModalHoverPreview(){modalHoverSource=null;modalPreviewSide=null;modalHoverPreview.style.removeProperty('width');modalHoverPreview.style.removeProperty('height');modalHoverPreview.classList.remove('open');modalHoverPreview.setAttribute('aria-hidden','true');modalHoverImg.removeAttribute('src')}
 // On touch screens a blank-area tap is the explicit dismiss gesture for every
 // enlarged preview. Hover exit is not dependable on mobile browsers, especially
 // when the game stage is rotated into landscape inside a portrait viewport.
@@ -858,8 +875,8 @@ function bindFixedChoicePreview(img,cardId){
   const show=()=>{if(backgroundPreviewSuppressed(img))return;hideModalHoverPreview();const v=cv(cardId);setFixedChoicePreview(art(cardId),v?.name||img.alt)};
   img.addEventListener('mouseenter',show);img.addEventListener('focus',show);
 }
-function placeModalHoverPreview(anchor){
-  if(placeMobilePopupPreview(anchor))return;
+function placeModalHoverPreview(anchor,lockedSide){
+  if(placeMobilePopupPreview(anchor,lockedSide))return;
   if(choiceOverlay.classList.contains('open')&&choiceOverlay.classList.contains('gl-collection-popup')){
     placeFixedOppositeChoicePreview(anchor);return;
   }
@@ -877,26 +894,27 @@ function placeModalHoverPreview(anchor){
   if(useRight) left=Math.max(r.right+g,left);
   else left=Math.min(r.left-g-w,left);
   left=Math.max(g,Math.min(left,vw-w-g));
-  let top=r.top+(r.height-h)/2;
+  let top=(vh-h)/2;
   top=Math.max(g,Math.min(top,vh-h-g));
   modalHoverPreview.style.left=Math.round(left)+'px';modalHoverPreview.style.top=Math.round(top)+'px';
 }
-function bindModalPreview(img){
+function bindModalPreview(img,tapSelect=false){
   if(!img||img.dataset.glModalPreviewBound==='1')return;img.dataset.glModalPreviewBound='1';
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;modalHoverPreview.classList.remove('is-context-hero');setCardArtwork(modalHoverImg,(phonePrototype()?art(img.dataset.glChoiceCardId):null)||cardArtwork.original(img));placeModalHoverPreview(img);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
+  const show=(lockedSide)=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;modalHoverPreview.classList.remove('is-context-hero');setCardArtwork(modalHoverImg,(phonePrototype()?art(img.dataset.glChoiceCardId):null)||cardArtwork.original(img));placeModalHoverPreview(img,lockedSide);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('pointerenter',e=>{if(previewMouseEvent(e))show()});
   img.addEventListener('pointermove',e=>{if(previewMouseEvent(e)&&!backgroundPreviewSuppressed(img))placeModalHoverPreview(img)});
   img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e))hideModalHoverPreview()});
-  registerMobileCardHold(img,show,()=>toggleChoiceImagePreview(img,show));
+  img.__glShowChoicePreview=show;
+  if(!tapSelect)registerMobileCardHold(img,show,()=>toggleChoiceImagePreview(img,show));
 }
 function toggleChoiceImagePreview(img,show){
   if(!phonePrototype()||!phonePreviewSourceVisible(img)||!img.closest('.gl-vsai-choice-overlay.open'))return;
   if(modalHoverSource===img&&modalHoverPreview.classList.contains('open'))hideModalHoverPreview();else show();
 }
-function placeContextualModalHoverPreview(anchor,compactHero){
+function placeContextualModalHoverPreview(anchor,compactHero,lockedSide){
   if(!anchor||!modalHoverPreview)return;
   modalHoverPreview.classList.toggle('is-context-hero',!!compactHero);
-  if(placeMobilePopupPreview(anchor))return;
+  if(placeMobilePopupPreview(anchor,lockedSide))return;
   if(choiceOverlay.classList.contains('open')&&choiceOverlay.classList.contains('gl-collection-popup')){
     placeFixedOppositeChoicePreview(anchor);return;
   }
@@ -914,7 +932,7 @@ function placeContextualModalHoverPreview(anchor,compactHero){
   }else{
     useRight=Math.max(0,vw-ar.right)>=Math.max(0,ar.left);
   }
-  let left=pr?(useRight?pr.right+g:pr.left-g-w):(useRight?ar.right+g:ar.left-g-w),top=ar.top+ar.height/2-h/2;
+  let left=pr?(useRight?pr.right+g:pr.left-g-w):(useRight?ar.right+g:ar.left-g-w),top=(vh-h)/2;
   left=Math.max(g,Math.min(left,vw-w-g));top=Math.max(g,Math.min(top,vh-h-g));
   modalHoverPreview.style.left=Math.round(left)+'px';modalHoverPreview.style.top=Math.round(top)+'px';
 }
@@ -925,7 +943,7 @@ function placeContextualModalHoverPreview(anchor,compactHero){
    A narrow spare sidebar (110-150px) is not an acceptable preview size. */
 /* RC44: opposite-side desktop preview, centered vertically. */
 // RC44 UI31: two stable desktop preview docks, matching the approved
-// Hand Limit screenshots (viewport LEFT / RIGHT, ~36% from the top).
+// Hand Limit screenshots (viewport LEFT / RIGHT, vertically centered).
 // Position and size never depend on the number of candidate cards or row edges.
 function placeFixedOppositeChoicePreview(anchor){
   if(!anchor)return;
@@ -939,20 +957,14 @@ function placeFixedOppositeChoicePreview(anchor){
   const width=Math.max(1,Math.min(230,(vp.height-2*margin)*5/7,(vp.width-2*inset-margin)/2));
   const height=width*7/5;
   const dock={left:inset,right:vp.width-inset-width};
-  let y=Math.max(margin,Math.min(Math.round(vp.height*.36),vp.height-height-margin));
+  const y=Math.max(margin,Math.round((vp.height-height)/2));
   const preferred=(ar.left+ar.width/2)<vp.width/2?'right':'left';
   let side=preferred;
   const overlap=(x,top)=>x<ar.right+4&&x+width>ar.left-4&&top<ar.bottom+4&&top+height>ar.top-4;
   if(overlap(dock[side],y)){
     const other=side==='left'?'right':'left';
     if(!overlap(dock[other],y))side=other;
-    else{
-      // Extremely narrow desktop windows: keep a fixed horizontal dock,
-      // but use free vertical space instead of covering the selected card.
-      const choices=[margin,Math.max(margin,vp.height-height-margin)];
-      const safe=choices.find(t=>!overlap(dock[side],t));
-      if(safe!==undefined)y=safe;
-    }
+
   }
   modalHoverPreview.style.setProperty('width',Math.round(width)+'px','important');
   modalHoverPreview.style.setProperty('height',Math.round(height)+'px','important');
@@ -960,9 +972,9 @@ function placeFixedOppositeChoicePreview(anchor){
   modalHoverPreview.style.top=Math.round(y)+'px';
   modalHoverPreview.dataset.glFixedDock=side;
 }
-function placeClassChoiceHoverPreview(anchor){
+function placeClassChoiceHoverPreview(anchor,lockedSide){
   if(!anchor)return;
-  if(placeMobilePopupPreview(anchor))return;
+  if(placeMobilePopupPreview(anchor,lockedSide))return;
   placeFixedOppositeChoicePreview(anchor);
 }
 
@@ -971,7 +983,7 @@ function bindClassChoiceHoverPreview(card,cardId,explicitArt=null){
   if(!card||(!cardId&&!explicitArt)||card.dataset.glClassChoicePreviewBound==='1')return;
   card.dataset.glClassChoicePreviewBound='1';
   let leaveTimer=null;
-  const show=()=>{
+  const show=(lockedSide)=>{
     clearTimeout(leaveTimer);
     if(backgroundPreviewSuppressed(card)||!card.isConnected)return;
     classChoiceHoverOwner=card;
@@ -979,7 +991,7 @@ function bindClassChoiceHoverPreview(card,cardId,explicitArt=null){
     modalHoverSource=card;
     modalHoverPreview.classList.remove('is-context-hero');
     setCardArtwork(modalHoverImg,explicitArt||art(cardId));
-    placeClassChoiceHoverPreview(card);
+    placeClassChoiceHoverPreview(card,lockedSide);
     modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false');
   };
   // The stable BUTTON is the hover anchor. Binding to its 3D-flipped IMG used
@@ -988,7 +1000,7 @@ function bindClassChoiceHoverPreview(card,cardId,explicitArt=null){
   card.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse')return;
     if(classChoiceHoverOwner!==card||!modalHoverPreview.classList.contains('open'))show();
-    else placeClassChoiceHoverPreview(card);
+    else placeClassChoiceHoverPreview(card,phonePrototype()?modalPreviewSide:null);
   });
   card.addEventListener('pointerleave',e=>{
     clearTimeout(leaveTimer);
@@ -1002,25 +1014,30 @@ function bindClassChoiceHoverPreview(card,cardId,explicitArt=null){
     clearTimeout(leaveTimer);
     if(!hasUnifiedMobilePreviewStage()&&classChoiceHoverOwner===card){classChoiceHoverOwner=null;hideModalHoverPreview()}
   });
-  registerMobileCardHold(card,show);
+  card.__glShowChoicePreview=show;
+  if(phonePrototype())card.addEventListener('click',()=>{
+    if(!centerChoiceBusy&&card.classList.contains('is-face-up')&&!card.classList.contains('is-concealed'))show();
+  });
+  else registerMobileCardHold(card,show);
 }
-function bindContextualModalPreview(img,cardId){
+function bindContextualModalPreview(img,cardId,tapSelect=false){
   if(!img||img.dataset.glContextModalPreviewBound==='1')return;img.dataset.glContextModalPreviewBound='1';
   const v=cv(cardId),family=String(v?.family||v?.type||'').toLowerCase(),compactHero=/hero|legacy/.test(family)||/-(H\d{3}|L\d{3}|LEG)/i.test(String(cardId||''));
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;setCardArtwork(modalHoverImg,phonePrototype()&&cardId?art(cardId):cardArtwork.original(img));placeContextualModalHoverPreview(img,compactHero);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
+  const show=(lockedSide)=>{if(backgroundPreviewSuppressed(img))return;promoteTemporaryCardPreview(modalHoverPreview);modalHoverSource=img;setCardArtwork(modalHoverImg,phonePrototype()&&cardId?art(cardId):cardArtwork.original(img));placeContextualModalHoverPreview(img,compactHero,lockedSide);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('pointerenter',e=>{if(previewMouseEvent(e))show()});
   img.addEventListener('pointermove',e=>{if(previewMouseEvent(e)&&!backgroundPreviewSuppressed(img))placeContextualModalHoverPreview(img,compactHero)});
   img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e)){modalHoverPreview.classList.remove('is-context-hero');hideModalHoverPreview()}});
-  // Card lists have a separate Select button: image tap is inspection only.
-  // Center-choice buttons retain their original selection/hold semantics.
-  if(!img.closest('.gl-center-choice-card'))registerMobileCardHold(img,show,()=>toggleChoiceImagePreview(img,show));
+  // Read-only collection cards retain their preview gestures.
+  // Action-selection cards attach tap to their existing Select handler.
+  img.__glShowChoicePreview=show;
+  if(!tapSelect&&!img.closest('.gl-center-choice-card'))registerMobileCardHold(img,show,()=>toggleChoiceImagePreview(img,show));
 }
-function bindChoicePreview(img,cardId,mode){
+function bindChoicePreview(img,cardId,mode,tapSelect=false){
   // Preview behavior follows the candidate zone, never the action/caller type.
   // Main Deck candidates restore the v6.88 floating fixed preview outside the popup.
   // Legacy Deck / Discard candidates remain contextual to the hovered card.
   img.dataset.glChoiceCardId=cardId;
-  if(mode==='fixed')bindModalPreview(img);else bindContextualModalPreview(img,cardId)
+  if(mode==='fixed')bindModalPreview(img,tapSelect);else bindContextualModalPreview(img,cardId,tapSelect)
 }
 function candidateSourceZone(p){
   if(!p)return'';
@@ -1331,6 +1348,15 @@ function deckFormationHtml(side){
 function syncBrowserTabTitle(){
   document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';
 }
+function closeLobbyDeckMenus(restoreFocus=false){
+  lobbyOverlay.querySelectorAll('.gl-lobby-deck-select').forEach(picker=>{
+    const menu=picker.querySelector('.gl-lobby-deck-options'),trigger=picker.querySelector('[data-lobby-select]');
+    if(!menu||menu.hidden)return;menu.hidden=true;trigger.setAttribute('aria-expanded','false');picker.closest('.gl-lobby-deck').classList.remove('gl-deck-select-open');
+    if(restoreFocus)trigger.focus({preventScroll:true});
+  });
+}
+lobbyOverlay.addEventListener('click',e=>{if(!e.target.closest('.gl-lobby-deck-select'))closeLobbyDeckMenus()});
+lobbyOverlay.addEventListener('keydown',e=>{if(e.key==='Escape')closeLobbyDeckMenus(true)});
 function renderLobby(){
   syncBrowserTabTitle();
   if(lobbyIsOpen)closeTouchResponse();
@@ -1340,7 +1366,14 @@ function renderLobby(){
   lobbyOverlay.classList.add('open');appRoot?.classList.add('gl-lobby-hidden');
   const opts=B()?.getStarterDeckOptions?.()||{},state=E()?.getDeckSetupState?.()||{},difficulty=String(state.difficulty||E()?.getAIDifficulty?.()||'beginner'),keys=Object.keys(opts).slice(0,difficulty==='beginner'?3:5);
   const host=document.getElementById('glLobbyDecks'),err=document.getElementById('glLobbyError');if(!host||!err)return;err.textContent=lobbyErrorText||'';err.classList.toggle('show',!!lobbyErrorText);
-  const sideBlock=(side,data)=>{const canImport=difficulty==='intermediate',selected=state.selectedDeckKey?.[side]||keys[0]||'',imported=canImport&&selected==='IMPORTED',optionHtml=keys.map(k=>'<option value="'+esc(k)+'" '+(selected===k?'selected':'')+'>'+esc(opts[k]?.label||k)+'</option>').join('')+(imported?'<option value="IMPORTED" selected>'+esc(data?.deck_name||'Imported Deck')+'</option>':'');const importControl=canImport?'<button class="gl-lobby-desktop-import" type="button" data-lobby-import="'+side+'">Import Deck</button><input type="file" data-lobby-file="'+side+'" accept="application/json,.json" hidden>':'';return '<section class="gl-lobby-deck" data-lobby-side="'+side+'"><header><h2>'+(side==='PLAYER'?'Player Deck':'AI Deck')+'</h2><span class="gl-lobby-valid">VALID</span></header><div class="gl-lobby-picker"><select aria-label="'+(side==='PLAYER'?'Player':'AI')+' deck selector" data-lobby-select="'+side+'">'+optionHtml+'</select>'+importControl+'</div>'+deckFormationHtml(side)+'</section>'};
+  const sideBlock=(side,data)=>{
+    const canImport=difficulty==='intermediate',selected=state.selectedDeckKey?.[side]||keys[0]||'',imported=canImport&&selected==='IMPORTED';
+    const entries=keys.map(k=>[k,opts[k]?.label||k]);if(imported)entries.push(['IMPORTED',data?.deck_name||'Imported Deck']);
+    const current=entries.find(([k])=>k===selected)?.[1]||entries[0]?.[1]||'';
+    const picker='<div class="gl-lobby-deck-select"><button type="button" class="gl-lobby-deck-trigger" data-lobby-select="'+side+'" aria-expanded="false" aria-controls="glDeckOptions'+side+'" aria-label="'+(side==='PLAYER'?'Player':'AI')+' deck selector: '+esc(current)+'"><span>'+esc(current)+'</span><span aria-hidden="true" class="gl-lobby-deck-chevron"><svg viewBox="0 0 18 12" focusable="false"><path d="M3 3.5 9 9l6-5.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><div class="gl-lobby-deck-options" id="glDeckOptions'+side+'" hidden role="group" aria-label="'+(side==='PLAYER'?'Player':'AI')+' deck options">'+entries.map(([k,label])=>'<button type="button" data-lobby-option="'+esc(k)+'" aria-pressed="'+String(k===selected)+'">'+esc(label)+'</button>').join('')+'</div></div>';
+    const importControl=canImport?'<button class="gl-lobby-desktop-import" type="button" data-lobby-import="'+side+'">Import Deck</button><input type="file" data-lobby-file="'+side+'" accept="application/json,.json" hidden>':'';
+    return '<section class="gl-lobby-deck" data-lobby-side="'+side+'"><header><h2>'+(side==='PLAYER'?'Player Deck':'AI Deck')+'</h2><span class="gl-lobby-valid">VALID</span></header><div class="gl-lobby-picker">'+picker+importControl+'</div>'+deckFormationHtml(side)+'</section>';
+  };
   // Cache the desired markup, not live HTML (the loader upgrades src in-place).
   // Keep the opposite deck's DOM unchanged; keep same-side image nodes when
   // their Hero identity has not changed, even during rank/formation changes.
@@ -1358,7 +1391,20 @@ function renderLobby(){
       prior.replaceWith(next);
     }else host.appendChild(next);
   }
-  host.querySelectorAll('[data-lobby-select]').forEach(sel=>sel.onchange=()=>{const side=sel.dataset.lobbySelect,r=E().selectDeck?.(side,sel.value);if(!r?.ok)lobbyErrorText=r?.error||'Could not select deck.';else lobbyErrorText='';renderLobby()});
+  host.querySelectorAll('[data-lobby-select]').forEach(trigger=>{
+    const picker=trigger.closest('.gl-lobby-deck-select'),menu=picker.querySelector('.gl-lobby-deck-options'),buttons=[...menu.querySelectorAll('[data-lobby-option]')];
+    const open=()=>{closeLobbyDeckMenus();menu.hidden=false;trigger.setAttribute('aria-expanded','true');picker.closest('.gl-lobby-deck').classList.add('gl-deck-select-open');};
+    trigger.onclick=()=>{if(menu.hidden)open();else closeLobbyDeckMenus()};
+    trigger.onkeydown=e=>{if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();if(menu.hidden)open();const active=buttons.find(b=>b.getAttribute('aria-pressed')==='true');(e.key==='Home'?buttons[0]:e.key==='End'?buttons.at(-1):active||buttons[0])?.focus()}};
+    menu.onkeydown=e=>{const i=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}};
+    buttons.forEach(option=>option.onclick=()=>{
+      const side=trigger.dataset.lobbySelect,key=option.dataset.lobbyOption;closeLobbyDeckMenus();
+      if(option.getAttribute('aria-pressed')!=='true'){
+        const result=E().selectDeck?.(side,key);lobbyErrorText=result?.ok?'':(result?.error||'Could not select deck.');renderLobby();
+      }
+      host.querySelector('[data-lobby-select="'+side+'"]')?.focus({preventScroll:true});
+    });
+  });
   host.querySelectorAll('[data-lobby-import]').forEach(btn=>btn.onclick=()=>{
     if(difficulty!=='intermediate')return;
     const side=btn.dataset.lobbyImport;
@@ -2961,10 +3007,12 @@ function renderCenterChoiceStage(s){
   // The PAY MANA buttons are rebuilt when a Surge toggle/payment changes.
   // Do not leave a tooltip anchored to a now-detached button/wrapper.
   if(heroActionTipOwner&&actions.contains(heroActionTipOwner))closeHeroActionTip();
+  const restorePreviewSide=modalPreviewSide;
+  const restorePreviewKey=phonePrototype()&&!newSession&&modalHoverPreview.classList.contains('open')&&classChoiceHoverOwner?.isConnected&&cardsHost.contains(classChoiceHoverOwner)?classChoiceHoverOwner.dataset.choiceKey:null;
   cardsHost.innerHTML='';actions.innerHTML='';
   cardsHost.style.setProperty('--gl-choice-count',String(Math.max(1,cards.length)));
   cardsHost.innerHTML=cards.map(centerChoiceCardHtml).join('');
-  if(hasUnifiedMobilePreviewStage()){
+  if(hasUnifiedMobilePreviewStage()&&mode!=='pay'&&mode!=='opponent-shard'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach((button,i)=>{
       const entry=cards[i];
       // Face-down hidden information must stay hidden: do not preview unrevealed cards.
@@ -3142,6 +3190,10 @@ function renderCenterChoiceStage(s){
   }
 
   fitCenterActionCards();
+  if(restorePreviewKey!==null){
+    const replacement=[...cardsHost.querySelectorAll('.gl-center-choice-card.is-face-up:not(.is-concealed)')].find(c=>c.dataset.choiceKey===restorePreviewKey);
+    if(replacement?.__glShowChoicePreview)replacement.__glShowChoicePreview(restorePreviewSide);else hideModalHoverPreview();
+  }
   if(newSession){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       animateCenterChoiceEntrance(centerChoiceOrigin(mode,p),mode,p);
@@ -3799,6 +3851,8 @@ function renderCombatStacks(s){
     heldCombatCards=merged;
   }else heldCombatCards=now.slice();
   const chain=heldCombatCards.slice(),groups={};
+  // Touch uses the public incoming-card notice, not a duplicate on top of a Hero.
+  if(phonePrototype()){if(!combatChainStillActive(s))heldCombatCards=[];lastChainKey=JSON.stringify(chain);return chain;}
   chain.forEach(a=>{
     // v6.82: Item/Event visual source is the sidebar Active Card, not a Hero duplicate.
     const family=String(rawCardDef(a.card_id)?.family||cv(a.card_id)?.family||'').toLowerCase();if(family==='item'||family==='event')return;
@@ -4388,8 +4442,11 @@ function choiceCardTile(id,idx,selected,selectHandler,previewMode='contextual'){
   const v=cv(id),article=document.createElement('article');article.className='card-search-choice'+(selected?' selected':'');
   const previewBtn=document.createElement('button');previewBtn.type='button';previewBtn.className='discard-preview';
   const im=document.createElement('img');setCardArtwork(im,v?.thumb||art(id));im.alt=(v?.name||id)+' thumbnail';previewBtn.appendChild(im);
-  const name=document.createElement('span');name.textContent=v?.name||id;previewBtn.appendChild(name);bindChoicePreview(im,id,previewMode);
-  const select=document.createElement('button');select.type='button';select.className='discard-select';select.textContent=selected?'Selected':'Select';select.onclick=selectHandler;
+  const name=document.createElement('span');name.textContent=v?.name||id;previewBtn.appendChild(name);bindChoicePreview(im,id,previewMode,phonePrototype());
+  article.dataset.glChoicePreviewIndex=String(idx);article.dataset.glChoicePreviewCard=id;
+  const select=document.createElement('button');select.type='button';select.className='discard-select';select.textContent=selected?'Selected':'Select';
+  const choose=()=>{if(phonePrototype())im.__glShowChoicePreview?.();selectHandler()};
+  select.onclick=choose;if(phonePrototype())previewBtn.onclick=choose;
   article.append(previewBtn,select);return article;
 }
 // RC41 F15 -- compact two-row Card Search / Return-to-Hand display.
@@ -4583,9 +4640,9 @@ function resetCollectionPopup(){
 window.addEventListener('resize',()=>requestAnimationFrame(fitCollectionPopup),{passive:true});
 window.addEventListener('resize',()=>requestAnimationFrame(()=>{
   if(!modalHoverPreview.classList.contains('open')||!modalHoverSource?.isConnected)return;
-  if(classChoiceHoverOwner===modalHoverSource)placeClassChoiceHoverPreview(modalHoverSource);
+  if(classChoiceHoverOwner===modalHoverSource)placeClassChoiceHoverPreview(modalHoverSource,modalPreviewSide);
   else if(choiceOverlay.classList.contains('open')&&choiceOverlay.classList.contains('gl-collection-popup')){
-    if(!placeMobilePopupPreview(modalHoverSource))placeFixedOppositeChoicePreview(modalHoverSource);
+    if(!placeMobilePopupPreview(modalHoverSource,modalPreviewSide))placeFixedOppositeChoicePreview(modalHoverSource);
   }
 }),{passive:true});
 
@@ -4725,6 +4782,10 @@ function renderAllowedModal(s){
   // Polling renders used to destroy/recreate the modal buttons every 120 ms, which could eat
   // ordinary mouse clicks. Rebuild only when the choice state actually changes.
   if(modalRenderKey===modalSig)return;
+  const previewTile=phonePrototype()&&modalHoverPreview.classList.contains('open')?modalHoverSource?.closest?.('[data-gl-choice-preview-index]'):null;
+  let sameCandidates=false;
+  try{const previous=JSON.parse(modalRenderKey),current=JSON.parse(modalSig);sameCandidates=['type','choice_id','title','candidates','exp_choices','candidate_zone','resolve_to'].every(k=>JSON.stringify(previous[k])===JSON.stringify(current[k]));}catch{}
+  const restoreListPreview=previewTile&&sameCandidates?{idx:previewTile.dataset.glChoicePreviewIndex,id:previewTile.dataset.glChoicePreviewCard,side:modalPreviewSide}:null;
   hideModalHoverPreview();
   modalRenderKey=modalSig;
   const title=choiceOverlay.querySelector('.gl-choice-title'),body=choiceOverlay.querySelector('.gl-choice-body'),confirm=choiceOverlay.querySelector('.gl-choice-confirm');
@@ -4859,7 +4920,7 @@ function renderAllowedModal(s){
     confirm.textContent='Confirm Legacy Choice';confirm.disabled=(p.selected_indices||[]).length!==req && !(req===1&&typeof p.selected_index==='number');
   }else{
     (p.selected_order||[]).forEach((raw,i)=>{const id=typeof raw==='string'?raw:raw.card_id,v=cv(id),article=document.createElement('article');article.className='discard-choice';
-      const pb=document.createElement('button');pb.type='button';pb.className='discard-preview';const im=document.createElement('img');setCardArtwork(im,v?.thumb||art(id));im.alt=(v?.name||id)+' thumbnail';pb.appendChild(im);const sp=document.createElement('span');sp.textContent='#'+(i+1)+' '+(v?.name||id);pb.appendChild(sp);bindChoicePreview(im,id,'fixed');
+      const pb=document.createElement('button');pb.type='button';pb.className='discard-preview';const im=document.createElement('img');setCardArtwork(im,v?.thumb||art(id));im.alt=(v?.name||id)+' thumbnail';pb.appendChild(im);const sp=document.createElement('span');sp.textContent='#'+(i+1)+' '+(v?.name||id);pb.appendChild(sp);bindChoicePreview(im,id,'fixed',phonePrototype());if(phonePrototype())pb.onclick=()=>im.__glShowChoicePreview?.();
       const buttons=document.createElement('div');buttons.className='choice-footer-buttons';
       const up=document.createElement('button');up.type='button';up.textContent='Up';up.disabled=i===0;up.onclick=()=>intent('moveCrystalBallOrder',[i+':up']);
       const down=document.createElement('button');down.type='button';down.textContent='Down';down.disabled=i===(p.selected_order||[]).length-1;down.onclick=()=>intent('moveCrystalBallOrder',[i+':down']);
@@ -4886,6 +4947,8 @@ function renderAllowedModal(s){
         grid.scrollTop=scrollBefore;
     });
   }
+  // Restore only the same public candidate, after synchronous layout and scroll restoration.
+  if(restoreListPreview){const tile=[...grid.querySelectorAll('[data-gl-choice-preview-index]')].find(e=>e.dataset.glChoicePreviewIndex===restoreListPreview.idx&&e.dataset.glChoicePreviewCard===restoreListPreview.id);tile?.querySelector('img')?.__glShowChoicePreview?.(restoreListPreview.side);}
 }
 function autoSpecialChoices(s){
   // v6.89 center-choice UX keeps even a single opponent Shard visible as an explicit
@@ -5140,7 +5203,7 @@ window.addEventListener('glviewportchange',()=>requestAnimationFrame(()=>{
   window.GL_DB158_REVIEW?.syncMobileReview?.(cardReviewOverlay.querySelector('.gl-db158-review-frame'));
   if(battlefieldHoverPreview.classList.contains('open')&&battlefieldHoverGeometry?.anchor?.isConnected)
     placeBattlefieldHoverPreview(battlefieldHoverGeometry.kind,battlefieldHoverGeometry.anchor);
-  if(modalHoverPreview.classList.contains('open')&&modalHoverSource?.isConnected)placeMobilePopupPreview(modalHoverSource);
+  if(modalHoverPreview.classList.contains('open')&&modalHoverSource?.isConnected)placeMobilePopupPreview(modalHoverSource,modalPreviewSide);
   if(sidebarHoverPreview.classList.contains('open')&&sidebarHoverSource?.isConnected)placeSidebarHoverPreview(sidebarHoverSource);
 }),{passive:true});
 

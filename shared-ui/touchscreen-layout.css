@@ -113,8 +113,8 @@ html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.
   --hand-h:calc(var(--hero-base-h) * .90);
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
-  /* RC45: upright, independently centered; no Ready/Exhausted bottom-edge coupling. */
-  top:calc(50% - var(--attach-h) * .5)!important;
+  /* RC45 review: use lower free space, retain 72% size and a safe slot inset. */
+  top:min(calc(100% - var(--attach-h) - 10 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--attach-h) * .28))!important;
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
   left:max(calc(12 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--gl-touch-hero-face-half) - var(--attach-w) * .82))!important;
@@ -185,9 +185,9 @@ html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.
 .gl-phone-ability-actions button{width:min(260px,42%);min-height:var(--gl-phone-ability-button-h,52px);border:1px solid #b29b58;border-radius:8px;background:#192d40;color:#fff;font:800 var(--gl-phone-ability-copy,22px)/1.2 Noto,Arial,sans-serif;cursor:pointer;touch-action:manipulation;}
 .gl-phone-ability-actions .gl-phone-ability-yes{background:#e9c960;color:#20180b;}
 
-/* Shared touchscreen review: match the actual Ready/Exhausted Hero footprint. */
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane{--gl-touch-hero-face-half:calc(var(--hero-w)*.5);--gl-touch-hero-face-bottom-half:calc(var(--hero-h)*.5);}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane:has(.gl-hero-physical-stack.is-exhausted){--gl-touch-hero-face-half:calc(var(--hero-h)*.5);--gl-touch-hero-face-bottom-half:calc(var(--hero-w)*.5);}
+/* Attachment anchor is independent of the Hero pose. Use the established
+   Exhausted footprint in both states; retain the lower vertical inset. */
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane{--gl-touch-hero-face-half:calc(var(--hero-h)*.5);}
 html[data-gl-platform="mobile"] .gl-phone-fullscreen svg{width:29px;height:29px;display:block;color:inherit;pointer-events:none;}
 html[data-gl-platform="mobile"] :is(.gl-phone-fullscreen,.gl-phone-sidebar-close):focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
 /* Logical EXP grid fits below the actual summary and above the fixed hint. */
@@ -207,7 +207,7 @@ html[data-gl-platform="mobile"] .gl-vsai-choice-overlay.gl-collection-popup .cho
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .gl-touch-response-overlay.open{
   inset:auto;left:0;top:0;width:var(--gl-stage-logical-w);height:var(--gl-stage-logical-h);
   transform:var(--gl-stage-transform);transform-origin:0 0;
-  --gl-response-font:var(--gl-phone-ability-copy,22px);
+  --gl-response-font:calc(var(--gl-phone-ability-copy,22px) * .87);
 }
 .gl-touch-response-panel{position:absolute;left:var(--gl-touch-response-x,0px);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 12px;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
 .gl-touch-response-body{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.2vw,24px);width:100%;min-height:0;flex:1 1 auto;}
@@ -288,7 +288,7 @@ html[data-gl-platform="desktop"] :is(.gl-vsai-choice-overlay,.gl-played-detail-o
    Leave active selection outlines, card art, card targets and keyboard focus. */
 /* Card faces are artwork/selection tiles rather than ordinary UI buttons. */
 @layer gl-r6-button-finish{
-  html[data-gl-platform] body button:not(.gl-center-choice-card,.gl-played-related-card,#phasePrimaryAction.gl-pass):not([data-lobby-progression]){border:0!important;-webkit-text-stroke:0!important;}
+  html[data-gl-platform] body button:not(.gl-center-choice-card,.gl-played-related-card,#phasePrimaryAction.gl-pass,.gl-lobby-deck-trigger,[data-lobby-import]):not([data-lobby-progression]){border:0!important;-webkit-text-stroke:0!important;}
 }
 html:root[data-gl-platform] body button:focus-visible{outline:2px solid #fff0a8!important;outline-offset:2px!important;}
 
@@ -313,8 +313,8 @@ html[data-gl-platform="mobile"] .gl-touch-response-body{
   box-shadow:0 8px 24px rgba(0,0,0,.50);text-shadow:none;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-body:has(img:not([hidden])){
-  max-width:calc(100% - var(--gl-notice-art-w) - var(--gl-notice-gap));
-  transform:translateX(calc(-.5 * (var(--gl-notice-art-w) + var(--gl-notice-gap))));
+  max-width:100%;
+  transform:none;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden])){
   gap:var(--gl-notice-gap);max-width:100%;
@@ -324,7 +324,7 @@ html[data-gl-platform="mobile"] .gl-touch-response-content>img:not([hidden]){
   aspect-ratio:5/7;object-fit:contain;border-radius:5px;pointer-events:none;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-copy{
-  min-width:0;max-height:calc(var(--gl-touch-response-h) - 2 * var(--gl-notice-pad) - 14px);overflow-y:auto;
+  min-width:0;max-height:calc(var(--gl-touch-response-h) - 2 * var(--gl-notice-pad) - 4px);overflow-y:auto;line-height:1.24;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-weight:900;color:#ffe27b;}
 .gl-touch-response-content>img[hidden]{display:none!important;}
@@ -386,3 +386,48 @@ html[data-gl-platform="desktop"] .hero-lane.gl-drop-tribute-ready{outline:2px so
 html[data-gl-platform="desktop"] .hero-lane.gl-drop-over{outline-width:4px!important;filter:brightness(1.17);}
 /* Portrait's pre-existing narrow-viewport card notice padding was 8px. */
 @media(max-width:620px){html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:10px;}}
+
+/* RC45 owner-review F01: custom HTML deck selector lives inside the rotated Lobby. */
+.gl-lobby-deck-select{position:relative;min-width:0;}
+.gl-lobby-deck.gl-deck-select-open{position:relative;z-index:12;}
+.gl-lobby-picker .gl-lobby-deck-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;color:#f2f6fb!important;padding:0 20px 0 16px!important;border:1px solid rgba(229,234,243,.38)!important;}
+.gl-lobby-deck-trigger>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.gl-lobby-deck-chevron{flex:0 0 auto;width:15px;height:10px;display:grid;place-items:center;color:#e8f2ff;}
+.gl-lobby-deck-chevron svg{display:block;width:15px;height:10px;}
+.gl-lobby-deck-options[hidden]{display:none!important;}
+.gl-lobby-deck-options{position:absolute;z-index:50;inset:calc(100% + 4px) 0 auto;display:flex;flex-direction:column;gap:2px;padding:5px;background:#101f2d;border:1px solid #91743b;border-radius:9px;box-shadow:0 10px 24px #000b;max-height:320px;overflow:auto;}
+.gl-lobby-picker .gl-lobby-deck-options>button{display:block;text-align:left;white-space:normal;flex:0 0 auto;min-height:40px;height:auto!important;padding:10px 12px!important;line-height:1.25;color:#f2f6fb!important;background:#101f2d!important;border:0!important;border-radius:5px!important;font-size:14px!important;}
+.gl-lobby-picker .gl-lobby-deck-options>button[aria-pressed="true"]{background:#26394a!important;color:#f4d87e!important;}
+.gl-lobby-picker .gl-lobby-deck-options>button:hover,.gl-lobby-picker .gl-lobby-deck-options>button:focus-visible{background:#203548!important;}
+html.gl-mobile-landscape-lobby .gl-lobby-picker .gl-lobby-deck-trigger{height:42px!important;min-height:42px!important;font-size:14px!important;padding:0 15px 0 10px!important;border-radius:10px!important;}
+html.gl-mobile-landscape-lobby .gl-lobby-deck-options{max-height:270px;}
+html.gl-mobile-landscape-lobby .gl-lobby-picker .gl-lobby-deck-options>button{min-height:40px;font-size:14px!important;padding:9px 10px!important;}
+/* F02: logical-width turn notification typography, independent of portrait viewport. */
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai){padding:16.25px 30px;gap:6.25px;}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,2.5vmax,25px)*1.25);}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,1.3vmax,14px)*1.25);}
+/* F03: center the complete panel (not the copy); normal notices fit four lines. */
+html[data-gl-platform="mobile"] .gl-touch-response-content{align-items:center;}
+html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-size:calc(var(--gl-response-font)*1.16);}
+
+/* F05: a face-up inspection-only card (Quick Reload / Rapid Chamber) may be
+ * tapped for art, but its KEEP/REDRAW decisions remain separate buttons. */
+html[data-gl-platform="mobile"] .gl-center-choice-card[data-gl-class-choice-preview-bound="1"].is-face-up:not(.is-concealed):not(.is-clickable){pointer-events:auto;cursor:zoom-in;}
+
+/* F14: 50% screen-width cap supplied by the logical-stage layout. No scroll
+   area in a response notice. Its contents determine the compact panel width. */
+html[data-gl-platform] .gl-touch-response-panel{padding:0;}
+html[data-gl-platform] .gl-touch-response-body{width:max-content;min-width:0;max-width:100%;max-height:none;}
+html[data-gl-platform] .gl-touch-response-content{max-height:none;min-width:0;max-width:100%;}
+html[data-gl-platform] .gl-touch-response-content>.gl-touch-response-copy{
+  max-width:100%;max-height:none;overflow:visible;scrollbar-width:none;
+  font-size:var(--gl-response-fit-font,var(--gl-response-font));line-height:1.18;pointer-events:none;overflow-wrap:normal;
+}
+html[data-gl-platform] .gl-touch-response-copy h2{font-size:1.13em;line-height:1.12;margin:0 0 2px;}
+html[data-gl-platform] .gl-touch-response-damage{line-height:1.18;margin-bottom:1px;}
+html[data-gl-platform] .gl-touch-response-copy p:not([hidden])+p:not([hidden]){margin-top:1px;}
+html[data-gl-platform="mobile"] .gl-touch-response-panel{
+  --gl-notice-art-w:min(calc(var(--gl-touch-response-h)*.35),calc(var(--gl-touch-response-w)*.19),calc(var(--gl-response-font)*4.5));
+  --gl-notice-pad:clamp(5px,calc(var(--gl-response-font)*.4),11px);
+  --gl-notice-gap:clamp(6px,calc(var(--gl-response-font)*.4),12px);
+}
