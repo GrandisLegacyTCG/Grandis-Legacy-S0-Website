@@ -3923,7 +3923,7 @@
       }
       if(state && isWarpScrollCard(c)){
         var legalWarp=warpScrollLegalHeroLanes(state,side), chosenWarp=action.target_lanes;
-        if(legalWarp.length<2) reasons.push('Warp Scroll requires two eligible non-Stunned, non-Frozen active Heroes.');
+        if(legalWarp.length<2) reasons.push('Warp Scroll requires two eligible Heroes or Legacies outside the 1v1 lock.');
         if(Array.isArray(chosenWarp) && (chosenWarp.length!==2 || chosenWarp[0]===chosenWarp[1] || chosenWarp.some(function(l){return legalWarp.indexOf(l)<0;})))
           reasons.push('Warp Scroll cannot swap a Stunned/Frozen Hero or an ineligible lane.');
       }
@@ -4036,7 +4036,7 @@
     var cost=state?minimumPlayableCostForLegalSourceFor(state,side,c):Number(cardCost(c)||0); if(state && cost>manaAvailableValueForCard(state,side,c)) reasons.push('not enough mana');
     if(state && requiredDiscardSpecificIds(c).length && !handHasRequiredDiscards(sideHand(state,side),c)) reasons.push('required discard cards missing from hand');
     if(state && isTripleShotCard(c) && !(sideHand(state,side)||[]).some(function(id){return id==='S0-ARC-002'||id==='S0-ARC-007';})) reasons.push('Triple Shot requires Poison Arrow or Burning Arrow in hand');
-    if(state && isWarpScrollCard(c) && warpScrollLegalHeroLanes(state,side).length<2) reasons.push('Warp Scroll requires at least 2 active allied Heroes');
+    if(state && isWarpScrollCard(c) && warpScrollLegalHeroLanes(state,side).length<2) reasons.push('Warp Scroll requires 2 eligible allied Heroes or Legacies');
     if(state && requiresSourceHero(c) && !legalSourceLanesFor(state,side,cardId).length) reasons.push('no legal source hero');
     if(state){ var pre=validateCardPreconditions(state,side,cardId,null,null,{preplay:true}); if(!pre.ok) reasons=reasons.concat(pre.reasons); }
     return {can:reasons.length===0, reasons:reasons, cost:cost};
@@ -6918,17 +6918,18 @@
     pushLog(appState,'Choose receiving Hero for Tribute: '+cardName(card(cardId))+' gives '+ts.exp+' EXP.'); render();
   }
   function warpScrollLegalHeroLanes(state,side){
-    var heroes=state&&sideHeroes(state,side)||{};
-    return LANE_ORDER.filter(function(lane){var h=heroes[lane];return !!(h&&Number(h.hp||0)>0&&!isLegacyModeHero(h)&&!hasStatus(h,'Stun')&&!hasStatus(h,'Freeze'));});
+    if(!state||positionLockedOneVsOne(state))return [];
+    var heroes=sideHeroes(state,side)||{};
+    return LANE_ORDER.filter(function(lane){var h=heroes[lane];return cardEffectSwapObjectEligible(h)&&(!isActiveHeroSlot(h)||(!hasStatus(h,'Stun')&&!hasStatus(h,'Freeze')));});
   }
   function startWarpScrollSelection(state,side,cardId,handIndex){
     var legal=warpScrollLegalHeroLanes(state,side);if(legal.length<2)return false;
-    state.pending={type:'warp_scroll_selection',decision_side:side,source_side:side,card_id:cardId,hand_index:handIndex,legal_targets:legal,selected_target_lanes:[]};
-    pushLog(state,'Warp Scroll: choose 2 allied active Heroes to swap.');render();return true;
+    state.pending={type:'warp_scroll_selection',decision_side:side,source_side:side,target_side:side,card_id:cardId,hand_index:handIndex,legal_targets:legal,selected_target_lanes:[]};
+    pushLog(state,'Warp Scroll: choose 2 allied Heroes or Legacies to swap.');render();return true;
   }
   function resolveWarpScrollSelectionPick(side,lane){
     if(!appState||!appState.pending||appState.pending.type!=='warp_scroll_selection')return false;var p=appState.pending;
-    if(side!==p.source_side||(p.legal_targets||[]).indexOf(lane)===-1){showInfo('Warp Scroll','Choose one of your highlighted active Heroes.');return false;}
+    if(side!==p.source_side||(p.legal_targets||[]).indexOf(lane)===-1){showInfo('Warp Scroll','Choose one of your highlighted Heroes or Legacies.');return false;}
     p.selected_target_lanes=p.selected_target_lanes||[];var pos=p.selected_target_lanes.indexOf(lane);if(pos!==-1){p.selected_target_lanes.splice(pos,1);render();return true;}
     p.selected_target_lanes.push(lane);if(p.selected_target_lanes.length<2){pushLog(appState,'Warp Scroll Hero 1/2 selected: '+lane+'.');render();return true;}
     var action={card_id:p.card_id,hand_index:p.hand_index,side:p.source_side,target_side:p.source_side,target_lanes:p.selected_target_lanes.slice(0,2)};appState.pending=null;return commitPlayedCard(appState,action);
@@ -6937,7 +6938,7 @@
     if(!appState || appState.turn!=='PLAYER' || appState.pending) return;
     var cardId=appState.playerHand[index]; var c=card(cardId); var lp=legalPlayState(appState,cardId);
     if(!lp.can){ showInfo('Cannot Play', lp.reasons.join('\n')); return; }
-    if(isWarpScrollCard(c)){ if(!startWarpScrollSelection(appState,'PLAYER',cardId,index))showInfo('Cannot Play','Warp Scroll requires 2 active allied Heroes.'); return; }
+    if(isWarpScrollCard(c)){ if(!startWarpScrollSelection(appState,'PLAYER',cardId,index))showInfo('Cannot Play','Warp Scroll requires 2 eligible allied Heroes or Legacies.'); return; }
     if(requiresSourceHero(c)){
       appState.pending={type:'source_selection', decision_side:'PLAYER', source_side:'PLAYER', card_id:cardId, hand_index:index, legal_sources:legalSourceLanes(appState,cardId)};
       pushLog(appState,'Choose acting Hero for '+cardName(c)+'.'); render(); return;
@@ -10784,8 +10785,7 @@
   }
   function cardEffectSwapObjectEligible(obj){ return !!(isActiveHeroSlot(obj) || isLegacySlot(obj)); }
   function cardEffectSwapPairEligible(first,second){
-    if(!cardEffectSwapObjectEligible(first) || !cardEffectSwapObjectEligible(second)) return false;
-    return !(isLegacySlot(first) && isLegacySlot(second));
+    return cardEffectSwapObjectEligible(first) && cardEffectSwapObjectEligible(second);
   }
   function skillEffectSwapPairEligible(first,second){
     if(!cardEffectSwapPairEligible(first,second))return false;
@@ -10849,7 +10849,7 @@
     var p=appState.pending, heroes=sideHeroes(appState,p.target_side), a=p.target_lane, opts=p.swap_options||[], nextPending=p.next_pending?clone(p.next_pending):null;
     // R3.94: the attacker MAY Swap. SKIP must always be a legal choice.
     // Revalidate the chosen destination against the live board before commit.
-    var legal=(!positionLockedOneVsOne(appState) && isActiveHeroSlot(heroes[a]))?
+    var legal=(!positionLockedOneVsOne(appState) && cardEffectSwapObjectEligible(heroes[a]))?
       opts.filter(function(opt){return adjacentLanes(a).indexOf(opt)!==-1&&skillEffectSwapPairEligible(heroes[a],heroes[opt]);}):[];
     if(!lane){
       recordAttackCardSwapResult(appState,p,p.target_side,a,null,heroes[a],null,'SKIPPED','Optional Swap declined.');
@@ -10907,8 +10907,8 @@
   function repositionPairEligible(a,b){
     var aHero=repositionHeroEligible(a), bHero=repositionHeroEligible(b);
     var aLegacy=repositionLegacyPartnerEligible(a), bLegacy=repositionLegacyPartnerEligible(b);
-    // Legal pairs: Hero ↔ Hero, or Hero ↔ Legacy. Legacy ↔ Legacy is never legal.
-    return !!((aHero&&bHero) || (aHero&&bLegacy) || (aLegacy&&bHero));
+    // Player Rulebook v3.6: either slot may contain a Legacy.
+    return !!((aHero||aLegacy) && (bHero||bLegacy));
   }
   function manualRepositionButtonEnabled(state){ return manualRepositionAvailable(state) && manualRepositionPairs(state).length>0; }
   function repositionPairsForSide(state, side){ if(positionLockedOneVsOne(state))return []; var h=sideHeroes(state,side)||{}; var pairs=[]; if(repositionPairEligible(h.LEFT,h.CENTER)) pairs.push(['LEFT','CENTER']); if(repositionPairEligible(h.CENTER,h.RIGHT)) pairs.push(['CENTER','RIGHT']); return pairs; }
@@ -11238,7 +11238,7 @@
   function performManualReposition(pairText){
     if(!appState || !appState.pending || appState.pending.type!=='manual_reposition') return false;
     var parts=String(pairText||'').split('|'), a=parts[0], b=parts[1], legal=(appState.pending.pairs||[]).some(function(p){ return p[0]===a && p[1]===b; });
-    if(!legal || positionLockedOneVsOne(appState)){ showInfo('Reposition',positionLockedOneVsOne(appState)?'Positions are locked during 1v1.':'Illegal Reposition pair.'); return false; }
+    if(!legal || !repositionPairEligible(appState.playerHeroes[a],appState.playerHeroes[b]) || positionLockedOneVsOne(appState)){ showInfo('Reposition',positionLockedOneVsOne(appState)?'Positions are locked during 1v1.':'Illegal Reposition pair.'); return false; }
     var h=appState.playerHeroes; swapBoardStateLanes(appState,'PLAYER',a,b); h=appState.playerHeroes;
     var exhausted=[]; [a,b].forEach(function(l){ var u=h[l]; if(repositionHeroEligible(u)){ u.exhausted=true; u.exhaust_reason='PLAYER Reposition.'; exhausted.push(l); } });
     var exhaustLine=exhausted.length===2?'both Heroes Exhaust.':(exhausted.length===1?'only the Hero Exhausts; Legacy does not Exhaust.':'no Hero Exhausted.');
@@ -11255,7 +11255,7 @@
     if(!pvpLocalOwnsPending(appState.pending)){ pvpHideChoiceForNonOwner(); return; }
     if(SUPPRESS_RENDER || !$('choiceOverlay')) return;
     $('choiceTitle').textContent='Reposition'; $('choiceConfirm').style.display='none';
-    $('choiceBody').innerHTML='<p class="choice-instruction">Choose one adjacent pair to swap. Hero ↔ Hero Exhausts both Heroes. Hero ↔ Legacy Exhausts only the Hero. Legacy ↔ Legacy is illegal.</p><div class="choice-footer-buttons">'+pairs.map(function(p){ return '<button class="primary manualRepositionChoice" data-reposition-pair="'+esc(p[0]+'|'+p[1])+'" type="button">'+esc(p[0]+' ↔ '+p[1])+'</button>'; }).join('')+'<button id="manualRepositionCancel" type="button">Cancel</button></div>';
+    $('choiceBody').innerHTML='<p class="choice-instruction">Choose one adjacent pair to swap. Hero ↔ Hero Exhausts both Heroes. Hero ↔ Legacy Exhausts only the Hero. Legacy ↔ Legacy does not Exhaust.</p><div class="choice-footer-buttons">'+pairs.map(function(p){ return '<button class="primary manualRepositionChoice" data-reposition-pair="'+esc(p[0]+'|'+p[1])+'" type="button">'+esc(p[0]+' ↔ '+p[1])+'</button>'; }).join('')+'<button id="manualRepositionCancel" type="button">Cancel</button></div>';
     $('choiceOverlay').classList.add('open');
   }
   function renderOptionalTargetSwapChoice(){
@@ -11264,7 +11264,7 @@
     if(!pvpLocalOwnsPending(appState.pending)){ pvpHideChoiceForNonOwner(); return; }
     if(SUPPRESS_RENDER || !$('choiceOverlay')) return;
     $('choiceTitle').textContent='Soul Blast Shot — Optional Swap'; $('choiceConfirm').style.display='none';
-    $('choiceBody').innerHTML='<p class="choice-instruction">'+esc(cardName(card(p.card_id)))+' hit. Choose an adjacent opponent Hero or Legacy to reposition with the affected slot. Hero ↔ Hero and Hero ↔ Legacy are legal; Legacy ↔ Legacy is not.</p><div class="choice-footer-buttons">'+opts.map(function(l){ return '<button class="primary optionalTargetSwap" data-target-swap-lane="'+esc(l)+'" type="button">Reposition with '+esc(l)+'</button>'; }).join('')+'<button id="optionalTargetSwapNo" type="button">SKIP</button></div>';
+    $('choiceBody').innerHTML='<p class="choice-instruction">'+esc(cardName(card(p.card_id)))+' hit. Choose an adjacent opponent Hero or Legacy to reposition with the affected slot. Hero and Legacy positions can be swapped, including two Legacies.</p><div class="choice-footer-buttons">'+opts.map(function(l){ return '<button class="primary optionalTargetSwap" data-target-swap-lane="'+esc(l)+'" type="button">Reposition with '+esc(l)+'</button>'; }).join('')+'<button id="optionalTargetSwapNo" type="button">SKIP</button></div>';
     $('choiceOverlay').classList.add('open');
   }
   function renderOptionalSwapChoice(){
@@ -11908,7 +11908,7 @@ function getActivatedHeroAbilities(state, side, lane){
     }
     if(isWarpScrollCard(c)){
       var wl=(action.target_lanes||[]).slice(0,2), legalNow=warpScrollLegalHeroLanes(state,side);
-      if(wl.length!==2||wl[0]===wl[1]||legalNow.indexOf(wl[0])===-1||legalNow.indexOf(wl[1])===-1) throw new Error('Warp Scroll requires exactly 2 distinct active allied Heroes.');
+      if(wl.length!==2||wl[0]===wl[1]||legalNow.indexOf(wl[0])===-1||legalNow.indexOf(wl[1])===-1) throw new Error('Warp Scroll requires 2 distinct eligible allied Heroes or Legacies.');
       var hA=sideHeroes(state,side)[wl[0]],hB=sideHeroes(state,side)[wl[1]],idA=heroIdFrom(hA),idB=heroIdFrom(hB);swapBoardStateLanes(state,side,wl[0],wl[1]);
       // Preserve the newly improved AI formation for the rest of the active turn;
       // a generic Reform reposition would otherwise immediately undo the strategy.
@@ -16245,7 +16245,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       s=buildInitialMatchState(); appState=s; s.turn='PLAYER'; s.phase='Deploy'; s.mana=20; s.playerHeroes.CENTER.card_id='S0-MAG-H003'; s.playerHeroes.CENTER.hp=100; s.playerHeroes.CENTER.maxHp=120; s.playerHeroes.CENTER.exhausted=false; s.playerHeroes.CENTER.attachments=[null,null]; s.playerHand=['S0-MAG-018'];
       beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','CENTER');
       if(s.playerHeroes.CENTER.exhausted) return {ok:false, reason:'Elemental Lord Double Casting incorrectly Exhausted source Hero'};
-      // Manual Reposition allows Hero ↔ Legacy, but only the Hero Exhausts. Legacy ↔ Legacy remains illegal.
+      // Manual Reposition allows Legacy ↔ Legacy, with no Exhaust.
       s=buildInitialMatchState(); appState=s; s.turn='PLAYER'; s.phase='Deploy';
       transitionDefeatedHeroToLegacyMode(s,'PLAYER','LEFT','S0-WAR-L001',s.playerHeroes.LEFT);
       s.playerHeroes.LEFT.exhausted=false; s.playerHeroes.CENTER.exhausted=false;
@@ -16253,7 +16253,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       performManualReposition('LEFT|CENTER');
       if(isLegacyModeHero(s.playerHeroes.LEFT) || !s.playerHeroes.LEFT.exhausted || !isLegacyModeHero(s.playerHeroes.CENTER) || s.playerHeroes.CENTER.exhausted) return {ok:false, reason:'Hero ↔ Legacy Reposition did not Exhaust only the Hero', heroes:s.playerHeroes};
       s=buildInitialMatchState(); appState=s; s.turn='PLAYER'; s.phase='Deploy'; transitionDefeatedHeroToLegacyMode(s,'PLAYER','LEFT','S0-WAR-L001',s.playerHeroes.LEFT); transitionDefeatedHeroToLegacyMode(s,'PLAYER','CENTER','S0-WAR-L002',s.playerHeroes.CENTER);
-      if(manualRepositionPairs(s).some(function(p){return p.join('|')==='LEFT|CENTER';})) return {ok:false, reason:'Legacy ↔ Legacy appeared in manual Reposition pairs', pairs:manualRepositionPairs(s)};
+      if(!manualRepositionPairs(s).some(function(p){return p.join('|')==='LEFT|CENTER';})) return {ok:false, reason:'Legacy ↔ Legacy missing in manual Reposition pairs', pairs:manualRepositionPairs(s)};
       // Auto Center 1v1 should move the last active non-Legacy Hero on each side to CENTER without Exhaust.
       s=buildInitialMatchState(); appState=s;
       transitionDefeatedHeroToLegacyMode(s,'PLAYER','LEFT','S0-WAR-L001',s.playerHeroes.LEFT); transitionDefeatedHeroToLegacyMode(s,'PLAYER','CENTER','S0-WAR-L002',s.playerHeroes.CENTER);
@@ -16332,7 +16332,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       if(!pairs.some(function(p){ return p[0]==='LEFT'&&p[1]==='CENTER'; })) return {ok:false, reason:'Hero ↔ Legacy reposition should be legal', pairs:pairs};
       transitionDefeatedHeroToLegacyMode(s,'PLAYER','CENTER','S0-WAR-L001',s.playerHeroes.CENTER);
       pairs=repositionPairsForSide(s,'PLAYER');
-      if(pairs.some(function(p){ return p[0]==='LEFT'&&p[1]==='CENTER'; })) return {ok:false, reason:'Legacy ↔ Legacy reposition must be illegal', pairs:pairs};
+      if(!pairs.some(function(p){ return p[0]==='LEFT'&&p[1]==='CENTER'; })) return {ok:false, reason:'Legacy ↔ Legacy reposition must be legal', pairs:pairs};
       s.turn='PLAYER'; s.phase='Deploy'; s.playerHand=['S0-WAR-001'];
       if(legalSourceLanesFor(s,'PLAYER','S0-WAR-001').indexOf('LEFT')!==-1) return {ok:false, reason:'Legacy slot became legal Skill source'};
       return {ok:true, slotModes:['HERO','LEGACY'], legacyHasNoHp:true, legacyPanelStrict:true, legacyPartnerReposition:true, legacyNotHeroSource:true, uiKeyword:'LOCAL_AI_UI v5.35'};
@@ -17698,7 +17698,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         if(!vals.length)return (gate||'')+'HEAL 0 HP.';
         if(vals.length===3&&vals.every(function(x){return x.amount===vals[0].amount;}))return (gate||'')+'HEAL +'+vals[0].amount+' HP to all allies.';
         return (gate||'')+'HEAL (HP): '+vals.map(function(x){return x.lane.charAt(0)+' +'+x.amount;}).join(', ')+'.';}
-      return (gate||'')+'HEAL +'+healValue(hero,n)+' HP'+(hero===source?' to user':hero===target&&lane?' ('+lane.charAt(0)+' ally)':'')+'.';
+      return (gate||'')+'HEAL +'+healValue(hero,n)+' HP'+(hero!==source&&hero===target&&lane?' ('+lane.charAt(0)+' ally)':'')+'.';
     }
     function withHealCleanse(line,n,all,hero){
       if(classHealCleanseCount(source)>0&& (all?LANE_ORDER.some(function(l){return healValue(allies[l],n)>0&&negativeStatusChoices(allies[l]).length>0;}):hero&&healValue(hero,n)>0&&negativeStatusChoices(hero).length>0))return line+' On heal: remove up to '+plural(classHealCleanseCount(source),'negative Status')+'.';
@@ -17825,7 +17825,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       .replace(/\bWhen this Attack hits,\s*/gi,'On hit: ')
       .replace(/\bWhen this Attack deals HP damage,\s*/gi,'On HP damage: ')
       .replace(/\bThat Hero becomes Exhausted\.?/gi,'Exhaust Target')
-      .replace(/\bHEAL\s*\+?(\d+)\s*HP(?:\s*\([LCR] ally\))?/gi,'HEAL $1')
+      .replace(/\bHEAL\s*\+?(\d+)\s*HP(?:\s*\([LCR] ally\))?(?:\s+to user\b)?/gi,'HEAL $1')
       .replace(/\bDraw\s+(\d+)\s+cards?(?:\s+from your Deck)?(?:\s+to your Hand)?/gi,'DRAW $1')
       .replace(/\bGain\s+(\d+)\s+Mana cards?/gi,'Gain $1 Mana')
       .replace(/\bInflict\s+(Bleed|Burn|Freeze|Poison|Sleep|Stun)\s+for\s+(\d+)\s+turns?/gi,'$1 $2 Turns')
@@ -17838,7 +17838,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       .replace(/\(You cannot negate a Casting or Ultimate Attack\.\)/gi,'No Casting/Ultimate.')
       .replace(/\(This card cannot be used against Ultimate Card\.\)/gi,'No Ultimate.')
       .replace(/\(This card cannot be used against Area Attacks\.\)/gi,'No Area Attack.')
-      .replace(/\bIf an allied Hero is targeted by an attack, move this Hero to that Hero.s position and redirect the attack to this Hero\./gi,'Swap to allied target; redirect Attack to user.')
+      .replace(/\bIf an allied Hero is targeted by an attack, move this Hero to that Hero.s position and redirect the attack to this Hero\./gi,'Swap to allied target; redirect Attack to this Hero.')
       .replace(/\bIf possible, swap this Hero.s position with the allied Hero directly in front of the attacker\./gi,'If possible: swap with ally facing attacker.')
       .replace(/\bThat Hero.s Physical Attack card will also (?:inflict )?Bleed (\d+) Turns?/gi,'Physical Attack: Bleed $1 Turn')
       .replace(/\bThis turn, increase this Hero.s Physical Attack damage by (\d+)\./gi,'This Turn: +$1 Physical Attack.')

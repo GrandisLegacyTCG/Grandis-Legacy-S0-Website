@@ -46,22 +46,23 @@
 .hero-lane.gl-invalid{filter:saturate(.86) brightness(.88)!important}
 
 /* HP/state overlay stays upright; it is deliberately outside the physical package. */
-.gl-hp-overlay{position:absolute!important;left:calc(50% + (var(--hero-w) / 2) + 1px)!important;top:calc(var(--hero-layout-h) * .05 + 10px)!important;transform:translateX(-100%)!important;z-index:230!important;width:46px!important;height:21px!important;padding:0!important;border-radius:6px!important;background:rgba(2,8,12,.94)!important;color:#fff!important;white-space:nowrap!important;pointer-events:none!important;overflow:visible!important}
-.gl-hp-text{position:absolute!important;z-index:2!important;inset:0 0 auto 0!important;width:46px!important;height:14px!important;display:grid!important;place-items:center!important;padding:0 2px!important;color:#fff!important;font-size:9px!important;font-weight:950!important;line-height:14px!important;letter-spacing:-.2px!important;text-shadow:0 1px 2px #000!important}
-.gl-hp-track{position:absolute!important;left:6px!important;bottom:2px!important;width:34px!important;height:5px!important;border-radius:999px!important;background:rgba(0,0,0,.76)!important;overflow:hidden!important}
+.gl-hp-overlay{position:absolute!important;left:calc(50% + var(--hero-w)/2 + var(--gl-field-unit))!important;top:calc(50% - var(--hero-h)/2 - 4 * var(--gl-field-unit))!important;transform:translateX(-100%)!important;z-index:230!important;width:calc(46 * var(--gl-field-unit))!important;height:calc(21 * var(--gl-field-unit))!important;padding:0!important;border-radius:calc(6 * var(--gl-field-unit))!important;background:rgba(2,8,12,.94)!important;color:#fff!important;white-space:nowrap!important;pointer-events:none!important;overflow:visible!important}
+html:not(.gl-adaptive-stage) .hero-lane:has(.gl-hero-physical-stack.is-exhausted) .gl-hp-overlay{left:calc(50% + var(--hero-h)/2 + var(--gl-field-unit))!important;top:calc(50% - var(--hero-w)/2 - 4 * var(--gl-field-unit))!important;}
+.gl-hp-text{position:absolute!important;z-index:2!important;inset:0 0 auto 0!important;width:calc(46 * var(--gl-field-unit))!important;height:calc(14 * var(--gl-field-unit))!important;display:grid!important;place-items:center!important;padding:0 2px!important;color:#fff!important;font-size:calc(9 * var(--gl-field-unit))!important;font-weight:950!important;line-height:calc(14 * var(--gl-field-unit))!important;letter-spacing:-.2px!important;text-shadow:0 1px 2px #000!important}
+.gl-hp-track{position:absolute!important;left:calc(6 * var(--gl-field-unit))!important;bottom:calc(2 * var(--gl-field-unit))!important;width:calc(34 * var(--gl-field-unit))!important;height:calc(5 * var(--gl-field-unit))!important;border-radius:999px!important;background:rgba(0,0,0,.76)!important;overflow:hidden!important}
 .gl-hp-fill{display:block!important;width:100%!important;height:100%!important;border-radius:999px!important;background:#38d889!important;transform:scaleX(var(--hp-ratio,1))!important;transform-origin:left center!important}
 .gl-hp-overlay.is-warning .gl-hp-fill{background:#e9c34d!important}
 .gl-hp-overlay.is-low .gl-hp-fill{background:#e15b66!important}
 
 /* VS AI hero micro-UI placement: status/info upper-left, class/racial/legacy actions upper-right. */
-.gl-status-stack{position:absolute!important;left:6px!important;right:auto!important;top:6px!important;bottom:auto!important;z-index:220!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:3px!important;width:18px!important;max-width:18px!important;overflow:visible!important;pointer-events:auto!important}
+.gl-status-stack{position:absolute!important;left:calc(6 * var(--gl-field-unit))!important;right:auto!important;top:calc(6 * var(--gl-field-unit))!important;bottom:auto!important;z-index:220!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:calc(3 * var(--gl-field-unit))!important;width:calc(18 * var(--gl-field-unit))!important;max-width:calc(18 * var(--gl-field-unit))!important;overflow:visible!important;pointer-events:auto!important}
 .gl-status-stack:empty{display:none!important}
-.gl-info-indicator,.gl-negative-status{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;position:relative!important;overflow:visible!important}
-.gl-info-indicator>button{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(236,201,91,.78)!important;background:#182334!important;color:#f2ce5b!important;font-size:11px!important;font-weight:900!important;line-height:16px!important;display:grid!important;place-items:center!important;cursor:help!important}
-.gl-negative-status>.gl-status{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:grid!important;place-items:center!important}
-.gl-negative-status>.gl-status img{width:18px!important;height:18px!important;object-fit:contain!important;border:0!important;border-radius:0!important}
+.gl-info-indicator,.gl-negative-status{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-width:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;position:relative!important;overflow:visible!important}
+.gl-info-indicator>button{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-width:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(236,201,91,.78)!important;background:#182334!important;color:#f2ce5b!important;font-size:calc(11 * var(--gl-field-unit))!important;font-weight:900!important;line-height:calc(16 * var(--gl-field-unit))!important;display:grid!important;place-items:center!important;cursor:help!important}
+.gl-negative-status>.gl-status{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-width:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:grid!important;place-items:center!important}
+.gl-negative-status>.gl-status img{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;object-fit:contain!important;border:0!important;border-radius:0!important}
 .gl-negative-status>.gl-status.gl-clickable{cursor:pointer!important;box-shadow:0 0 0 1px rgba(244,211,94,.82)!important}
-.gl-negative-status>.gl-status small{position:absolute!important;right:-4px!important;bottom:-4px!important;min-width:10px!important;height:10px!important;border-radius:50%!important;background:#07111c!important;border:1px solid #d8bc55!important;color:#fff!important;font-size:6px!important;font-weight:950!important}
+.gl-negative-status>.gl-status small{position:absolute!important;right:-4px!important;bottom:-4px!important;min-width:calc(10 * var(--gl-field-unit))!important;height:calc(10 * var(--gl-field-unit))!important;border-radius:50%!important;background:#07111c!important;border:1px solid #d8bc55!important;color:#fff!important;font-size:calc(6 * var(--gl-field-unit))!important;font-weight:950!important}
 .gl-indicator-tooltip{position:absolute;z-index:9999;left:23px;top:50%;transform:translateY(-50%);display:none;width:max-content;min-width:132px;max-width:260px;padding:8px 10px;border:1px solid #6a5514;border-radius:9px;background:#08131d;color:#dce8f5;box-shadow:0 14px 36px rgba(0,0,0,.78);pointer-events:none;white-space:pre-line;text-align:left}
 .gl-indicator-tooltip strong{display:block;margin-bottom:4px;color:#f4ca52;font-size:10px;text-transform:uppercase}
 .gl-indicator-tooltip span{display:block;font-size:9px;line-height:1.35}
@@ -76,26 +77,22 @@
    beside the Hero. Keep the existing four-slot rail, Ready/Exhausted rotation,
    card accounting, and other presentation/interaction semantics unchanged. */
 .gl-hero-physical-stack>.hero-card{z-index:60!important}
-.gl-hero-physical-stack>.gl-exp-stack{position:absolute!important;left:100%!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;padding:0!important;gap:0!important;overflow:visible!important;pointer-events:none!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(4,7px)!important;grid-template-rows:1fr!important;width:28px!important;min-width:28px!important;max-width:28px!important;height:var(--gl-exp-stack-height,var(--hero-h))!important}
-.gl-exp-slot{position:relative!important;display:block!important;width:7px!important;min-width:7px!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;background:none!important}
-/* Designer EXP art: 144x1400 per type; each card has extra art hidden
-   BEHIND its Hero. Display the same fixed 7px EXP tab at every Hero size.
-   The 7px rail step is unchanged; only the Ready artwork's measured height
-   and horizontal anchoring are adjusted. Hero always remains above EXP. */
+.gl-hero-physical-stack>.gl-exp-stack{position:absolute!important;left:100%!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;padding:0!important;gap:0!important;overflow:visible!important;pointer-events:none!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(4,calc(7 * var(--gl-field-unit)))!important;grid-template-rows:1fr!important;width:calc(28 * var(--gl-field-unit))!important;min-width:calc(28 * var(--gl-field-unit))!important;max-width:calc(28 * var(--gl-field-unit))!important;height:var(--hero-h)!important}
+.gl-exp-slot{position:relative!important;display:block!important;width:calc(7 * var(--gl-field-unit))!important;min-width:calc(7 * var(--gl-field-unit))!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;background:none!important}
+/* Designer EXP art: 144x1400 per type. Keep a proportional exposed tab
+   behind the Hero in both physical poses. Hero always remains above EXP. */
 .gl-exp-slot:nth-child(1){z-index:4!important}
 .gl-exp-slot:nth-child(2){z-index:3!important}
 .gl-exp-slot:nth-child(3){z-index:2!important}
 .gl-exp-slot:nth-child(4){z-index:1!important}
-.gl-exp-slot:before{content:""!important;position:absolute!important;left:0!important;top:50%!important;width:calc(var(--gl-exp-stack-height,var(--hero-h)) * 0.1028571429)!important;height:var(--gl-exp-stack-height,var(--hero-h))!important;transform:translate(-67%,-50%)!important;transform-origin:center center!important;background-color:transparent!important;background-image:url("../engine/assets/exp/Stack 100-200EXP.png")!important;background-repeat:no-repeat!important;background-size:200% 100%!important;background-position:left center!important}
-/* In both Ready and Exhausted the EXP art is 1px SHORTER than the
-   VISIBLE Hero art at BOTH ends and exposes the same 7px strip. The exhausted
-   physical package is already rotated -90deg as a unit; separate, old EXP
-   artwork dimensions caused a visibly oversized protrusion. */
+.gl-exp-slot:before{content:""!important;position:absolute!important;left:0!important;top:50%!important;width:calc(var(--hero-h) * 0.1028571429)!important;height:var(--hero-h)!important;transform:translate(-67%,-50%)!important;transform-origin:center center!important;background-color:transparent!important;background-image:url("../engine/assets/exp/Stack 100-200EXP.png")!important;background-repeat:no-repeat!important;background-size:200% 100%!important;background-position:left center!important}
+/* In either pose, inset the EXP edge from the 5:7 face by one scaled unit.
+   The complete physical package rotates as one unit. */
 .gl-hero-physical-stack:is(.is-ready,.is-exhausted) .gl-exp-slot:before{
   top:50%!important;
-  height:calc(var(--gl-exp-ready-art-height,var(--hero-h)) - 2px)!important;
-  width:calc((var(--gl-exp-ready-art-height,var(--hero-h)) - 2px) * 0.1028571429)!important;
-  transform:translate(calc(-100% + 7px),-50%)!important;
+  height:calc(var(--hero-h) - 2 * var(--gl-field-unit))!important;
+  width:calc((var(--hero-h) - 2 * var(--gl-field-unit)) * 0.1028571429)!important;
+  transform:translate(calc(-100% + 7 * var(--gl-field-unit)),-50%)!important;
 }
 .gl-exp-slot[data-exp-value="200"]:before{background-position:right center!important}
 .gl-exp-slot.is-empty{visibility:hidden!important}
@@ -116,11 +113,11 @@ body.gl-center-choice-active .gl-vsai-attack-direction-layer{visibility:hidden!i
 @keyframes glVsaiAttackLinePulse{0%,100%{opacity:.72}50%{opacity:1}}
 /* ---------- phase/context action ---------- */
 /* Keep the phase tracker clear of the Deck/Pile count badges on both side rails. */
-.phase{position:relative!important;top:4px!important;z-index:110!important;height:32px!important;padding-top:2px!important;padding-bottom:2px!important}
+.phase{position:relative!important;top:3px!important;z-index:110!important;height:34px!important;padding-top:2px!important;padding-bottom:2px!important}
 .phase:before{top:4px!important;bottom:4px!important}
 .phase-track{min-width:0!important}
 .phase-actions{flex:0 0 auto!important}
-.phase-action{height:24px!important}
+.phase-action{height:26px!important}
 .phase-action.gl-pass{border-color:#96751f;background:#33280d;color:#ffe071}
 .phase-action.gl-cancel{border-color:#8b4249;background:#321016;color:#ffc0c6}
 .phase-action.gl-hidden{visibility:hidden!important}
@@ -138,6 +135,8 @@ body.gl-center-choice-active .gl-vsai-attack-direction-layer{visibility:hidden!i
 .mana-pool>.count{z-index:5000!important;pointer-events:none!important}
 .mana-card{transition:transform .14s ease,filter .14s ease;cursor:default}
 .mana-card.gl-selected{transform:translateY(calc(-50% - 14px))!important;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))!important;z-index:300!important}
+.mana-pool .mana-card.gl-selected{transform:translateY(calc(-50% - max(0px,min(14px,calc((var(--mana-pool-h) - var(--mana-card-h))/2 - 1px)))))!important;}
+.mana-pool .mana-card.gl-selected>img{border-color:#f4d35e;}
 .mana-card.gl-class-choice{cursor:pointer}
 .gl-pay-button{position:absolute;z-index:960;height:26px;padding:0 11px;border:1px solid #4f8e69;border-radius:6px;background:#164e33;color:#fff;font-size:8px;font-weight:950;-webkit-text-stroke:.35px #b8952f;paint-order:stroke fill;text-shadow:none;cursor:pointer;display:none;box-shadow:0 0 0 1px rgba(255,255,255,.04),0 4px 12px rgba(0,0,0,.38)}
 .gl-pay-button.is-visible{display:block}
@@ -521,6 +520,19 @@ body.gl-center-choice-active .gl-vsai-attack-direction-layer{visibility:hidden!i
 }
 .gl-coin-actions button:hover img,.gl-coin-actions button:focus-visible img{filter:brightness(1.12);transform:translateY(-2px) scale(1.025)}
 .gl-coin-actions button span{font-size:inherit;letter-spacing:0;text-transform:none}
+/* F38: a persistent, noninteractive touch-only tip during the Coin Flip.
+   Pulse the accent twice, not the text; keep it legible after the pulse. */
+.gl-coin-touch-tip{display:none;}
+html[data-gl-platform="mobile"] .gl-coin-touch-tip{
+  display:block;margin:12px auto 0;padding:7px 12px;max-width:100%;
+  border:1px solid #a88b3b;border-radius:8px;background:#192331;
+  color:#fff1bd;font-size:18px;font-weight:750;line-height:1.3;
+  text-align:center;pointer-events:none;
+}
+.gl-coin-touch-tip strong{color:#ffd85d;letter-spacing:.04em;}
+html[data-gl-platform="mobile"] .gl-coin-overlay.open .gl-coin-touch-tip{animation:glCoinTouchTipPulse 1.15s ease-in-out 2;}
+@keyframes glCoinTouchTipPulse{0%,100%{box-shadow:0 0 0 0 rgba(244,211,94,0);border-color:#a88b3b;}50%{box-shadow:0 0 12px 2px rgba(244,211,94,.34);border-color:#ffdc68;}}
+@media(prefers-reduced-motion:reduce){html[data-gl-platform="mobile"] .gl-coin-overlay.open .gl-coin-touch-tip{animation:none;}}
 .gl-coin-result>div{display:grid;gap:7px;place-items:center;color:#aebfd0;font-size:12px;padding:0;border:0;background:transparent}
 .gl-coin-winner{
   margin:12px 0 16px;padding:14px 12px;border:0;border-radius:12px;
@@ -1936,15 +1948,15 @@ html.gl-mobile-landscape-lobby .gl-lobby-difficulty{height:48px;min-width:172px;
 /* RC35.6: RC32's compact EXP nameplate style, not a 30x30 square.
    One horizontal text label: 100 EXP ... 700 EXP. The runtime omits 0 EXP. */
 .hero-lane>.gl-hero-exp-indicator{
-  position:absolute!important;left:6px!important;bottom:6px!important;top:auto!important;
-  width:max-content!important;min-width:49px!important;max-width:calc(100% - 12px)!important;
-  height:18px!important;min-height:18px!important;padding:0 6px!important;
+  position:absolute!important;left:calc(6 * var(--gl-field-unit))!important;bottom:calc(6 * var(--gl-field-unit))!important;top:auto!important;
+  width:max-content!important;min-width:calc(49 * var(--gl-field-unit))!important;max-width:calc(100% - 12px)!important;
+  height:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;padding:0 6px!important;
   z-index:226!important;pointer-events:none!important;display:inline-flex!important;
   align-items:center!important;justify-content:center!important;
   border:1px solid #8c7120!important;border-radius:5px!important;
   background:#171205!important;color:#f4ca52!important;
-  font-family:Noto,"Noto Sans",Arial,sans-serif!important;font-size:9px!important;
-  font-weight:900!important;letter-spacing:0!important;line-height:16px!important;
+  font-family:Noto,"Noto Sans",Arial,sans-serif!important;font-size:calc(9 * var(--gl-field-unit))!important;
+  font-weight:900!important;letter-spacing:0!important;line-height:calc(16 * var(--gl-field-unit))!important;
   white-space:nowrap!important;box-shadow:0 2px 8px rgba(0,0,0,.58)!important;
 }
 .gl-coin-result.gl-coin-single-result{display:flex!important;align-items:center!important;justify-content:center!important;grid-template-columns:none!important;gap:0!important;}
@@ -2901,16 +2913,16 @@ html.gl-adaptive-stage .phase-track{
   padding:0 31.2px!important;
 }
 html.gl-adaptive-stage .phase-label{
-  font-size:8.88px!important;
+  font-size:10.88px!important;
 }
 html.gl-adaptive-stage .phase-actions{
   gap:9.6px!important;
 }
 html.gl-adaptive-stage .phase-action{
-  height:28.8px!important;
-  min-height:28.8px!important;
+  height:30.8px!important;
+  min-height:30.8px!important;
   padding:0 14.4px!important;
-  font-size:8.88px!important;
+  font-size:10.88px!important;
   border-radius:8.4px!important;
 }
 html.gl-adaptive-stage .phase-action.next{
@@ -3160,13 +3172,7 @@ html.gl-stage-portrait.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile
  * This entire block is touch-stage scoped; desktop layout remains unchanged.
  * =========================================================================== */
 
-/* Mobile Heroes were slightly too wide for the two Attachment slots. Reduce
- * the Hero artwork alone by 5%, and move attached cards a little toward their
- * own slot edges. No reduction to Hand/Mana/Deck cards or the Battlefield. */
-html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage){
-  --hero-w:calc(var(--hero-base-w) * 1.14);
-  --hero-h:calc(var(--hero-w) / var(--hero-ratio));
-}
+/* Touch attachments retain their own slot anchors. Hero sizing is shared. */
 html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{left:3%!important}
 html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.right{right:3%!important}
 
@@ -3444,34 +3450,57 @@ html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape)
 html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .sidebar .history-panel .history-grid .played-card{width:min(100%,170px)!important;max-width:none!important;height:auto!important;}
 html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .sidebar .history-panel .gl-played-result-badge{font-size:var(--gl-popup-label)!important;}
 html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .sidebar .battlelog-panel .logline{font-size:var(--gl-popup-copy)!important;line-height:1.4!important;}
-/* #2: both hands remain in their own reserved strip.  Do not change the
- * HUD row height, because that would move the field every time a card is drawn. */
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .bottom-hud .hand{transform:none!important;}
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .hand .hand-track{
+/* F26 v8: a single Hand corridor implementation on both profiles. The
+ * strip never changes height when a card is drawn; only spacing/density do. */
+html[data-ui-scale] .bottom-hud .hand{transform:none!important;}
+html[data-ui-scale] .hand .hand-track{
   position:absolute!important;left:var(--gl-hand-left,0px)!important;
   width:var(--gl-hand-space,100%)!important;height:100%!important;top:0!important;
-  --hand-w:var(--gl-fit-hand-w,81px);--hand-h:var(--gl-fit-hand-h,119.118px);
-  padding:0!important;transform:none!important;gap:4px!important;pointer-events:none!important;
+  --hand-w:var(--gl-fit-hand-w,var(--gl-normal-hand-w));--hand-h:var(--gl-fit-hand-h,calc(var(--hand-w)*7/5));
+  padding:0!important;transform:none!important;gap:0!important;pointer-events:none!important;
 }
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .hand .hand-track .hand-card{margin-left:0!important;pointer-events:auto!important;flex:0 0 var(--hand-w)!important;width:var(--hand-w)!important;height:var(--hand-h)!important;}
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .hand .hand-track.gl-hand-dense .hand-card{--fan-rot:0deg!important;--opp-fan-rot:0deg!important;--fan-lift:0px!important;--opp-fan-lift:0px!important;}
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .hand.bottom .hand-track.gl-hand-dense .hand-card:after{left:0!important;right:0!important;}
-/* Mobile Hand actions scale from the actual fitted card width, once. */
-html[data-gl-platform="mobile"].gl-adaptive-stage .hand.bottom .hand-track .card-actions{
-  --gl-hand-action-unit:calc(1px * var(--gl-hand-action-scale,1));
-  bottom:calc(100% + 4 * var(--gl-hand-action-unit))!important;
-  gap:calc(2 * var(--gl-hand-action-unit))!important;
-  width:calc(46 * var(--gl-hand-action-unit))!important;
+html[data-ui-scale] .hand .hand-track .hand-card{margin-left:var(--gl-hand-spacing,0px)!important;pointer-events:auto!important;flex:0 0 var(--hand-w)!important;width:var(--hand-w)!important;height:var(--hand-h)!important;transition:transform .14s ease,filter .14s ease!important;}
+html[data-ui-scale] .hand .hand-track .hand-card:first-child{margin-left:0!important;}
+html[data-ui-scale] .hand .hand-track.gl-hand-dense .hand-card{--fan-rot:0deg!important;--opp-fan-rot:0deg!important;--fan-lift:0px!important;--opp-fan-lift:0px!important;}
+html[data-ui-scale][data-gl-platform="mobile"] .hand .hand-track.gl-hand-dense .hand-card{transition:none!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .hand .hand-track.gl-hand-dense .hand-card{transition:transform .14s ease-out,filter .14s ease!important;}
+html[data-ui-scale] .hand.bottom .hand-track.gl-hand-dense .hand-card:after{left:0!important;right:0!important;}
+/* Dense cursor Hands use one active hover owner from the stable slot router.
+   Suppress the transient native :hover on a sibling under the raised face. */
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card:hover:not(.is-hovered):not(.is-selected):not(:focus-within){transform:translateY(calc(var(--hand-h)*.15))!important;z-index:1!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card.gl-has-action:hover:not(.is-hovered):not(.is-selected):not(:focus-within){z-index:92!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card.is-hovered{z-index:290!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .battlefield.gl-focus-response .hand.bottom .hand-track.gl-hand-dense .hand-card.gl-has-action:hover:not(.is-hovered):not(.is-selected):not(:focus-within){z-index:990!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .battlefield.gl-focus-response .hand.bottom .hand-track.gl-hand-dense .hand-card.is-hovered{z-index:991!important;}
+/* The raised face must still own its original lower hit area, including
+   the larger travel distance at fullscreen. Never animate width or gap. */
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card:after{bottom:max(18px,calc(var(--hand-h) * .15 + 4px))!important;}
+@media(prefers-reduced-motion:reduce){html[data-ui-scale][data-gl-platform="desktop"] .hand .hand-track.gl-hand-dense .hand-card{transition:none!important;}}
+html[data-ui-scale] .hand.bottom .hand-track .card-actions{
+  bottom:calc(100% + var(--gl-action-card-gap))!important;
+  gap:var(--gl-action-card-gap)!important;width:var(--gl-action-card-w)!important;
   transition:opacity .12s ease!important;
 }
-html[data-gl-platform="mobile"].gl-adaptive-stage .hand.bottom .hand-track .card-actions button{
-  box-sizing:border-box!important;width:calc(46 * var(--gl-hand-action-unit))!important;min-width:0!important;
-  height:calc(16 * var(--gl-hand-action-unit))!important;
-  font-size:calc(7 * var(--gl-hand-action-unit))!important;
-  padding:0 calc(6 * var(--gl-hand-action-unit))!important;
-  border-radius:calc(5 * var(--gl-hand-action-unit))!important;
-  border-width:calc(1 * var(--gl-hand-action-unit))!important;
-  line-height:1!important;
+/* F33: all Hand action controls share the fitted card's actual width, not
+ * the viewport alone. The exposed step caps button width in dense Hands. */
+html[data-ui-scale] .hand.bottom .hand-track{
+  --gl-action-card-w:max(1px,min(calc(var(--hand-w)*.66),calc(var(--hand-w) + min(0px,var(--gl-hand-spacing,0px)) - .025 * var(--hand-w))));
+  --gl-action-card-h:calc(var(--hand-w)*.22);
+  --gl-action-card-gap:calc(var(--hand-w)*.025);
+  --gl-action-card-font:min(calc(var(--hand-w)*.102),calc(var(--gl-action-card-w)*.19));
+}
+html.gl-adaptive-stage[data-ui-scale] .hand.bottom .hand-track{--gl-action-card-h:calc(var(--hand-w)*.20);}
+html[data-ui-scale] .hand.bottom .hand-track .card-actions button{
+  box-sizing:border-box!important;width:var(--gl-action-card-w)!important;min-width:0!important;
+  height:var(--gl-action-card-h)!important;font-size:var(--gl-action-card-font)!important;
+  padding:0 calc(var(--hand-w)*.025)!important;border-radius:calc(var(--hand-w)*.045)!important;
+  border-width:calc(var(--hand-w)*.0105)!important;line-height:1!important;
+}
+html[data-ui-scale] .hand.bottom .hand-track .hand-card.gl-has-action:after{
+  top:calc(-1 * (var(--gl-action-card-h) + 2 * var(--gl-action-card-gap)))!important;
+}
+html[data-ui-scale] .hand.bottom .hand-track .hand-card:has(.card-actions>button:nth-child(2)):after{
+  top:calc(-1 * (2 * var(--gl-action-card-h) + 3 * var(--gl-action-card-gap)))!important;
 }
 /* #3: use one logical factor for all Hero micro-UI. Base is the approved
  * non-expanded mobile Hero geometry (108px base, 1.14 artwork multiplier).
@@ -3527,10 +3556,6 @@ html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape)
 /* Actual action icon slots and attachment badge offsets follow the same factor. */
 html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .attachment-card.left>.attachment-turn{left:calc(-4 * var(--gl-hero-ui-unit))!important;top:calc(-4 * var(--gl-hero-ui-unit))!important;}
 html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .attachment-card.right>.attachment-turn{right:calc(-4 * var(--gl-hero-ui-unit))!important;top:calc(-4 * var(--gl-hero-ui-unit))!important;}
-/* Reflow width and flex basis immediately on draw/discard/resize; never let
- * an intermediate width-animation push a crowded hand into the HUD rails. */
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .hand .hand-track .hand-card{transition:transform .14s ease,filter .14s ease!important;}
-html.gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .hand .hand-track.gl-hand-dense .hand-card{transition:none!important;}
 
 /* Universal direct-action geometry: center-stage modes share one count/space
  * calculation. This is intentionally separate from Deck/Discard collection
@@ -3617,7 +3642,16 @@ body.gl-choice-to-hand-active .hand.bottom .hand-card:not(.gl-presentation-hidde
 
 /* RC44 revised UI30: attachment 1 counter shares Mobile's outer upper-left anchor on Desktop. */
 html[data-gl-platform] .attachment-card.left > .attachment-turn{
-  left:-4px!important;right:auto!important;top:-4px!important;bottom:auto!important;
+  left:calc(-4 * var(--gl-field-unit))!important;right:auto!important;top:calc(-4 * var(--gl-field-unit))!important;bottom:auto!important;
 }
 
 
+
+/* F26: field-only indicator dimensions track the shared card scale; popup and
+   sidebar typography retain their existing profiles. */
+html[data-gl-platform="desktop"] .battlefield .attachment-turn{min-width:calc(17 * var(--gl-field-unit))!important;height:calc(17 * var(--gl-field-unit))!important;font-size:calc(8 * var(--gl-field-unit))!important;}
+html[data-gl-platform="desktop"] .battlefield .gl-hero-actions .gl-hero-action-icon{width:calc(30 * var(--gl-field-unit))!important;min-width:calc(30 * var(--gl-field-unit))!important;max-width:calc(30 * var(--gl-field-unit))!important;height:calc(30 * var(--gl-field-unit))!important;min-height:calc(30 * var(--gl-field-unit))!important;max-height:calc(30 * var(--gl-field-unit))!important;}
+html[data-gl-platform] .battlefield :is(.zone,.mana-pool)>.count{font-size:calc(12 * var(--gl-field-unit))!important;min-width:calc(22 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;line-height:calc(18 * var(--gl-field-unit))!important;}
+html[data-gl-platform] .battlefield .zone:is([data-zone-type="Main Deck"],[data-zone-type="Legacy Deck"],[data-zone-type="Shard Deck"])>.count{font-size:calc(13 * var(--gl-field-unit))!important;}
+html[data-gl-platform="mobile"] .battlefield .zone:is([data-zone-type="Main Deck"],[data-zone-type="Legacy Deck"],[data-zone-type="Shard Deck"])>.count{font-size:calc(15 * var(--gl-field-unit))!important;height:calc(20 * var(--gl-field-unit))!important;line-height:calc(20 * var(--gl-field-unit))!important;}
+html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen-counter{min-width:calc(26 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;font-size:calc(13 * var(--gl-field-unit))!important;}

@@ -104,16 +104,11 @@ html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar:is(.history-open,.battlelog-open) :is(.history-panel,.battlelog-panel){top:50px!important;}
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane :is(.gl-hp-overlay,.attachment-turn){pointer-events:auto!important;touch-action:manipulation;}
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage){
-  --hero-ratio:0.7142857142857143;
-  --hero-w:calc(var(--hero-base-w) * 1.32);
-  --hero-h:calc(var(--hero-w) / var(--hero-ratio));
-  --attach-w:calc(var(--hero-w) * .72);
-  --attach-h:calc(var(--hero-h) * .72);
-  --hand-w:calc(var(--hero-base-w) * .90);
-  --hand-h:calc(var(--hero-base-h) * .90);
+  --opponent-identity-edge:var(--gl-phone-edge-inset,4px);
+  --player-identity-edge:var(--gl-phone-edge-inset,4px);
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
-  /* RC45 review: use lower free space, retain 72% size and a safe slot inset. */
+  /* Use the shared normal Hand size, preserving lower placement and safe slot inset. */
   top:min(calc(100% - var(--attach-h) - 10 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--attach-h) * .28))!important;
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
@@ -123,10 +118,10 @@ html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.
   right:max(calc(12 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--gl-touch-hero-face-half) - var(--attach-w) * .82))!important;
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-action{
-  height:34px!important;min-height:34px!important;font-size:11px!important;
+  height:36px!important;min-height:36px!important;font-size:13px!important;
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-label{
-  font-size:11px!important;
+  font-size:13px!important;
 }
 html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar .bottom-actions button{
   font-size:12px!important;height:34px!important;min-height:34px!important;
@@ -276,20 +271,24 @@ body:has(.gl-result-overlay.open) .gl-turn-banner{visibility:hidden!important;}
 /* Remove the repeated artwork face only during its matching Response. */
 body.gl-touch-response-active .gl-combat-card.gl-response-duplicate{visibility:hidden!important;pointer-events:none!important;}
 /* PASS uses the existing PAY geometry/font for each profile. PAY itself is unchanged except for the universal borderless finish. */
-html[data-gl-platform]{--gl-payment-button-w:92px;--gl-payment-button-h:34px;--gl-payment-button-font:11px;--gl-payment-button-pad:0 16px;}
-html[data-gl-platform="mobile"].gl-adaptive-stage{--gl-payment-button-w:92px;--gl-payment-button-h:44px;--gl-payment-button-font:13px;--gl-payment-button-pad:10px 20px;}
+html[data-gl-platform]{--gl-payment-button-w:92px;--gl-payment-button-h:34px;--gl-payment-button-font:11px;--gl-payment-button-pad:0 16px;--gl-phase-control-h:26px;}
+html[data-gl-platform="mobile"].gl-adaptive-stage{--gl-payment-button-w:92px;--gl-payment-button-h:44px;--gl-payment-button-font:13px;--gl-payment-button-pad:10px 20px;--gl-phase-control-h:36px;}
 /* Stable controls: explicit basis, no label-dependent auto width or shrink. */
-html[data-gl-platform] .phase-actions .phase-action.next{box-sizing:border-box!important;width:88px!important;min-width:88px!important;max-width:88px!important;flex:0 0 88px!important;height:24px!important;min-height:24px!important;max-height:24px!important;}
-html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-actions .phase-action.next{width:114px!important;min-width:114px!important;max-width:114px!important;flex:0 0 114px!important;height:34px!important;min-height:34px!important;max-height:34px!important;}
+html[data-gl-platform] .phase-actions .phase-action.next{box-sizing:border-box!important;width:88px!important;min-width:88px!important;max-width:88px!important;flex:0 0 88px!important;height:var(--gl-phase-control-h)!important;min-height:var(--gl-phase-control-h)!important;max-height:var(--gl-phase-control-h)!important;}
+html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-actions .phase-action.next{width:114px!important;min-width:114px!important;max-width:114px!important;flex:0 0 114px!important;height:var(--gl-phase-control-h)!important;min-height:var(--gl-phase-control-h)!important;max-height:var(--gl-phase-control-h)!important;}
 /* All dialog portals are screen-centered; rotated touch uses the existing
    logical stage. Hand-owned collections retain their safe vertical band. */
 html[data-gl-platform="desktop"] :is(.gl-vsai-choice-overlay,.gl-played-detail-overlay,.gl-progression-overlay,.gl-coin-overlay,.gl-result-overlay,.gl-exp-inspector-overlay,.gl-phone-ability-overlay,.gl-center-choice-stage).open{left:0!important;right:0!important;width:calc(100 * var(--gl-layout-vw, 1vw))!important;max-width:calc(100 * var(--gl-layout-vw, 1vw))!important;justify-content:center!important;}
-/* Explicitly remove gold/decorative outside strokes from actual buttons.
-   Leave active selection outlines, card art, card targets and keyboard focus. */
-/* Card faces are artwork/selection tiles rather than ordinary UI buttons. */
+/* F31: restore authored borders on Field and framed dialogs. Only the
+   immediate frameless action surfaces keep borderless action buttons. Card
+   thumbnails, icon art and keyboard-focus/selection indicators are not buttons
+   to be restyled. The phase PASS belongs to the Field even during Response. */
 @layer gl-r6-button-finish{
-  html[data-gl-platform] body button:not(.gl-center-choice-card,.gl-played-related-card,#phasePrimaryAction.gl-pass,.gl-lobby-deck-trigger,[data-lobby-import]):not([data-lobby-progression]){border:0!important;-webkit-text-stroke:0!important;}
+  html[data-gl-platform] body button:not(.gl-center-choice-card,.gl-played-related-card,#phasePrimaryAction.gl-pass,.gl-lobby-deck-trigger,[data-lobby-import]):not([data-lobby-progression]){-webkit-text-stroke:0!important;}
+  html[data-gl-platform] body :is(.gl-center-choice-stage,.gl-phone-ability-overlay,.gl-touch-response-overlay,.gl-touch-action-popup) button:not(.gl-center-choice-card,.gl-played-related-card){border:0!important;-webkit-text-stroke:0!important;}
 }
+html[data-gl-platform] :is(.gl-vsai-choice-overlay,.gl-played-detail-overlay,.gl-exp-inspector-overlay,.gl-progression-overlay,.sidebar) :is(.choice-foot button,.gl-played-detail-close,.gl-exp-inspector-close,.gl-progression-close,.history-close,.history-btn,.battle-log-btn,.bottom-actions button){border-width:1px!important;border-style:solid!important;border-color:var(--gl-control-stroke,#45627e);}
+html[data-gl-platform] :is(.phase-action,.card-actions button,.mana-controls button){border-width:1px!important;border-style:solid!important;}
 html:root[data-gl-platform] body button:focus-visible{outline:2px solid #fff0a8!important;outline-offset:2px!important;}
 
 
@@ -344,10 +343,7 @@ html[data-gl-platform="desktop"] .gl-combat-stack *{visibility:hidden!important;
 /* The primary action slot is reserved for all labels. R8 restores the original dark gold PASS as a deliberate contrast to NEXT PHASE. */
 html:root[data-gl-platform] #phasePrimaryAction{
   box-sizing:border-box!important;width:92px!important;min-width:92px!important;max-width:92px!important;flex:0 0 92px!important;
-  height:24px!important;min-height:24px!important;max-height:24px!important;padding:0 4px!important;
-}
-html:root[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) #phasePrimaryAction{
-  height:34px!important;min-height:34px!important;max-height:34px!important;
+  height:var(--gl-phase-control-h)!important;min-height:var(--gl-phase-control-h)!important;max-height:var(--gl-phase-control-h)!important;padding:0 4px!important;
 }
 html:root[data-gl-platform] #phasePrimaryAction.gl-pass{
   background:#33280d!important;color:#ffe071!important;font-weight:900!important;font-size:var(--gl-payment-button-font)!important;
@@ -455,8 +451,8 @@ html.gl-mobile-landscape-stage :is(.gl-lobby-overlay,.gl-coin-overlay,.gl-card-r
   --gl-layout-vmin:min(var(--gl-layout-vw),var(--gl-layout-vh));
   --gl-layout-vmax:max(var(--gl-layout-vw),var(--gl-layout-vh));
 }
-html.gl-adaptive-stage .turn{font-size:14px!important;}
-html.gl-adaptive-stage .turn small{font-size:10px!important;}
+html.gl-adaptive-stage .turn{font-size:16px!important;}
+html.gl-adaptive-stage .turn small{font-size:12px!important;}
 /* Keep v3 Battlefield cards/HP/Attachment anchors. Only the HUD typography
    and shared popup/content scaling change here. */
 .gl-outgoing-notice[hidden],.gl-outgoing-notice [hidden]{display:none!important;}
@@ -467,6 +463,7 @@ html.gl-adaptive-stage .turn small{font-size:10px!important;}
   padding:.45em .85em;background:#081521;border:1px solid #bd9b48;border-radius:8px;
   margin:0 auto clamp(10px,calc(.85 * var(--gl-layout-vw)),15px);color:#fff;text-align:center;line-height:1.2;
   overflow:visible;overflow-wrap:anywhere;text-shadow:none;white-space:normal;
+  transform:translateY(-5px);
 }
 .gl-outgoing-notice h2{margin:0 0 .1em;font-size:1.13em;line-height:1.14;color:#ffe27b;font-weight:900;}
 .gl-outgoing-notice p{margin:0;line-height:1.2;white-space:pre-line;}

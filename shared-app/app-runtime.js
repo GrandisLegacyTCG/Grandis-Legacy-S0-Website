@@ -98,10 +98,10 @@ const counterChainBanner=document.createElement('div');counterChainBanner.classN
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
 const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false;
 const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head gl-site-app-header"><a class="gl-lobby-home gl-site-brand" href="/" aria-label="Grandis Legacy Home"><img class="gl-lobby-logo gl-site-brand-img" src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></a><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
-const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div></section>';document.body.appendChild(coinOverlay);
+const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
-let lastSignature='',manaRenderKey='',lastChainKey='',lastFeedbackKey='',resolvedHistory=[],historyKnown=new Set(),playerHandShift=0,opponentHandShift=0;
+let lastSignature='',manaRenderKey='',lastChainKey='',lastFeedbackKey='',resolvedHistory=[],historyKnown=new Set();
 let activeModalType='',heldCombatCards=[],handRenderKey='',opponentHandRenderKey='',modalRenderKey='',swapRenderKey='';
 let uiResponseSourceChoice=null,responseRollbackSnapshot=null;
 let activeCardHold=null,activeCardPhaseStamp='';
@@ -759,12 +759,21 @@ function placeBattlefieldHoverPreview(kind,anchor){
   left=Math.max(g,Math.min(left,vw-w-g));top=Math.max(g,Math.min(top,vh-h-g));
   battlefieldHoverPreview.style.left=Math.round(left)+'px';battlefieldHoverPreview.style.top=Math.round(top)+'px';
 }
+function showBattlefieldCardPreview(img,kind,anchor){
+  if(!img||backgroundPreviewSuppressed(anchor||img)||(phonePrototype()&&(!phonePreviewSourceVisible(img)||phoneSidebarOpen())))return;
+  promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;
+  battlefieldHoverGeometry={kind,anchor:anchor||img,src:cardArtwork.original(img)};
+  battlefieldHoverPreview.classList.toggle('is-hero',kind==='hero');setCardArtwork(battlefieldHoverImg,cardArtwork.original(img));
+  placeBattlefieldHoverPreview(kind,anchor||img);battlefieldHoverPreview.classList.add('open');battlefieldHoverPreview.setAttribute('aria-hidden','false');
+}
+function denseCursorHand(card){return !phonePrototype()&&!!card?.closest?.('.hand.bottom .hand-track.gl-hand-dense');}
 function bindBattlefieldPreview(img,kind,anchor){
   if(!img)return;const key='glBattlefieldPreview'+String(kind||'card');if(img.dataset[key]==='1')return;img.dataset[key]='1';
-  const show=()=>{if(backgroundPreviewSuppressed(anchor||img)||(phonePrototype()&&(!phonePreviewSourceVisible(img)||phoneSidebarOpen())))return;promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;battlefieldHoverGeometry={kind,anchor:anchor||img,src:cardArtwork.original(img)};battlefieldHoverPreview.classList.toggle('is-hero',kind==='hero');setCardArtwork(battlefieldHoverImg,cardArtwork.original(img));placeBattlefieldHoverPreview(kind,anchor||img);battlefieldHoverPreview.classList.add('open');battlefieldHoverPreview.setAttribute('aria-hidden','false')};
-  img.addEventListener('pointerenter',e=>{if(previewMouseEvent(e))show()});
-  img.addEventListener('pointermove',e=>{if(previewMouseEvent(e)&&battlefieldHoverSource===img&&!backgroundPreviewSuppressed(anchor||img))placeBattlefieldHoverPreview(kind,anchor||img)});
-  img.addEventListener('pointerleave',e=>{if(previewMouseEvent(e)&&battlefieldHoverSource===img)hideBattlefieldHoverPreview()});
+  const show=()=>showBattlefieldCardPreview(img,kind,anchor);
+  const directMouse=e=>previewMouseEvent(e)&&!(kind==='hand'&&denseCursorHand(anchor));
+  img.addEventListener('pointerenter',e=>{if(directMouse(e))show()});
+  img.addEventListener('pointermove',e=>{if(directMouse(e)&&battlefieldHoverSource===img&&!backgroundPreviewSuppressed(anchor||img))placeBattlefieldHoverPreview(kind,anchor||img)});
+  img.addEventListener('pointerleave',e=>{if(directMouse(e)&&battlefieldHoverSource===img)hideBattlefieldHoverPreview()});
   registerMobileCardHold(img,show,()=>{
     // A mandatory Hero/Shard selection still needs its original click handler.
     // Hold remains available to inspect such a card without selecting it.
@@ -1434,30 +1443,55 @@ function renderLobby(){
   lobbyOverlay.querySelectorAll('[data-gl-ai-diff]').forEach(btn=>{const active=btn.dataset.glAiDiff===difficulty;btn.classList.toggle('is-selected',active);btn.setAttribute('aria-pressed',String(active));btn.onclick=()=>{const r=B()?.setAIDifficulty?.(btn.dataset.glAiDiff,true);lobbyErrorText=r?.ok?'':(r?.error||'Could not select difficulty.');renderLobby()};});
   document.getElementById('glLobbyStart').onclick=startMatchFromLobby;
 }
-function coinFaceSrc(face){return String(face||'HEADS').toUpperCase()==='TAILS'?'assets/ui/Racial-Token-Tail.webp':'assets/ui/Racial-Token-Head.webp'}
+// Website: two embedded, prewarmed faces keep the opening coin visible on slow networks.
+const coinFaceThumbs={"HEADS":"data:image/webp;base64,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","TAILS":"data:image/webp;base64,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"};
+const coinFaceImages={};
+let coinFullReady=false;
+function coinFaceFull(face){return face==='TAILS'?'assets/ui/Racial-Token-Tail.webp':'assets/ui/Racial-Token-Head.webp'}
+function coinFaceKey(face){return String(face||'HEADS').toUpperCase()==='TAILS'?'TAILS':'HEADS'}
+function coinFaceSrc(face){const key=coinFaceKey(face);return coinFullReady?coinFaceFull(key):coinFaceThumbs[key]}
+function coinFaceMarkup(face,alt){const key=coinFaceKey(face);return '<img data-coin-face="'+key+'" src="'+coinFaceSrc(key)+'" alt="'+esc(alt)+'">'}
+function paintCoinFace(img,face,alt){const key=coinFaceKey(face);img.dataset.coinFace=key;if(alt!==undefined)img.alt=alt;img.src=coinFaceSrc(key)}
+function refreshCoinFaces(){coinOverlay.querySelectorAll('img[data-coin-face]').forEach(img=>paintCoinFace(img,img.dataset.coinFace))}
+function decodeCoinImage(img,src){
+  return new Promise((resolve,reject)=>{
+    img.onload=()=>{if(typeof img.decode==='function')img.decode().then(resolve,reject);else resolve()};
+    img.onerror=reject;img.src=src;
+  });
+}
+for(const key of ['HEADS','TAILS']){
+  coinFaceImages[key]={thumb:new Image(),full:new Image()};
+  decodeCoinImage(coinFaceImages[key].thumb,coinFaceThumbs[key]).catch(()=>{});
+}
+Promise.all(['HEADS','TAILS'].map(key=>decodeCoinImage(coinFaceImages[key].full,coinFaceFull(key))))
+  .then(()=>{coinFullReady=true;refreshCoinFaces()}).catch(()=>{});
+coinOverlay.addEventListener('error',event=>{
+  const img=event.target;if(img.tagName!=='IMG'||!img.dataset.coinFace||img.getAttribute('src')===coinFaceThumbs[img.dataset.coinFace])return;
+  coinFullReady=false;refreshCoinFaces();
+},true);
 function fairCoinOutcome(){try{const a=new Uint32Array(1);crypto.getRandomValues(a);return (a[0]&1)?'TAILS':'HEADS'}catch{return Math.random()<.5?'HEADS':'TAILS'}}
 function renderCoinChoice(){
   openingCoinWinner=null;openingChosenOrder=null;openingFirstSide='PLAYER';
   if(openingAiDecisionTimer!==null){clearTimeout(openingAiDecisionTimer);openingAiDecisionTimer=null;}
   const body=coinOverlay.querySelector('.gl-coin-body');
-  body.innerHTML='<p>Choose Heads or Tails. The winner chooses to go FIRST or SECOND.</p><div class="gl-coin-actions"><button type="button" data-coin-choice="HEADS"><img src="'+coinFaceSrc('HEADS')+'" alt="Heads"><span>Heads</span></button><button type="button" data-coin-choice="TAILS"><img src="'+coinFaceSrc('TAILS')+'" alt="Tails"><span>Tails</span></button></div>';
+  body.innerHTML='<p>Choose Heads or Tails. The winner chooses to go FIRST or SECOND.</p><div class="gl-coin-actions"><button type="button" data-coin-choice="HEADS">'+coinFaceMarkup('HEADS','Heads')+'<span>Heads</span></button><button type="button" data-coin-choice="TAILS">'+coinFaceMarkup('TAILS','Tails')+'<span>Tails</span></button></div>';
   body.querySelectorAll('[data-coin-choice]').forEach(btn=>btn.onclick=()=>runCoinFlip(btn.dataset.coinChoice));coinOverlay.classList.add('open');
 }
 function runCoinFlip(choice){
   openingChoice=choice==='TAILS'?'TAILS':'HEADS';openingOutcome=fairCoinOutcome();
   openingCoinWinner=openingChoice===openingOutcome?'PLAYER':'AI';openingChosenOrder=null;
   const body=coinOverlay.querySelector('.gl-coin-body');let face=openingOutcome==='HEADS'?'TAILS':'HEADS';
-  body.innerHTML='<p>Flipping the coin...</p><div class="gl-coin-flip-stage"><img src="'+coinFaceSrc(face)+'" alt="Coin"></div>';
+  body.innerHTML='<p>Flipping the coin...</p><div class="gl-coin-flip-stage">'+coinFaceMarkup(face,'Coin')+'</div>';
   const im=body.querySelector('img');let step=0;const totalSteps=8,halfDuration=72;B()?.playOpeningCoinSound?.();
   const runStep=()=>{
     if(step>=totalSteps){
-      im.src=coinFaceSrc(openingOutcome);im.alt=openingOutcome==='HEADS'?'Heads':'Tails';im.style.transition='none';im.style.transform='translateY(0) scaleX(1)';
+      paintCoinFace(im,openingOutcome,openingOutcome==='HEADS'?'Heads':'Tails');im.style.transition='none';im.style.transform='translateY(0) scaleX(1)';
       const text=body.querySelector('p');if(text)text.textContent=(openingOutcome==='HEADS'?'Heads':'Tails')+'!';
       setTimeout(renderCoinResult,1000);return;
     }
     const progress=(step+1)/totalSteps,lift=Math.round(Math.sin(progress*Math.PI)*22);
     im.style.transition='transform '+halfDuration+'ms cubic-bezier(.45,0,.55,1)';im.style.transform='translateY(-'+lift+'px) scaleX(.04)';
-    setTimeout(()=>{face=face==='HEADS'?'TAILS':'HEADS';im.src=coinFaceSrc(face);im.style.transition='transform '+halfDuration+'ms cubic-bezier(.2,.75,.3,1)';im.style.transform='translateY(-'+lift+'px) scaleX(1)';setTimeout(()=>{step++;runStep()},halfDuration)},halfDuration);
+    setTimeout(()=>{face=face==='HEADS'?'TAILS':'HEADS';paintCoinFace(im,face);im.style.transition='transform '+halfDuration+'ms cubic-bezier(.2,.75,.3,1)';im.style.transform='translateY(-'+lift+'px) scaleX(1)';setTimeout(()=>{step++;runStep()},halfDuration)},halfDuration);
   };runStep();
 }
 function renderCoinResult(){
@@ -1469,7 +1503,7 @@ function renderCoinResult(){
     openingFirstSide=openingChosenOrder==='FIRST'?'AI':'PLAYER';
   }
   const winner='<div class="gl-coin-winner '+(won?'player-wins':'ai-wins')+'"><span>Winner</span><strong>'+(won?'You won the coin flip':'Local AI won the coin flip')+'</strong>'+(won?'<p>Choose whether to take the first or second turn.</p>':'')+'</div>';
-  const art='<div class="gl-coin-result gl-coin-single-result"><img src="'+coinFaceSrc(openingOutcome)+'" alt="Coin result: '+(openingOutcome==='TAILS'?'Tails':'Heads')+'"></div>';
+  const art='<div class="gl-coin-result gl-coin-single-result">'+coinFaceMarkup(openingOutcome,'Coin result: '+(openingOutcome==='TAILS'?'Tails':'Heads'))+'</div>';
   const actions=won?'<div class="gl-coin-turn-actions"><button class="gl-coin-start" type="button" data-gl-coin-order="FIRST">Go First</button><button class="gl-coin-start" type="button" data-gl-coin-order="SECOND">Go Second</button></div>':
     '<p class="gl-coin-ai-decision">AI chose to <strong>Go '+openingChosenOrder.charAt(0)+openingChosenOrder.slice(1).toLowerCase()+'</strong></p>';
   body.innerHTML=winner+art+actions;
@@ -2415,11 +2449,58 @@ function pendingActionInfo(s,p){
 function bindBattlefieldHandHover(card){
   if(!card||card.dataset.glHoverBound==='1')return;card.dataset.glHoverBound='1';
   let leaveTimer=0;
-  card.addEventListener('mouseenter',()=>{clearTimeout(leaveTimer);card.classList.add('is-hovered');syncExpButtonLock()});
-  card.addEventListener('mouseleave',()=>{clearTimeout(leaveTimer);leaveTimer=setTimeout(()=>{card.classList.remove('is-hovered');syncExpButtonLock()},170);syncExpButtonLock()});
+  card.addEventListener('pointerenter',e=>{
+    if(!previewMouseEvent(e)||denseCursorHand(card))return;
+    clearTimeout(leaveTimer);card.classList.add('is-hovered');syncExpButtonLock();
+  });
+  card.addEventListener('pointerleave',e=>{
+    if(!previewMouseEvent(e)||denseCursorHand(card))return;
+    clearTimeout(leaveTimer);leaveTimer=setTimeout(()=>{card.classList.remove('is-hovered');syncExpButtonLock()},170);syncExpButtonLock();
+  });
   card.addEventListener('focusin',syncExpButtonLock);
   card.addEventListener('focusout',()=>setTimeout(syncExpButtonLock,0));
 }
+
+// F37: in a dense cursor Hand, the raised face can temporarily cover the
+// exposed edge of its neighbor. Resolve hover from stable, untransformed
+// layout slots while sweeping the resting artwork band. Above that band,
+// and on real PLAY/TRIBUTE buttons, preserve actual hit targets. This is
+// presentation only: no synthetic clicks or changes to card legality.
+function clearDenseHandHover(){
+  const active=playerHandTrack.querySelectorAll('.hand-card.is-hovered');
+  active.forEach(card=>card.classList.remove('is-hovered'));
+  if(battlefieldHoverSource&&playerHandTrack.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();
+  if(active.length)syncExpButtonLock();
+}
+function denseHandHoverCard(e){
+  const target=e.target?.closest?.('.hand-card');
+  if(!target||!playerHandTrack.contains(target))return null;
+  if(e.target.closest('.card-actions'))return target;
+  const cards=[...playerHandTrack.children].filter(c=>c.classList.contains('hand-card'));
+  const first=cards[0],last=cards.at(-1);if(!first||!last)return null;
+  const r=playerHandTrack.getBoundingClientRect(),scale=currentUiScale();
+  const x=(e.clientX-r.left)/scale,y=(e.clientY-r.top)/scale;
+  const restingTop=first.offsetTop+first.offsetHeight*.15;
+  if(y>=restingTop&&x>=first.offsetLeft&&x<last.offsetLeft+last.offsetWidth){
+    for(let i=cards.length-1;i>=0;i--)if(x>=cards[i].offsetLeft)return cards[i];
+  }
+  return target;
+}
+function routeDenseHandHover(e){
+  if(e.buttons||!previewMouseEvent(e)||!denseCursorHand(playerHandTrack)||backgroundPreviewSuppressed(playerHandTrack))return;
+  const card=denseHandHoverCard(e);
+  if(!card||card.classList.contains('gl-presentation-hidden')||card.classList.contains('gl-draw-reservation-slot')){clearDenseHandHover();return;}
+  const active=playerHandTrack.querySelector('.hand-card.is-hovered');
+  if(active!==card){
+    playerHandTrack.querySelectorAll('.hand-card.is-hovered').forEach(other=>{if(other!==card)other.classList.remove('is-hovered')});
+    card.classList.add('is-hovered');syncExpButtonLock();
+  }
+  const img=card.querySelector('.hand-art');
+  if(img&&battlefieldHoverSource!==img)showBattlefieldCardPreview(img,'hand',card);
+}
+playerHandTrack.addEventListener('pointermove',routeDenseHandHover);
+playerHandTrack.addEventListener('pointerover',routeDenseHandHover);
+playerHandTrack.addEventListener('pointerleave',e=>{if(previewMouseEvent(e)&&denseCursorHand(playerHandTrack))clearDenseHandHover()});
 
 // Stage 1.5.9: calculate the fan from the actual number of visible slots on both sides.
 // This removes the old nth-child edge mismatch when the Hand was shorter than the authored fan.
@@ -2436,38 +2517,44 @@ function applyHandFan(track,side){
 }
 
 
-// RC42 25 Nov: reserve the actual horizontal gap between the resource pool
-// and identity/token rail, then fit the visible Hand (including draw reservations).
-function layoutAdaptiveHand(track,side){
-  if(!document.documentElement.classList.contains('gl-adaptive-stage'))return false;
+// F26 v8: use the measured corridor between the Mana Pool and opposite
+// identity/token rail. The normal size is the configured 68% of the Hero face.
+// Keep it at every count while it fits (especially 1..9); shrink only if
+// bounded overlap cannot fit the row, then restore immediately when it fits.
+// Draw-animation reservations count as slots; never change Hero scale here.
+function layoutBattlefieldHand(track,side){
   const hand=track.closest('.hand'),cards=[...track.querySelectorAll(':scope > .hand-card')];
-  if(!hand)return false;
-  const hr=uiLayoutRect(hand),field=uiLayoutRect(BF);
-  if(!hr||!field||hr.width<1)return true;
-  const player=side==='PLAYER';
-  const pool=uiLayoutRect(document.querySelector(player?'.player-mana-pool':'.opponent-mana-pool'));
+  const player=side==='PLAYER',scale=currentUiScale();
+  const hr=uiLayoutRect(hand),pool=uiLayoutRect(document.querySelector(player?'.player-mana-pool':'.opponent-mana-pool'));
   const identity=uiLayoutRect(document.querySelector(player?'.player-name.identity-card':'.hand-title.identity-card'));
   const tokens=uiLayoutRect(document.querySelector(player?'.player-right-rail .racial-row':'.opponent-left-rail .racial-row'));
-  const n=cards.length;
-  const left=Math.max(hr.left+8,player?(pool?.right||hr.left)+10:Math.max(identity?.right||hr.left,tokens?.right||hr.left)+10);
-  const right=Math.min(hr.right-8,player?Math.min(identity?.left||hr.right,tokens?.left||hr.right)-10:(pool?.left||hr.right)-10);
-  const baseWidth=parseFloat(document.documentElement.style.getPropertyValue('--hero-base-w-logical'))||108;
-  // Tablet Hand cards should use the extra space in the same proportion as
-  // the tablet hand strip. Dense Hands still shrink to fit the real gap.
-  const handFactor=document.documentElement.dataset.glFormFactor==='tablet'?.80:.75;
-  const span=Math.max(1,right-left),normal=baseWidth*(phonePrototype()?.90:handFactor);
-  // Keep the old large size when space permits; reserve extra width for a raised card.
-  const gap=4, width=Math.max(1,Math.min(normal,Math.floor((span-12-Math.max(0,n-1)*gap)/Math.max(1,n+0.08)*100)/100));
+  if(!hr||hr.width<1||!pool||!identity||!tokens)return;
+  const unit=parseFloat(document.documentElement.style.getPropertyValue('--gl-field-scale'))||1;
+  const inset=8*unit*scale;
+  const left=Math.max(hr.left+inset, (player?pool.right:Math.max(identity.right,tokens.right))+inset);
+  const right=Math.min(hr.right-inset, (player?Math.min(identity.left,tokens.left):pool.left)-inset);
+  const span=Math.max(1,(right-left)/scale),n=cards.length;
+  const normal=parseFloat(document.documentElement.style.getPropertyValue('--gl-normal-hand-w'))||108*1.32*.68;
+  // Up to 45% edge overlap keeps a distinct clickable portion of every
+  // card and its action-button column. Reserve fan/hover expansion on both
+  // sides. The measured slot, not a fixed count threshold, governs shrinking.
+  const minExposed=.55, edgeReserve=.14, fixedReserve=4*unit;
+  const fitWidth=(span-fixedReserve)/(1+edgeReserve+Math.max(0,n-1)*minExposed);
+  const width=Math.max(1,Math.min(normal,n?fitWidth:normal));
+  const available=Math.max(1,span-fixedReserve-width*edgeReserve);
+  const preferred=adaptiveStageActive()?4*unit:-5*unit;
+  const spacing=n>1?Math.min(preferred,(available-n*width)/(n-1)):0;
   const set=(k,v)=>{if(track.style.getPropertyValue(k)!==v)track.style.setProperty(k,v)};
-  set('--gl-hand-left',(left-hr.left).toFixed(2)+'px');set('--gl-hand-space',span.toFixed(2)+'px');
-  set('--gl-fit-hand-w',width+'px');set('--gl-fit-hand-h',(width/(phonePrototype()?5/7:.68)).toFixed(3)+'px');
-  if(player)set('--gl-hand-action-scale',String(width/81));
-  track.classList.toggle('gl-hand-dense',width<normal-.5);
-  return true;
+  set('--gl-hand-left',((left-hr.left)/scale).toFixed(3)+'px');set('--gl-hand-space',span.toFixed(3)+'px');
+  set('--gl-fit-hand-w',width.toFixed(3)+'px');set('--gl-fit-hand-h',(width*7/5).toFixed(3)+'px');
+  set('--gl-hand-spacing',spacing.toFixed(3)+'px');
+  const dense=width<normal-.01||spacing < -width*.14;
+  if(player&&!phonePrototype()&&track.classList.contains('gl-hand-dense')!==dense)clearDenseHandHover();
+  track.classList.toggle('gl-hand-dense',dense);
 }
-function syncPlayerHandToHeroCenter(){if(layoutAdaptiveHand(playerHandTrack,'PLAYER'))return;const c=uiLaneElement('PLAYER','CENTER'),r=uiLaneElement('PLAYER','RIGHT'),cards=[...playerHandTrack.querySelectorAll('.hand-card')];if(!c||!r||!cards.length)return;const scale=currentUiScale(),cr=uiLayoutRect(c),rr=uiLayoutRect(r),a=uiLayoutRect(cards[0]),b=uiLayoutRect(cards[cards.length-1]),target=(cr.right+rr.left)/2,actual=(a.left+b.right)/2,d=(target-actual)/scale;if(Math.abs(d)>.15){playerHandShift+=d;document.querySelector('.bottom-hud .hand').style.setProperty('--hand-align-shift',playerHandShift+'px')}}
-function syncOpponentHand(){if(layoutAdaptiveHand(oppHandTrack,'AI'))return;const lanes=[...document.querySelectorAll('.opponent-field .hero-grid .hero-lane')],l=lanes[0],c=lanes[1],cards=[...oppHandTrack.querySelectorAll('.hand-card')];if(!l||!c||!cards.length)return;const scale=currentUiScale(),lr=uiLayoutRect(l),cr=uiLayoutRect(c),a=uiLayoutRect(cards[0]),b=uiLayoutRect(cards[cards.length-1]),target=(lr.right+cr.left)/2,actual=(a.left+b.right)/2,d=(target-actual)/scale;if(Math.abs(d)>.15){opponentHandShift+=d;oppHandTrack.style.setProperty('--opponent-hand-align-shift',opponentHandShift+'px')}}
-function syncPlayerManaPoolToHeroLeft(){const field=document.querySelector('.player-field'),lane=uiLaneElement('PLAYER','LEFT'),pool=document.querySelector('.player-mana-pool');if(!field||!lane||!pool)return;const scale=currentUiScale(),fr=uiLayoutRect(field),lr=uiLayoutRect(lane),left=parseFloat(getComputedStyle(pool).left)||4,right=(lr.right-fr.left)/scale,w=Math.max(120,right-left);pool.style.setProperty('--player-mana-pool-w',w+'px');pool.style.width=w+'px';const op=document.querySelector('.opponent-mana-pool'),lockOpponent=centerChoiceModeFor(st())==='opponent-shard';if(op&&!lockOpponent)op.style.width=w+'px';renderMana();requestAnimationFrame(syncPlayerHandToHeroCenter)}
+function syncPlayerHandToHeroCenter(){layoutBattlefieldHand(playerHandTrack,'PLAYER')}
+function syncOpponentHand(){layoutBattlefieldHand(oppHandTrack,'AI')}
+function syncPlayerManaPoolToHeroLeft(){const field=document.querySelector('.player-field'),lane=uiLaneElement('PLAYER','LEFT'),pool=document.querySelector('.player-mana-pool');if(!field||!lane||!pool)return;const scale=currentUiScale(),fr=uiLayoutRect(field),lr=uiLayoutRect(lane),left=parseFloat(getComputedStyle(pool).left)||4,right=(lr.right-fr.left)/scale,w=Math.max(120,right-left);pool.style.setProperty('--player-mana-pool-w',w+'px');pool.style.width=w+'px';const op=document.querySelector('.opponent-mana-pool'),lockOpponent=centerChoiceModeFor(st())==='opponent-shard';if(op&&!lockOpponent)op.style.width=w+'px';renderMana();requestAnimationFrame(()=>{syncPlayerHandToHeroCenter();syncOpponentHand()})}
 window.syncPlayerHandToHeroCenter=syncPlayerHandToHeroCenter;window.syncOpponentHand=syncOpponentHand;window.syncPlayerManaPoolToHeroLeft=syncPlayerManaPoolToHeroLeft;
 function sortedShardPoolForDisplay(pool,side){
   // v6.90.4: preserve canonical Pool order exactly. New draws are appended by the
@@ -2477,23 +2564,34 @@ function sortedShardPoolForDisplay(pool,side){
 }
 function layoutManaPoolCards(host){
   if(!host)return;const cards=[...host.querySelectorAll(':scope > .mana-card')];if(!cards.length)return;
-  const sample=cards.find(c=>getComputedStyle(c).display!=='none')||cards[0];
-  const measured=parseFloat(getComputedStyle(sample).getPropertyValue('--gl-mana-original-width'))||parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--std-w'))||parseFloat(getComputedStyle(sample).width)||64;
-  // clientWidth is in the card's *local containing-block units*; DOMRects
-  // may be scaled and cannot be mixed with absolute-positioned CSS `left`.
-  const hostWidth=Math.max(8,host.clientWidth||8);
-  const cw=Math.max(6,Math.min(measured,hostWidth-6));
-  const inner=Math.max(cw,hostWidth-4),naturalStep=cw+5,start=2;
+  const rootCss=getComputedStyle(document.documentElement);
+  const ratio=parseFloat(rootCss.getPropertyValue('--hero-ratio'))||5/7;
+  // F36: use the current unrotated Hero face, never a previous Shard's
+  // fitted inline width. Overlap the fixed-size faces before considering
+  // a fit fallback (only if a single card cannot fit the host).
+  const base=parseFloat(rootCss.getPropertyValue('--hero-base-w-logical'))||108;
+  const unit=parseFloat(rootCss.getPropertyValue('--gl-field-scale'))||1;
+  const hero=document.querySelector('.hero-lane .hero-card');
+  const heroW=(hero&&parseFloat(getComputedStyle(hero).width))||base*1.32;
+  const measured=heroW*(Number(rootCss.getPropertyValue('--gl-mana-hero-ratio'))||.56);
+  const hostCss=getComputedStyle(host);
+  const hostWidth=parseFloat(hostCss.width)||host.clientWidth;
+  const hostHeight=parseFloat(hostCss.height)||host.clientHeight;
+  if(hostWidth<1||hostHeight<1)return;
+  const start=Math.min(2*unit,Math.max(0,(hostWidth-1)/2));
+  const inner=Math.max(1,hostWidth-2*start);
+  const cw=Math.max(1,Math.min(measured,inner,hostHeight*ratio));
+  const naturalStep=cw+5*unit;
   // One continuous Shard stack. Position sorting is handled by renderPool; layering follows
   // the visual stack direction only, never Shard type and never payment-selection state.
   // The last Shard must never extend beyond its Pool boundary, even at
   // nonstandard browser zoom. Overlap rather than overflowing when crowded.
-  const step=cards.length<=1?0:Math.max(0,Math.min(naturalStep,(inner-cw-2)/(cards.length-1)));
+  const step=cards.length<=1?0:Math.max(0,Math.min(naturalStep,(inner-cw)/(cards.length-1)));
   const isPlayer=host===playerManaHost||host.id==='manaCards';
   cards.forEach((c,i)=>{
     // Resize card's box, keeping click hitbox within Pool when needed.
-    c.style.width=cw+'px';
-    c.style.left=(isPlayer?(start+i*step):(Math.max(2,hostWidth-cw-2-i*step)))+'px';
+    c.style.width=cw+'px';c.style.height=(cw/ratio)+'px';
+    c.style.left=(isPlayer?(start+i*step):(Math.max(start,hostWidth-cw-start-i*step)))+'px';
     // Player: farther right = in front. Opponent: leftmost (latest visually added) = in front.
     // A selected/lifted Shard changes only Y; it must not jump above a Shard that is already
     // in front of it in the horizontal stack.
@@ -2788,7 +2886,7 @@ function directActionNormalWidth(stage){
   const app=document.querySelector('.app');
   const hero=app?.querySelector('.gl-hero-physical-stack>.hero-card')||app?.querySelector('.hero-lane>.hero-card');
   const root=getComputedStyle(document.documentElement),mobile=adaptiveStageActive();
-  const fallback=(parseFloat(root.getPropertyValue('--hero-base-w-logical'))||108)*(hasUnifiedMobilePreviewStage()?1.14:1.20);
+  const fallback=(parseFloat(root.getPropertyValue('--hero-base-w-logical'))||108)*1.32;
   const css=hero?getComputedStyle(hero):null;
   const w=parseFloat(css?.width)||fallback,h=parseFloat(css?.height)||w*7/5;
   const face=Math.min(w,h*5/7);
@@ -3264,26 +3362,8 @@ function renderExpStack(pack,h,exhaustedVisual){
     wrap.appendChild(slot);
   }
   pack.appendChild(wrap);
-  // Exact v6.90.9 EXP geometry, with production gl-* class naming only.
-  const heroEl=pack.querySelector(':scope > .hero-card');
-  if(heroEl){
-    const visibleW=Number(heroEl.offsetWidth||0),visibleH=Number(heroEl.offsetHeight||0);
-    if(visibleW>0&&visibleH>0){
-      wrap.style.setProperty('--gl-exp-stack-height',visibleH+'px');
-      // The Hero container uses --hero-ratio: .68, whereas Season 0 Hero art
-      // is 320x448 (5:7). object-fit:contain leaves small top/bottom gutters.
-      // Measure the VISIBLE card art, not the taller container, so Ready EXP
-      // edges can sit exactly 1 CSS px inside its upper and lower boundaries.
-      // Keep the old dimensions for the Exhausted, rotated stack unchanged.
-      const art=heroEl.querySelector('img');
-      const naturalRatio=(art&&art.naturalWidth>0&&art.naturalHeight>0)
-        ?art.naturalHeight/art.naturalWidth:7/5;
-      const visibleArtH=Math.min(visibleH,visibleW*naturalRatio);
-      wrap.style.setProperty('--gl-exp-ready-art-height',visibleArtH.toFixed(3)+'px');
-      wrap.style.setProperty('--gl-exp-exhausted-stack-width',visibleH+'px');
-      wrap.style.setProperty('--gl-exp-exhausted-half-height',(visibleW/2)+'px');
-    }
-  }
+  // CSS uses the same 5:7 Hero face for both poses. No stored pixel snapshot
+  // can become stale after resize, fullscreen or rotation.
 }
 // EXP is public under a Hero, but the raised Player Hand can overlap the
 // small lower-left counter. The counter is a real disabled button while ANY
@@ -4735,14 +4815,14 @@ function liveOptionalSwapDestinations(s,p){
 function liveTargetSwapDestinations(s,p){
   if(!s||!p||!laneOrder.includes(p.target_lane))return [];
   const heroes=sideHeroes(s,p.target_side)||{},source=heroes[p.target_lane];
-  if(!swapPreviewIsActive(source)||swapPreviewStatus(source))return [];
+  if(!(swapPreviewIsActive(source)||swapPreviewIsLegacy(source))||(swapPreviewIsActive(source)&&swapPreviewStatus(source)))return [];
   const alive=side=>laneOrder.filter(l=>swapPreviewIsActive(sideHeroes(s,side)?.[l])).length;
   if(alive('PLAYER')===1&&alive('AI')===1)return [];
   const allowed=p.target_lane==='LEFT'?['CENTER']:p.target_lane==='RIGHT'?['CENTER']:['LEFT','RIGHT'];
   return [...new Set(Array.isArray(p.swap_options)?p.swap_options:[])].filter(lane=>
     allowed.includes(lane)&&lane!==p.target_lane&&!!heroes[lane]&&
     (swapPreviewIsActive(heroes[lane])||swapPreviewIsLegacy(heroes[lane]))&&
-    !swapPreviewStatus(heroes[lane]));
+    (swapPreviewIsLegacy(heroes[lane])||!swapPreviewStatus(heroes[lane])));
 }
 // Only in mobile mode, selection changes must not jump a scrolled card-list
 // back to its first row. Hand-return searches retain their separate F24 key.
