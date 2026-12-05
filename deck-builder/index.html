@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <script src="js/s0-tablet-landscape-gate.js?v=1.70-tablet-scroll-hotfix-20261128-web1"></script>
   <meta name="color-scheme" content="dark">
-  <script defer src="/assets/js/gl-site-analytics.js?v=20261120-v1"></script>
+  <script defer src="/assets/js/gl-site-analytics.js?v=20261206-v2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="../assets/css/gl-site-brand.css?v=20261129-v9-gold">
   <link rel="stylesheet" href="../assets/css/gl-site-navigation.css?v=20261129-v9-gold">
   <link rel="stylesheet" href="css/s0-toast-feedback.css?v=1.68-toast-center-20261124">
+<link rel="stylesheet" href="css/s0-deck-showcase.css?v=1.71-web">
 </head>
 <body>
   <div class="app-shell">
@@ -251,19 +252,13 @@
     </div>
   </dialog>
 
-  <dialog id="mainDeckViewDialog" class="app-dialog legacy-reference-dialog">
-    <div class="dialog-card legacy-reference-card">
-      <div class="legacy-reference-head">
-        <div><span class="dialog-eyebrow">MAIN DECK</span><h2>Deck View</h2></div>
-        <div class="main-deck-view-status">
-          <span id="mainDeckViewValidation" class="deck-validation">Deck Invalid</span>
-          <div class="large-total"><strong id="mainDeckViewCount">0</strong><span>/ 50</span></div>
-        </div>
-        <button id="mainDeckViewClose" class="dialog-close" type="button" aria-label="Close">×</button>
+  <dialog id="mainDeckViewDialog" class="app-dialog gls-dialog" aria-label="Full Deck View">
+    <div class="gls-stage">
+      <div id="mainDeckViewGrid" class="gls-showcase" aria-label="Complete Legacy, Mana and Main Deck showcase"></div>
+      <div class="gls-actions">
+        <button id="deckShowcaseExport" class="gls-export-btn" type="button">EXPORT PNG</button>
+        <button id="mainDeckViewClose" type="button" aria-label="Close Deck View">×</button>
       </div>
-      <p class="legacy-reference-note">View only. Select a card preview icon to inspect card details.</p>
-      <div id="mainDeckViewGrid" class="legacy-reference-grid" aria-label="Main Deck visual overview"></div>
-      <div id="mainDeckViewEmpty" class="main-deck-view-empty" hidden>No cards in Main Deck.</div>
     </div>
   </dialog>
 
@@ -315,7 +310,8 @@
   <script src="js/s0-modal-shared.js?v=1.52"></script>
   <script src="js/s0-card-thumbnails-v1.68.js?v=20261129-v9-gold"></script>
   <script src="js/s0-card-image-loader-v1.68.js?v=1.70-main-r40-20261127-web"></script>
-  <script src="js/app-s0.js?v=20261129-v9-gold"></script>
+  <script src="js/s0-deck-showcase.js?v=1.71-web"></script>
+  <script src="js/app-s0.js?v=1.71-full-deck-showcase-web"></script>
   <script>
   // file:// URLs have no web-server index fallback; directory anchors would
   // open a file listing instead of Deck Builder in Firefox and other browsers.

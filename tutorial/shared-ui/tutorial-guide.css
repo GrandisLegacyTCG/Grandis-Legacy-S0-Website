@@ -1,0 +1,92 @@
+/* Tutorial v0.7. Read-only guide portal mirrors the logical Battlefield canvas.
+   The portal is outside the dimmed app; only its HIDE/GUIDE button can hit-test. */
+.gl-lobby-difficulties,.gl-lobby-global-nav{display:none!important}
+.gl-tutorial-locked{position:relative;isolation:isolate;cursor:default!important;border-style:dashed!important;border-color:rgba(143,160,177,.28)!important;background:rgba(5,14,23,.58)!important}
+.gl-tutorial-locked .hero-card{pointer-events:none!important;filter:saturate(.7);opacity:.8}
+.gl-tutorial-locked .hero-card img{pointer-events:none!important}
+.gl-tutorial-guide-slot .hero-card{visibility:hidden!important}
+.gl-tutorial-slot-label{position:absolute;z-index:4;top:6px;left:8px;color:#a8b9ca;letter-spacing:.1em;font-size:calc(10 * var(--gl-field-unit));font-weight:800;pointer-events:none}
+.gl-tutorial-guide-slot .gl-tutorial-slot-label{visibility:hidden}
+.gl-tutorial-portal{position:fixed;top:0;left:0;z-index:2147482500;transform-origin:0 0;pointer-events:none!important;overflow:visible;isolation:isolate}
+.gl-tutorial-portal[hidden],.gl-tutorial-portal [hidden]{display:none!important}
+.gl-tutorial-portrait{position:absolute;object-fit:contain;object-position:center top;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 6px #000a)}
+.gl-tutorial-guide{position:absolute;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none!important;line-height:1.3;font-family:Noto,Arial,sans-serif}
+.gl-tutorial-speech{pointer-events:none;position:relative;width:100%;box-sizing:border-box;padding:9px 11px;background:linear-gradient(160deg,#122b42,#091723);color:#f5f6f8;border:1px solid #718498;border-radius:10px;box-shadow:0 4px 15px #0009;font-size:calc(13 * var(--gl-field-unit) + 4px);overflow-wrap:anywhere}
+.gl-tutorial-guide[data-dock="arvon"] .gl-tutorial-speech::after{content:'';position:absolute;right:-5px;top:50%;width:8px;height:8px;background:#091723;border-right:1px solid #718498;border-top:1px solid #718498;transform:rotate(45deg)}
+.gl-tutorial-speech strong{display:block;font-weight:800;font-size:calc(12 * var(--gl-field-unit) + 4px);color:#f4d35e;letter-spacing:.025em;margin-bottom:4px}
+.gl-tutorial-copy{margin:0;overflow-wrap:anywhere}
+.gl-tutorial-toggle{pointer-events:auto;flex:none;padding:5px 8px;min-height:26px;border:1px solid #728ba0;border-radius:7px;background:#12263a;color:#f4d35e;cursor:pointer;font:800 calc(11 * var(--gl-field-unit) + 1px) Noto,Arial,sans-serif}
+.gl-tutorial-guide.is-off .gl-tutorial-speech{display:none}
+.gl-tutorial-coin-tip{color:#f1d370;font-weight:750;font-size:13px;line-height:1.35;padding:6px 10px;margin:8px auto 0;text-align:center;border:1px solid #b79b57;border-radius:7px;background:#132234;animation:glTutorialHintPulse .8s ease-in-out 2;pointer-events:none}
+.gl-coin-winner .gl-tutorial-first-turn{max-width:560px;margin:8px auto 2px;color:#e7d9a2;font-size:1.05em;line-height:1.35}
+.gl-coin-winner .gl-tutorial-first-turn strong{font-size:inherit;display:inline;color:#f4d35e}
+@keyframes glTutorialHintPulse{0%,100%{box-shadow:0 0 0 0 #e5c66a22}50%{box-shadow:0 0 0 4px #e5c66a44}}
+@media (prefers-reduced-motion:reduce){.gl-tutorial-coin-tip{animation:none!important}}
+html[data-gl-platform="mobile"] .gl-tutorial-guide{gap:6px}
+html[data-gl-platform="mobile"] .gl-tutorial-speech{font-size:calc(clamp(22px,calc(24 * var(--gl-field-unit)),32px) + 4px);padding:8px 10px;line-height:1.2}
+html[data-gl-platform="mobile"] .gl-tutorial-speech strong{font-size:calc(clamp(19px,calc(21 * var(--gl-field-unit)),28px) + 4px);margin-bottom:4px}
+html[data-gl-platform="mobile"] .gl-tutorial-toggle{min-height:40px;font-size:clamp(18px,calc(21 * var(--gl-field-unit)),26px);padding:5px 10px}
+html[data-gl-form-factor="tablet"] .gl-tutorial-speech{font-size:calc(clamp(15px,calc(16 * var(--gl-field-unit)),20px) + 4px)}
+html[data-gl-form-factor="tablet"] .gl-tutorial-speech strong{font-size:calc(clamp(14px,calc(15 * var(--gl-field-unit)),19px) + 4px)}
+html[data-gl-form-factor="tablet"] .gl-tutorial-toggle{font-size:clamp(13px,calc(14 * var(--gl-field-unit)),18px);min-height:34px}
+/* F47.13: use natural flow, not two independent fixed positions. Keep the
+   original font sizes, payload and show/hide contracts. Same coordinate
+   space for both overlays, including rotated phone portrait. */
+.gl-tutorial-notice-rail{position:absolute;left:50%;top:6.5%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);z-index:11858;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;box-sizing:border-box}
+.gl-tutorial-notice-rail:has(.gl-response-route-guide.open){top:8px}
+.gl-tutorial-notice-rail>.gl-conditional-attack,.gl-tutorial-notice-rail>.gl-response-route-guide{position:relative;left:auto;top:auto;transform:none;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;flex:none}
+.gl-tutorial-notice-rail>.gl-conditional-attack:not(.show){display:none}
+.gl-tutorial-notice-rail .gl-conditional-attack-name,.gl-tutorial-notice-rail .gl-conditional-attack-summary{white-space:normal;text-align:center}
+.gl-tutorial-notice-rail>.gl-response-route-guide{max-width:min(810px,100%)}
+
+/* Keep the optional control in the title row, not another row of layout. */
+.gl-tutorial-guide{display:block}
+.gl-tutorial-speech strong{padding-right:var(--gl-guide-title-reserve,70px);min-height:24px;display:flex;align-items:center}
+.gl-tutorial-toggle{position:absolute;right:5px;top:5px}
+.gl-tutorial-guide.is-off{min-height:0}
+html[data-gl-platform="mobile"] .gl-tutorial-speech strong{padding-right:var(--gl-guide-title-reserve,108px);min-height:40px}
+html[data-gl-form-factor="tablet"] .gl-tutorial-speech strong{padding-right:var(--gl-guide-title-reserve,85px);min-height:34px}
+
+/* F47.5: AI RIGHT default dock, above dimming but below card previews. */
+.gl-tutorial-portrait{z-index:0;object-fit:contain;pointer-events:none!important}
+.gl-tutorial-guide{z-index:1}
+.gl-tutorial-guide[style*="--gl-guide-fit-font"] .gl-tutorial-speech{font-size:var(--gl-guide-fit-font)!important}
+.gl-tutorial-guide.is-off .gl-tutorial-toggle{left:50%;top:50%;right:auto;transform:translate(-50%,-50%);display:grid;place-items:center;text-align:center;line-height:1}
+/* F47.14: optional, non-interactive Arvon introductions. */
+.gl-tutorial-intro{display:flex;align-items:center;gap:10px;color:#edf4fb;font-family:Noto,Arial,sans-serif;pointer-events:none;min-width:0;box-sizing:border-box}
+.gl-tutorial-intro img{display:block;object-fit:contain;object-position:center bottom;flex:none;width:65px;height:65px;filter:drop-shadow(0 3px 5px #0009);pointer-events:none}
+.gl-tutorial-intro>div{min-width:0;background:linear-gradient(160deg,#122b42,#091723);border:1px solid #718498;border-radius:9px;padding:8px 11px;box-sizing:border-box;line-height:1.3}
+.gl-tutorial-intro strong{display:block;color:#f4d35e;font-size:16px;font-weight:800;margin-bottom:3px}
+.gl-tutorial-intro-copy{margin:0!important;color:#f5f6f8!important;font-size:16px;line-height:1.3}
+.gl-tutorial-intro--lobby{flex:1 1 auto;max-width:680px;margin-right:auto}
+.gl-tutorial-intro--lobby img{width:76px;height:76px}
+.gl-lobby-foot:has(.gl-tutorial-intro--lobby){justify-content:space-between!important;gap:18px!important}
+.gl-lobby-foot:has(.gl-tutorial-intro--lobby) .gl-lobby-start{flex:none}
+html.gl-mobile-landscape-lobby .gl-tutorial-intro--lobby img{width:54px;height:54px}
+html.gl-mobile-landscape-lobby .gl-tutorial-intro--lobby>div{padding:5px 8px}
+html.gl-mobile-landscape-lobby .gl-tutorial-intro--lobby strong{font-size:15px;margin-bottom:2px}
+html.gl-mobile-landscape-lobby .gl-tutorial-intro--lobby .gl-tutorial-intro-copy{font-size:17px}
+/* F47.15: the optional guide never participates in the centered coin
+   card's flex layout. Fit the guide into a measured free rectangle. */
+.gl-tutorial-intro--coin{position:absolute;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:left;box-sizing:border-box;max-width:100%;z-index:1;overflow:hidden}
+.gl-tutorial-intro--coin img{width:108px;height:108px;max-width:100%;max-height:var(--gl-coin-portrait-size,108px)}
+.gl-tutorial-intro--coin>div{width:100%}
+.gl-tutorial-intro--coin[data-layout="row"]{flex-direction:row;gap:8px}
+.gl-tutorial-intro--coin[data-layout="row"] img{width:var(--gl-coin-portrait-size,54px);height:var(--gl-coin-portrait-size,54px)}
+.gl-tutorial-intro--coin[data-layout="row"]>div{width:auto;flex:1;min-width:0}
+.gl-tutorial-intro--coin[hidden]{display:none!important}
+/* The result's existing first-turn line is spoken by Arvon when he fits. */
+.gl-coin-overlay:has(.gl-tutorial-coin-result:not([hidden])) .gl-coin-winner .gl-tutorial-first-turn{display:none!important}
+html.gl-mobile-landscape-coin .gl-tutorial-intro--coin .gl-tutorial-intro-copy{font-size:19px}
+html.gl-mobile-landscape-coin .gl-tutorial-intro--coin strong{font-size:19px}
+@media(max-width:730px){
+ html:not(.gl-mobile-landscape-lobby) .gl-lobby-foot:has(.gl-tutorial-intro--lobby){flex-wrap:wrap}
+}
+
+/* v0.5: optional Guide is independently positioned in measured free space.
+   Preserve the popup's layout, card preview priority and existing dimmer. */
+.gl-tutorial-guide[style*="--gl-guide-fit-title"] .gl-tutorial-speech strong{font-size:var(--gl-guide-fit-title)!important}
+
+/* F47.17: fixed, non-interactive deck names are plain text, not selectors. */
+.gl-lobby-panel .gl-lobby-picker .gl-lobby-deck-trigger,
+html.gl-mobile-landscape-lobby .gl-lobby-panel .gl-lobby-picker .gl-lobby-deck-trigger{border:0!important;background:transparent!important;box-shadow:none!important;padding-left:0!important;cursor:default!important}

@@ -502,18 +502,38 @@ function renderLegacyDeck(){
   bindCardReviewAndHover($('legacySlotsGrid'));bindLegacyDropZones();
 }
 
-function mainDeckViewCardHtml(card,quantity){return `<article class="legacy-reference-card-tile" title="${esc(card.name)}"><img loading="lazy" decoding="async" src="${cardPreviewSrc(card)}" data-gl-original-src="${card.image}" alt="${esc(card.name)}"><span class="quantity-badge main-deck-view-quantity">×${quantity}</span><button class="review-button" type="button" data-review-id="${esc(card.id)}" aria-label="Preview ${esc(card.name)}"><img src="assets/ui/expand.png" alt=""></button></article>`}
 function renderMainDeckView(){
-  const grid=$('mainDeckViewGrid');if(!grid)return;
-  const entries=Object.entries(state.deck).filter(([,qty])=>Number(qty)>0).map(([id,quantity])=>({card:state.byId.get(id),quantity:Number(quantity)})).filter(x=>x.card).sort(mainDeckSort);
-  const report=s0Validation(),valid=report.ok;
-  $('mainDeckViewCount').textContent=String(countDeck());
-  $('mainDeckViewValidation').textContent=valid?'Deck Valid':'Deck Invalid';
-  $('mainDeckViewValidation').classList.toggle('valid',valid);$('mainDeckViewValidation').classList.toggle('invalid',!valid);
-  window.GL_S0_VALIDATION_TIP?.setBadge($('mainDeckViewValidation'),report);
-  grid.innerHTML=entries.map(({card,quantity})=>mainDeckViewCardHtml(card,quantity)).join('');
-  $('mainDeckViewEmpty').hidden=entries.length>0;
-  grid.querySelectorAll('[data-review-id]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();openCardReview(button.dataset.reviewId)}));
+  const root=$('mainDeckViewGrid');if(!root)return;
+  const main=Object.entries(state.deck).filter(([,qty])=>Number(qty)>0)
+    .map(([id,quantity])=>{const card=state.byId.get(id);return card?{
+      id:card.id,name:card.name,image:card.image,thumb:cardPreviewSrc(card),
+      quantity:Number(quantity),family:card.family}:null;}).filter(Boolean);
+  const legacy=state.slots.map(slot=>{
+    const p=state.progressionById.get(slot.progressionId);if(!p)return null;
+    const cards=p.cardIds.map(id=>state.legacyById.get(id)).filter(Boolean).map(c=>({
+      id:c.id,name:c.name,image:c.image,thumb:cardPreviewSrc(c)}));
+    const selectedLegacy=state.legacyById.get(slot.legacyId);
+    return {name:p.name,baseClass:p.baseClass,cards,
+      legacy:selectedLegacy?{id:selectedLegacy.id,name:selectedLegacy.name,image:selectedLegacy.image,thumb:cardPreviewSrc(selectedLegacy)}:null};
+  }).filter(Boolean);
+  const assetRoot=window.GL_DECK_BUILDER_BASE||'';
+  window.GL_S0_DECK_SHOWCASE.render(root,{
+    name:$('deckName').value.trim()||'New Deck',valid:s0Validation().ok,
+    main,legacy,shards:s0Draft().shard_deck,assetRoot,
+    logo:assetRoot+'assets/ui/grandis-legacy-logo.webp'
+  });
+}
+async function exportDeckShowcase(){
+  const button=$('deckShowcaseExport');
+  if(button.disabled)return;
+  button.disabled=true;button.textContent='EXPORTING…';
+  try{
+    await window.GL_S0_DECK_SHOWCASE.exportPNG($('mainDeckViewGrid'));
+    toast('Deck image exported','success',2000);
+  }catch(error){
+    console.error('Deck image export failed:',error);
+    toast('PNG export failed: '+(error?.message||'Unable to render cards'),'error',2000);
+  }finally{button.disabled=false;button.textContent='EXPORT PNG';}
 }
 function openMainDeckView(){renderMainDeckView();if(!$('mainDeckViewDialog').open)$('mainDeckViewDialog').showModal()}
 
@@ -952,7 +972,7 @@ function bindStaticEvents(){
   $('newDeckButton').addEventListener('click',openNewDeckFlow);$('createBlankDeck').addEventListener('click',chooseBlank);$('importDeckStart').addEventListener('click',()=>$('deckFileInput').click());$('newDeckClose').addEventListener('click',closeNewDeckDialog);
   $('importDeckButton').addEventListener('click',()=>$('deckFileInput').click());$('deckFileInput').addEventListener('change',event=>{const file=event.target.files?.[0];if(file)importDeckFile(file)});$('exportDeckButton').addEventListener('click',exportDeck);
   $('mainDeckViewOpen').addEventListener('click',openMainDeckView);
-  $('mainDeckViewClose').addEventListener('click',()=>$('mainDeckViewDialog').close());
+  $('mainDeckViewClose').addEventListener('click',()=>$('mainDeckViewDialog').close());$('deckShowcaseExport').addEventListener('click',exportDeckShowcase);$('mainDeckViewGrid').addEventListener('click',event=>{const card=event.target.closest('[data-showcase-card-id]');if(card)openCardReview(card.dataset.showcaseCardId)});
   $('mainDeckViewDialog').addEventListener('click',event=>{if(event.target===$('mainDeckViewDialog'))$('mainDeckViewDialog').close()});
   $('reviewClose').addEventListener('click',()=>$('cardReviewDialog').close());$('cardReviewDialog').addEventListener('click',event=>{if(event.target===$('cardReviewDialog'))$('cardReviewDialog').close()});
   $('newDeckDialog').addEventListener('cancel',event=>{if(state.initialChoicePending)event.preventDefault()});$('newDeckDialog').addEventListener('click',event=>{if(event.target===$('newDeckDialog')&&!state.initialChoicePending)$('newDeckDialog').close()});
@@ -1023,7 +1043,7 @@ function s0Validation(){
 function s0Export(style){
  const deck=s0Draft(),validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'R4.0-MainDeck_R4.0-LegacyDeck-PlayerRulebook-v3.4',rulebook:'v3.4',season:'S0',builder_version:'1.70',style,
+  source_authority:'R4.0-MainDeck_R4.0-LegacyDeck-PlayerRulebook-v3.4',rulebook:'v3.4',season:'S0',builder_version:'1.71',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
   main_deck:deck.main_deck,shard_deck:deck.shard_deck,

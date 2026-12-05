@@ -1,6 +1,7 @@
-/* Grandis Legacy S0 | Website-wide GA4 initialization | 2026-11-20.
+/* Grandis Legacy S0 | Website-wide GA4 initialization | 2026-12-06.
  * Canonical property: Homepage G-FVQCYF8PKQ, shared by all non-PvP pages.
  * Deck Builder also retains its former property G-TG5921Z2EL for continuity.
+ * Tutorial retains its Season 1 VS AI/Tutorial property G-4C2Z5T0EWR.
  * One library load + one 'js' initialization per page. No gameplay dependency. */
 (function () {
   'use strict';
@@ -8,6 +9,7 @@
   window.__GL_S0_ANALYTICS_LOADED__ = true;
   var primaryId = 'G-FVQCYF8PKQ';
   var deckBuilderId = 'G-TG5921Z2EL';
+  var tutorialId = 'G-4C2Z5T0EWR';
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () {window.dataLayer.push(arguments);};
   window.gtag('js', new Date());
@@ -15,6 +17,9 @@
   var routePath = new URL(document.baseURI).pathname;
   if (/^\/deck-builder(?:\/|$)/.test(routePath)) {
     window.gtag('config', deckBuilderId);
+  }
+  if (/^\/tutorial(?:\/|$)/.test(routePath)) {
+    window.gtag('config', tutorialId);
   }
   var tag = document.createElement('script');
   tag.async = true;

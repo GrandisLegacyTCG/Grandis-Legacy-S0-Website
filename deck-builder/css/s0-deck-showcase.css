@@ -1,0 +1,158 @@
+/* Shared Deck Showcase, exclusively scoped to its dialog.
+   Both editing styles use identical markup and design. */
+#mainDeckViewDialog.gls-dialog {
+  box-sizing:border-box!important;
+  padding:0!important;
+  width:min(1600px,calc(100vw - 20px))!important;
+  max-width:calc(100vw - 20px)!important;
+  height:auto!important;
+  max-height:calc(100dvh - 16px)!important;
+  overflow:hidden!important;
+  background:#15161d!important;
+  color:#f5f3ed!important;
+  border:1px solid #494d59!important;
+  border-radius:11px!important;
+  box-shadow:0 15px 65px #000b!important;
+}
+#mainDeckViewDialog.gls-dialog::backdrop{background:rgba(0,0,0,.82)}
+#mainDeckViewDialog.gls-dialog .gls-stage{position:relative;max-height:calc(100dvh - 18px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#mainDeckViewDialog.gls-dialog #mainDeckViewGrid.gls-showcase{
+  display:block!important;min-width:0!important;max-width:none!important;
+  width:100%!important;height:auto!important;overflow:visible!important;
+  padding:0 0 9px!important;margin:0!important;
+  color:#f5f3ed;background:#242630;
+  font-family:"Noto Sans",Arial,sans-serif;font-size:12px;
+  line-height:1.32;box-sizing:border-box;
+}
+#mainDeckViewDialog.gls-dialog #mainDeckViewGrid.gls-showcase::after{display:none!important;content:none!important}
+#mainDeckViewDialog .gls-showcase *,#mainDeckViewDialog .gls-showcase *::before,#mainDeckViewDialog .gls-showcase *::after{box-sizing:border-box}
+#mainDeckViewDialog .gls-header{display:flex;align-items:center;gap:15px;padding:11px 220px 11px 16px;min-height:72px;background:#1b1d27;border-bottom:1px solid #484b57}
+#mainDeckViewDialog .gls-logo{display:block;width:130px;height:auto;max-height:47px;object-fit:contain;filter:none!important;box-shadow:none!important;flex-shrink:0;background:transparent!important}
+#mainDeckViewDialog .gls-head-copy{min-width:0;flex:1}
+#mainDeckViewDialog .gls-kicker{display:block;color:#e5be73;font-size:9px;font-weight:900;letter-spacing:.12em}
+#mainDeckViewDialog .gls-title{font-size:24px!important;line-height:1.2!important;font-weight:800!important;color:#fff!important;letter-spacing:-.02em;margin:2px 0!important;overflow-wrap:anywhere}
+#mainDeckViewDialog .gls-subtitle{font-size:10px;color:#aeb4c3;margin:1px 0}
+#mainDeckViewDialog .gls-header-status{display:flex;align-items:center;gap:13px;flex:none}
+#mainDeckViewDialog .gls-valid{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 10px;border:1px solid #397451;border-radius:20px;color:#9deab3;font-size:11px;font-weight:750}
+#mainDeckViewDialog .gls-valid:before{content:"";display:inline-block;background:#61d68b;border-radius:50%;width:7px;height:7px}
+#mainDeckViewDialog .gls-valid.invalid{color:#ffb2a4;border-color:#9b514d}
+#mainDeckViewDialog .gls-valid.invalid:before{background:#fa786c}
+#mainDeckViewDialog .gls-valid.incomplete{color:#efd28a;border-color:#9a7a3b}
+#mainDeckViewDialog .gls-valid.incomplete:before{background:#e5be73}
+#mainDeckViewDialog .gls-total{display:flex;flex-direction:column;text-align:right;white-space:nowrap}
+#mainDeckViewDialog .gls-total strong{font-size:23px;line-height:1;font-weight:900}
+#mainDeckViewDialog .gls-total small{color:#aeb4c3;font-size:8px;font-weight:850;letter-spacing:.055em}
+#mainDeckViewDialog .gls-actions{position:absolute;z-index:6;top:20px;right:12px;display:flex;gap:7px;align-items:center}
+#mainDeckViewDialog .gls-export-btn{height:32px!important;min-height:32px!important;border:1px solid #a2823a!important;border-radius:6px!important;background:#28251d!important;padding:0 12px!important;color:#ffda81!important;font-size:11px!important;font-weight:900!important;white-space:nowrap;cursor:pointer}
+#mainDeckViewDialog .gls-export-btn:hover{background:#3b3422!important}
+#mainDeckViewDialog #mainDeckViewClose{position:static!important;inset:auto!important;margin:0!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;flex:0 0 34px!important;border:1px solid #575b67!important;border-radius:6px!important;background:#21232c!important;color:#fff!important;font-size:24px!important;line-height:1!important;cursor:pointer}
+#mainDeckViewDialog .gls-upper{display:grid;grid-template-columns:minmax(0,3.12fr) minmax(0,1.2fr);gap:8px;margin:8px 10px 0}
+#mainDeckViewDialog .gls-section{min-width:0;margin:8px 10px 0;background:#1b1d27;border:1px solid #454957;border-radius:8px;overflow:hidden}
+#mainDeckViewDialog .gls-upper>.gls-section{margin:0}
+#mainDeckViewDialog .gls-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:5px 10px;background:#1e202a;border-bottom:1px solid #363a46}
+#mainDeckViewDialog .gls-section-label{font-size:8px;letter-spacing:.11em;font-weight:900;color:#e5be73}
+#mainDeckViewDialog .gls-section-title{font-size:14px;line-height:1.15;margin:1px 0 0;font-weight:800;color:#fff}
+#mainDeckViewDialog .gls-section-total{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+#mainDeckViewDialog .gls-section-total strong{font-size:21px;line-height:1;font-weight:900}
+#mainDeckViewDialog .gls-section-total span{color:#aeb4c3;font-size:10px}
+#mainDeckViewDialog .gls-legacy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px}
+#mainDeckViewDialog .gls-package{min-width:0;background:#222530;border:1px solid #414552;border-radius:6px;padding:6px}
+#mainDeckViewDialog .gls-package-header{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:18px;margin-bottom:4px}
+#mainDeckViewDialog .gls-package-header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:10px;font-weight:850;color:#fff}
+#mainDeckViewDialog .gls-package-header small{flex:none;color:#e5be73;font-size:8px;font-weight:800}
+#mainDeckViewDialog .gls-progression{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:start}
+#mainDeckViewDialog .gls-hero-card{text-align:center;min-width:0}
+#mainDeckViewDialog .gls-hero-card .gls-stack{width:calc(100% - 7px);max-width:72px;margin:0 auto 1px}
+#mainDeckViewDialog .gls-hero-rank{display:block;white-space:nowrap;font-size:7px;font-weight:900;color:#c3c7d2}
+#mainDeckViewDialog .gls-hero-card:last-child .gls-hero-rank{color:#f3cc7c}
+#mainDeckViewDialog .gls-mana-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;align-items:start}
+#mainDeckViewDialog .gls-mana-grid[data-piles="5"],#mainDeckViewDialog .gls-mana-grid[data-piles="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#mainDeckViewDialog .gls-mana-item{text-align:center;min-width:0;padding:5px 2px 4px;background:#222530;border:1px solid #414552;border-radius:6px}
+#mainDeckViewDialog .gls-mana-item .gls-stack{width:calc(100% - 6px);max-width:69px;margin:0 auto 3px}
+#mainDeckViewDialog .gls-mana-name{font-size:8px;font-weight:850;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainDeckViewDialog .gls-mana-kind{font-size:7px;color:#aeb4c3;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainDeckViewDialog .gls-main-body{padding:5px 9px 9px}
+#mainDeckViewDialog .gls-summary{display:flex;align-items:center;gap:14px;min-height:23px;padding:0 2px 4px;margin-bottom:7px;border-bottom:1px solid #363a46;color:#aeb4c3;font-size:9px}
+#mainDeckViewDialog .gls-summary strong{color:#fff;font-weight:900}
+#mainDeckViewDialog .gls-unique{margin-left:auto;font-size:8px;letter-spacing:.04em;font-weight:800}
+#mainDeckViewDialog .gls-main-grid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px 4px;align-items:start}
+#mainDeckViewDialog .gls-main-item{min-width:0;text-align:center}
+#mainDeckViewDialog .gls-main-item .gls-stack{max-width:98px;width:calc(100% - 7px);margin:0 auto}
+#mainDeckViewDialog .gls-stack{display:block;position:relative;aspect-ratio:5/7;isolation:isolate;border:0;background:none;padding:0;min-width:0;cursor:pointer;color:inherit}
+#mainDeckViewDialog .gls-stack .gls-art{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border:1px solid #555966;border-radius:6px;background:#11131a;box-shadow:0 2px 5px #0006}
+#mainDeckViewDialog .gls-stack .gls-rear1{left:4px;top:4px;filter:brightness(.72);transform:rotate(.55deg);z-index:0}
+#mainDeckViewDialog .gls-stack .gls-rear2{left:8px;top:7px;filter:brightness(.59);transform:rotate(1deg);z-index:0}
+#mainDeckViewDialog .gls-stack .gls-front{z-index:2}
+#mainDeckViewDialog .gls-stack .gls-badge{position:absolute;left:5px;bottom:5px;z-index:4;display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:28px;padding:0 6px;border:1px solid #777d8c;border-radius:6px;background:rgba(12,14,20,.96);color:#fff;font-size:15px;font-weight:900;line-height:1;box-shadow:0 2px 7px #0009}
+#mainDeckViewDialog .gls-stack:focus-visible{outline:2px solid #ffda81;outline-offset:3px}
+#mainDeckViewDialog .gls-placeholder{display:grid;place-items:center;min-height:35px;border:1px dashed #575b67;border-radius:6px;color:#8e96a7;text-align:center;font-size:9px}
+#mainDeckViewDialog .gls-empty-msg{padding:20px;color:#aeb4c3;text-align:center}
+@media(min-width:1101px) and (max-height:790px){
+  #mainDeckViewDialog .gls-header{min-height:58px;padding-top:6px;padding-bottom:6px}
+  #mainDeckViewDialog .gls-section-head{min-height:36px;padding-top:4px;padding-bottom:4px}
+  #mainDeckViewDialog .gls-section{margin-top:6px}
+  #mainDeckViewDialog .gls-upper{margin-top:6px}
+  #mainDeckViewDialog .gls-main-grid{row-gap:4px}
+  #mainDeckViewDialog .gls-main-item .gls-stack{max-width:80px}
+  #mainDeckViewDialog .gls-hero-card .gls-stack{max-width:63px}
+  #mainDeckViewDialog .gls-mana-item .gls-stack{max-width:63px}
+}
+@media(max-width:1100px){
+  #mainDeckViewDialog .gls-upper{grid-template-columns:1fr}
+  #mainDeckViewDialog .gls-mana-item .gls-stack{max-width:82px}
+  #mainDeckViewDialog .gls-mana-grid[data-piles="5"],#mainDeckViewDialog .gls-mana-grid[data-piles="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #mainDeckViewDialog .gls-main-grid{grid-template-columns:repeat(9,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  #mainDeckViewDialog.gls-dialog{width:calc(100vw - 8px)!important;max-width:calc(100vw - 8px)!important}
+  #mainDeckViewDialog .gls-header{flex-wrap:wrap;gap:7px;padding:10px 10px 42px;align-items:flex-start}
+  #mainDeckViewDialog .gls-logo{width:99px;max-height:37px}
+  #mainDeckViewDialog .gls-title{font-size:18px!important}
+  #mainDeckViewDialog .gls-subtitle{font-size:9px}
+  #mainDeckViewDialog .gls-header-status{width:100%;gap:9px;justify-content:space-between}
+  #mainDeckViewDialog .gls-actions{top:82px;right:10px}
+  #mainDeckViewDialog .gls-upper{margin:7px 7px 0}
+  #mainDeckViewDialog .gls-legacy-grid{grid-template-columns:1fr}
+  #mainDeckViewDialog .gls-hero-card .gls-stack{max-width:95px}
+  #mainDeckViewDialog .gls-mana-item .gls-stack{max-width:90px}
+  #mainDeckViewDialog .gls-main-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:9px 5px}
+  #mainDeckViewDialog .gls-main-item .gls-stack{max-width:none}
+  #mainDeckViewDialog .gls-section{margin:7px 7px 0}
+  #mainDeckViewDialog .gls-summary{flex-wrap:wrap;gap:4px 11px}
+}
+@media(max-width:480px){
+  #mainDeckViewDialog .gls-main-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 7px}
+  #mainDeckViewDialog .gls-main-item .gls-stack{max-width:117px}
+  #mainDeckViewDialog .gls-mana-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mainDeckViewDialog .gls-mana-grid[data-piles="5"],#mainDeckViewDialog .gls-mana-grid[data-piles="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #mainDeckViewDialog .gls-header{padding-bottom:45px}
+  #mainDeckViewDialog .gls-actions{top:87px}
+  #mainDeckViewDialog .gls-stack .gls-badge{min-width:34px;height:27px;font-size:14px}
+}
+/* Overrides for older modal and button dimensions retained elsewhere in the app. */
+#mainDeckViewDialog.gls-dialog[open]{
+  inset:auto!important;top:50%!important;left:50%!important;
+  transform:translate(-50%,-50%)!important;margin:0!important;
+  height:max-content!important;max-height:calc(100dvh - 16px)!important;
+}
+#mainDeckViewDialog.gls-dialog .gls-stack{
+  height:auto!important;min-height:0!important;max-height:none!important;
+  aspect-ratio:5/7!important;
+}
+
+/* For five or six distinct Mana piles, allocate a wider Mana panel and
+   keep piles on one row at desktop sizes; small viewports keep a readable grid. */
+@media(min-width:1101px){
+  #mainDeckViewDialog .gls-many-mana .gls-upper{
+    grid-template-columns:minmax(0,2.55fr) minmax(0,1.45fr);
+  }
+  #mainDeckViewDialog .gls-many-mana .gls-mana-grid[data-piles="5"]{
+    grid-template-columns:repeat(5,minmax(0,1fr));
+  }
+  #mainDeckViewDialog .gls-many-mana .gls-mana-grid[data-piles="6"]{
+    grid-template-columns:repeat(6,minmax(0,1fr));
+  }
+  #mainDeckViewDialog .gls-many-mana .gls-mana-item .gls-stack{
+    max-width:60px;
+  }
+}

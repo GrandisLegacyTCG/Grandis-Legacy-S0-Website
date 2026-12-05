@@ -218,7 +218,7 @@ function castingAttachmentColor(s,casting){
   if(!casting)return '';
   const pair=activeCastingColors(s).find(x=>x.casting===casting);return pair?.color||'violet';
 }
-function castingTargetsPosition(s,side,lane){return castingTargetColors(s,side,lane).length>0;}
+
 // Persistent self-hosted effects are visually different from Casting: Casting
 // highlights its LOCKED OPPOSING POSITION, while a self effect highlights its
 // owning Hero's current lane. Only verified self-targeting effects belong here;
@@ -682,13 +682,7 @@ function placeMobileBattlefieldPreview(kind,anchor,layer){
   return true;
 }
 let mobilePopupPreviewTimer=null;
-function keepMobilePopupPreviewBriefly(){
-  if(!hasUnifiedMobilePreviewStage())return;
-  clearTimeout(mobilePopupPreviewTimer);
-  mobilePopupPreviewTimer=setTimeout(()=>{
-    if(hasUnifiedMobilePreviewStage())hideModalHoverPreview();
-  },1600);
-}
+
 // F20: the visible card, not the device, defines a flight endpoint.
 // Screen-space animation layer stays untransformed. Measure the card's actual
 // ancestor rotation, including the Hero/EXP pose and Hand fan, exactly once.
@@ -825,13 +819,12 @@ function renderResponseFocusLights(s){
 function renderInteractionFocus(s){
   const p=s?.pending,responseOwned=s?.responseWindow?.response_owner==='PLAYER';
   const payment=pendingOwner(p)==='PLAYER'&&['mana_shard_payment_choice','mana_spend_choice','response_payment_choice'].includes(p?.type)&&Number(p?.mana_cost??p?.selected_mana??1)>0;
-  const blindMana=pendingOwner(p)==='PLAYER'&&p?.type==='opponent_mana_selection';
-  const centerOnly=pendingOwner(p)==='PLAYER'&&['opponent_hand_choice','magic_scope_reveal'].includes(p?.type);
+  const centerOnly=pendingOwner(p)==='PLAYER'&&['opponent_mana_selection','opponent_hand_choice','magic_scope_reveal'].includes(p?.type);
   const bardSelecting=pendingOwner(p)==='PLAYER'&&p?.type==='s0_bard_draw_choice'&&p.selection_active===true;
-  const mode=payment?'payment':(responseOwned?'response':(blindMana?'blind-mana':(centerOnly?'center-choice':(bardSelecting?'bard':''))));
+  const mode=payment?'payment':(responseOwned?'response':(centerOnly?'center-choice':(bardSelecting?'bard':'')));
   BF.classList.toggle('gl-focus-bard',mode==='bard');
   for(const lane of laneOrder)uiLaneElement('PLAYER',lane)?.classList.toggle('gl-bard-ability-source',mode==='bard'&&lane===p?.source_lane);
-  BF.classList.toggle('gl-focus-payment',mode==='payment');BF.classList.toggle('gl-focus-response',mode==='response');BF.classList.toggle('gl-focus-blind-mana',mode==='blind-mana');
+  BF.classList.toggle('gl-focus-payment',mode==='payment');BF.classList.toggle('gl-focus-response',mode==='response');
   focusDimmer.classList.toggle('is-visible',!!mode);focusDimmer.setAttribute('aria-hidden',mode?'false':'true');
   if(mode==='response')renderResponseFocusLights(s);else clearResponseFocusLights();
   if(mode!==lastInteractionFocusMode){
@@ -896,11 +889,7 @@ function setFixedChoicePreview(src,alt){
   const im=slot.querySelector('img');if(!im)return false;
   setCardArtwork(im,src||'');im.alt=alt||'Card preview';slot.classList.toggle('has-card',!!src);return true;
 }
-function bindFixedChoicePreview(img,cardId){
-  if(!img||img.dataset.glFixedChoicePreviewBound==='1')return;img.dataset.glFixedChoicePreviewBound='1';
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;hideModalHoverPreview();const v=cv(cardId);setFixedChoicePreview(art(cardId),v?.name||img.alt)};
-  img.addEventListener('mouseenter',show);img.addEventListener('focus',show);
-}
+
 function placeModalHoverPreview(anchor,lockedSide){
   if(placeMobilePopupPreview(anchor,lockedSide))return;
   if(choiceOverlay.classList.contains('open')&&choiceOverlay.classList.contains('gl-collection-popup')){
@@ -1371,9 +1360,26 @@ function deckFormationHtml(side){
   laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+cardArtwork.first(art(id))+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="engine/assets/lobby/Swap.png" alt="" aria-hidden="true"></button>')}});
   return '<div class="gl-lobby-formation">'+parts.join('')+'</div><div class="gl-lobby-rank-control" data-lobby-rank-side="'+esc(side)+'"><button type="button" data-lobby-rank-delta="-1" data-lobby-rank-side="'+esc(side)+'" aria-label="Previous rank">‹</button><strong>RANK '+['I','II','III'][Math.max(1,Math.min(3,Number(view.rank||1)))-1]+'</strong><button type="button" data-lobby-rank-delta="1" data-lobby-rank-side="'+esc(side)+'" aria-label="Next rank">›</button></div>';
 }
-function syncBrowserTabTitle(){
-  document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';
+// RC41 M01: one mobile Lobby navigation menu, not one menu per Deck.
+const lobbyGlobalToggle=document.getElementById('glLobbyGlobalToggle');
+const lobbyGlobalMenu=document.getElementById('glLobbyGlobalMenu');
+function closeGlobalLobbyMenu(){
+  if(lobbyGlobalMenu)lobbyGlobalMenu.hidden=true;
+  lobbyGlobalToggle?.setAttribute('aria-expanded','false');
 }
+lobbyGlobalToggle?.addEventListener('click',event=>{
+  event.stopPropagation();
+  const show=lobbyGlobalMenu.hidden;
+  lobbyGlobalMenu.hidden=!show;
+  lobbyGlobalToggle.setAttribute('aria-expanded',show?'true':'false');
+});
+lobbyOverlay.addEventListener('click',event=>{
+  if(!event.target.closest('.gl-lobby-global-nav'))closeGlobalLobbyMenu();
+});
+lobbyOverlay.addEventListener('keydown',event=>{
+  if(event.key==='Escape')closeGlobalLobbyMenu();
+});
+function syncBrowserTabTitle(){document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';}
 function closeLobbyDeckMenus(restoreFocus=false){
   lobbyOverlay.querySelectorAll('.gl-lobby-deck-select').forEach(picker=>{
     const menu=picker.querySelector('.gl-lobby-deck-options'),trigger=picker.querySelector('[data-lobby-select]');
@@ -1595,7 +1601,7 @@ function visualStateOf(s){
   const hero={};for(const side of ['PLAYER','AI']){hero[side]={};for(const lane of laneOrder){const actual=sideHeroes(s,side)?.[lane],h=E()?.getBattlePresentationHero?.(side,lane,actual)||actual;hero[side][lane]={card_id:h?.card_id||'',image_id:heroImageId(h)||'',legacy:!!h?.legacy_mode,hp:Number(h?.hp||0),exp_cards:Array.isArray(h?.exp_cards)?h.exp_cards.slice():[]}}}
   return{turn:s.turn,round:Number(s.round||1),phase:s.phase,hero,discard:{PLAYER:(s.playerDiscard||[]).slice(),AI:(s.aiDiscard||[]).slice()},playerMana:(s.playerManaPoolCards||[]).map(x=>String(x.uid)),aiMana:(s.aiManaPoolCards||[]).map(x=>String(x.uid)),presentation:(s.presentationEvents||[]).map(x=>cloneLite(x)).filter(Boolean)};
 }
-function multisetAdded(before,after){const counts=new Map();(before||[]).forEach(id=>counts.set(String(id),(counts.get(String(id))||0)+1));const out=[];(after||[]).forEach(id=>{const k=String(id),n=counts.get(k)||0;if(n>0)counts.set(k,n-1);else out.push(id)});return out;}
+
 function battlefieldPresentationBusy(){return glRankPresentationRunning>0||glPresentationActive>0||Date.now()<glPresentationBusyUntil;}
 function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=false,frontSrc=null){
   if(!src||!fromEl||!toEl)return false;const fr=uiRect(fromEl),tr=uiRect(toEl);if(!fr||!tr||fr.width<1||tr.width<1)return false;
@@ -1630,54 +1636,7 @@ function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=f
   }
   setTimeout(()=>{flyer.remove();glPresentationActive=Math.max(0,glPresentationActive-1);glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);if(typeof onFinish==='function')onFinish(true)},duration+20);return true;
 }
-function flyPublicSelectedPickup(event,fromEl,toEl,onFinish){
-  if(!event?.card_id||!toEl)return false;
-  const from=fromEl&&uiRect(fromEl),target=uiRect(toEl),vw=window.innerWidth,vh=window.innerHeight;
-  if(!target||target.width<1||target.height<1)return false;
-  const side=event.side==='AI'?'AI':'PLAYER',epoch=glPresentationEpoch;
-  const localTarget=choiceMotionRect(toEl)||target,app=appRoot;
-  const lw=adaptiveStageActive()?app.clientWidth:vw,lh=adaptiveStageActive()?app.clientHeight:vh;
-  const targetPose=flightPose(toEl,target),scale=adaptiveStageActive()?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale'))||1):1;
-  const width=Math.min(lw*.20,Math.max(targetPose.width/scale,Math.min(adaptiveStageActive()?220:146,lw*.12))),height=width*1.4;
-  const left=Math.max(10,Math.min(lw-width-10,localTarget.left+localTarget.width/2-width/2));
-  const preferred=side==='AI'?localTarget.bottom+20:localTarget.top-height-20;
-  const top=Math.max(8,Math.min(lh-height-8,preferred));
-  let center={x:left+width/2,y:top+height/2},angle=0;
-  if(adaptiveStageActive()){const m=new DOMMatrixReadOnly(getComputedStyle(app).transform);center=new DOMPoint(center.x,center.y).matrixTransform(m);angle=Math.atan2(m.b,m.a)*180/Math.PI;}
-  const hold={left:center.x-width*scale/2,top:center.y-height*scale/2,width:width*scale,height:height*scale,angle};
-  const launch=from&&from.width>=1?flightPose(fromEl,from):targetPose;
-  glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+3200);
-  const img=document.createElement('img');img.className='gl-flying-card gl-public-pickup-reveal';setCardArtwork(img,art(event.card_id));img.alt='';img.draggable=false;
-  writeFlightPose(img,launch);animationLayer.appendChild(img);
-  E()?.playCardMotionSound?.();
-  const isCurrent=()=>epoch===glPresentationEpoch;
-  const later=(delay,fn)=>setTimeout(()=>{if(!isCurrent()){img.remove();return;}fn();},delay);
-  let settled=false;
-  const finish=()=>{if(settled)return;settled=true;img.remove();if(!isCurrent())return;
-    glPresentationActive=Math.max(0,glPresentationActive-1);glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);
-    if(typeof onFinish==='function')onFinish();};
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(!isCurrent())return;
-    img.style.transition='left 350ms ease,top 350ms ease,width 350ms ease,height 350ms ease,transform 180ms ease';
-    writeFlightPose(img,hold);
-  }));
-  // Hold 2,000ms after arriving, not including travel or flip duration.
-  later(2350,()=>{
-    img.style.transition='transform 150ms ease';img.style.transform='rotate('+hold.angle+'deg) rotateY(90deg)';
-    later(155,()=>{
-      img.src='assets/ui/back-main.webp';img.style.transition='none';img.style.transform='rotate('+hold.angle+'deg) rotateY(-90deg)';
-      void img.offsetWidth;
-      img.style.transition='transform 150ms ease';img.style.transform='rotate('+hold.angle+'deg) rotateY(0deg)';
-      later(165,()=>{
-        const final=flightPose(toEl,uiRect(toEl)||target);
-        img.style.transition='left 320ms ease,top 320ms ease,width 320ms ease,height 320ms ease,opacity 320ms ease,transform 320ms ease';
-        writeFlightPose(img,final);img.style.opacity='.74';
-        later(345,finish);
-      });
-    });
-  });
-  return true;
-}
+
 function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,playSound=true){
   if(!src||!fromEl||!toEl)return false;
   const fr=uiRect(fromEl),tr=uiRect(toEl);
@@ -2027,12 +1986,12 @@ function describeRemovedShards(shards){
   return parts.length===2?parts.join(' and '):parts.length>2?parts.slice(0,-1).join(', ')+', and '+parts.at(-1):parts[0]||'';
 }
 function showCommittedManaLossBanner(evt){
-  if(!evt||evt.type!=='MANA_LOSS_RESOLVED'||evt.side!=='PLAYER'||Number(evt.removed_count||0)<=0)return;
+  if(!evt||evt.type!=='MANA_LOSS_RESOLVED'||evt.side!=='PLAYER'||(Number(evt.removed_count||0)<=0&&!evt.mana_debt_added))return;
   const self=evt.loss_kind==='ABILITY_SPEND'&&evt.source_side==='PLAYER';
   // Keep the actual committed effect title (not a guessed Burn/Steal type).
   const effect=String(evt.effect_name||(self?'Ability':'Mana Removal'));
   const amount=describeRemovedShards(evt.removed_shards||[]);
-  const desc=(self?'Spent ':'Removed ')+amount+'.';
+  const desc=(evt.removed_count?(self?'Spent ':'Removed ')+amount+'.':'')+(evt.mana_debt_added?' Mana Debt +'+Number(evt.mana_debt_added)+'.':'');
   queuePresentationNotice('mana',effect,desc,2000);
 }
 function showCommittedDiscardBanner(evt){
@@ -2278,9 +2237,7 @@ function runPresentationPlan(plan,s){
   // without a rank transition the old branch skipped them completely.
   E()?.flushBattleFeedback?.();
 }
-function responseOptionsForHand(rw,idx){
-  const out=[];(rw?.options||[]).forEach((o,i)=>{if(Number(o?.hand_index)===Number(idx))out.push(i)});return out;
-}
+
 // Source and protected recipient are two separate decisions for an allied
 // Defense. For a team-wide Defense only the source is chosen: its target is
 // ALL allied Heroes, never one arbitrarily selected Hero.
@@ -2408,10 +2365,6 @@ function cancelResponsePrecommit(){
     responseRollbackSnapshot=null;renderNow();return true;
   }
   return false;
-}
-function heroCombatHeld(side,lane,s){
-  if(!combatChainStillActive(s))return false;
-  return heldCombatCards.some(a=>a.side===side&&a.lane===lane&&!a.no_source);
 }
 function findAttackContextInWindow(rw){
   if(!rw)return null;
@@ -2613,57 +2566,31 @@ function renderPool(host,countEl,pool,side){
     (pool||[]).forEach(sh=>selectable.add(String(sh.uid)));
   }
 
-  const blindOpponent = p?.type==='opponent_mana_selection' && pendingOwner(p)==='PLAYER' && side===p.target_side;
-  const blindInCenter=blindOpponent&&centerChoiceModeFor(s)==='opponent-shard';
-  // Clone-only center choice: once the real opponent Pool is on screen, do not
-  // rebuild or restyle it while the blind choice is active. This preserves the
-  // exact normal geometry, counter, stack order, and card positions behind the
-  // center overlay.
-  if(blindInCenter&&host.children.length){countEl.textContent=(pool||[]).length;return;}
-  const blindSelected = new Set();
-  if(blindOpponent) (p.selected_indices||[]).forEach(i=>blindSelected.add(Number(i)));
-
-  host.classList.toggle('gl-blind-shard-layout',!!blindOpponent&&!blindInCenter);
-  // Preserve each Mana Shard's DOM node by UID while the pool changes. The old
-  // full re-render broke mobile 400ms Hold whenever state updated and also
-  // dismissed an already-open preview although the Shard was still present.
-  // A spent/removed Shard must still close its preview. Blind opponent selection
-  // retains the original rebuild path to avoid exposing hidden identities.
-  const displayPool=(blindOpponent&&!blindInCenter)
-    ? (p.candidates||[]).map(c=>(pool||[]).find(sh=>String(sh?.uid)===String(c?.uid))).filter(Boolean)
-    : sortedShardPoolForDisplay(pool,side);
-  const canReuse=!blindOpponent&&host.dataset.glBlindManaPool!=='1';
-  const prior=new Map(canReuse?[...host.children].filter(x=>x.classList.contains('mana-card'))
-    .map(w=>[String(w.dataset.uid||''),w]):[]);
+  // Owner selection uses visible center clones. Preserve the original pool
+  // DOM nodes by UID, including mobile hold/preview listeners.
+  const displayPool=sortedShardPoolForDisplay(pool,side);
+  const prior=new Map([...host.children].filter(x=>x.classList.contains('mana-card'))
+    .map(w=>[String(w.dataset.uid||''),w]));
   const nodes=[];
-  if(!canReuse){
-    if(battlefieldHoverSource&&host.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();
-    host.innerHTML='';
-  }
-  host.dataset.glBlindManaPool=blindOpponent?'1':'0';
 
   displayPool.forEach((sh,i)=>{
     const key=String(sh?.uid||'');
-    const wrap=canReuse&&prior.has(key)?prior.get(key):document.createElement('div');
+    const wrap=prior.has(key)?prior.get(key):document.createElement('div');
     prior.delete(key);
-    const blindIdx=(blindOpponent&&!blindInCenter)?i:-1;
-    const isBlindSelected=(blindOpponent&&!blindInCenter)&&blindSelected.has(blindIdx);
     const openingHidden=glOpeningHiddenShardUids.has((side==='AI'?'AI':'PLAYER')+'|'+String(sh.uid));
-    wrap.className='mana-card'+(selected.has(String(sh.uid))||isBlindSelected?' gl-selected':'')+(selectable.has(String(sh.uid))||(blindOpponent&&!blindInCenter)?' gl-class-choice':'')+(sh?.kind==='CLASS'&&!(blindOpponent&&!blindInCenter)?' gl-class-shard':'')+(openingHidden?' gl-presentation-hidden':'');
+    wrap.className='mana-card'+(selected.has(String(sh.uid))?' gl-selected':'')+(selectable.has(String(sh.uid))?' gl-class-choice':'')+(sh?.kind==='CLASS'?' gl-class-shard':'')+(openingHidden?' gl-presentation-hidden':'');
     wrap.dataset.uid=sh.uid||'';wrap.dataset.shardKind=sh?.kind||'';
     const im=wrap.querySelector(':scope > img')||document.createElement('img');
-    const src=(blindOpponent&&!blindInCenter)?'assets/ui/back-shard.webp':shardArt(sh);
+    const src=shardArt(sh);
     setCardArtwork(im,src);
-    im.alt=(blindOpponent&&!blindInCenter)?'Face-down opponent Shard':((sh.class_name||'Mana')+' Shard');
+    im.alt=(sh.class_name||'Mana')+' Shard';
     if(im.parentElement!==wrap)wrap.appendChild(im);
     // Retain the same image node (and its long-press listener), including when
     // the status/selection state changes. Only reorder if actually necessary.
     if(wrap.parentElement!==host)host.appendChild(wrap);
     nodes.push(wrap);
-    if(!(blindOpponent&&!blindInCenter))bindBattlefieldPreview(im,side==='PLAYER'?'shard':'opponentShard',wrap);
-    if(blindOpponent&&!blindInCenter){
-      wrap.onclick=()=>{intent('selectOpponentManaChoice',[blindIdx])};
-    }else if(selectable.has(String(sh.uid))&&!blindInCenter){
+    bindBattlefieldPreview(im,side==='PLAYER'?'shard':'opponentShard',wrap);
+    if(selectable.has(String(sh.uid))){
       wrap.onclick=()=>{
         if(p?.type==='response_payment_choice') intent('toggleResponseManaShardChoice',[sh.uid]);
         else intent('toggleManaShardPaymentChoice',[sh.uid]);
@@ -2672,10 +2599,8 @@ function renderPool(host,countEl,pool,side){
   });
   // Only detach genuinely removed Shards. Never throw away an existing
   // long-press listener for the same UID during an unrelated state update.
-  if(canReuse){
-    prior.forEach(w=>{if(battlefieldHoverSource&&w.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();w.remove()});
-    nodes.forEach((w,i)=>{if(host.children[i]!==w)host.insertBefore(w,host.children[i]||null)});
-  }
+  prior.forEach(w=>{if(battlefieldHoverSource&&w.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();w.remove()});
+  nodes.forEach((w,i)=>{if(host.children[i]!==w)host.insertBefore(w,host.children[i]||null)});
   countEl.textContent=(pool||[]).length;
   requestAnimationFrame(()=>layoutManaPoolCards(host));
 }
@@ -3114,8 +3039,8 @@ function renderCenterChoiceStage(s){
     const target=p.target_side||'AI',pool=target==='PLAYER'?(s.playerManaPoolCards||[]):s.aiManaPoolCards||[],selectedIdx=new Set((p.selected_indices||[]).map(Number)),required=Math.min(Number(p.required_count||1),(p.candidates||[]).length);
     identity='opp-shard|'+target+'|'+(p.candidates||[]).map(x=>x.uid).join('|')+'|'+required;
     sig=identity+'|'+[...selectedIdx].join(',');
-    titleText='CHOOSE OPPONENT SHARD';helperText='Choose from the face-down Shards.';statusText=selectedIdx.size+' / '+required+' SELECTED';
-    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid));const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'assets/ui/back-shard.webp',faceUp:false,selected:selectedIdx.has(i),clickable:true,label:'Face-down opponent Shard'}});
+    titleText='DISCARD COLOR MANA';helperText='Choose exactly '+required+' of your Color Mana Shards to discard.';statusText=selectedIdx.size+' / '+required+' SELECTED';
+    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid));const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'assets/ui/back-shard.webp',faceUp:true,selected:selectedIdx.has(i),clickable:true,label:(sh?.class_name||'Color')+' Mana'}});
     selectedTarget=centerChoiceDestinationForZone(target,'Shard Deck');otherTarget=centerChoiceDestinationForZone(target,'Shard Pool');
   }else if(mode==='opponent-hand'){
     const target=p.opponent_side||'AI',sel=p.selected_index!=null&&Number.isInteger(Number(p.selected_index))&&Number(p.selected_index)>=0?Number(p.selected_index):null,revealed=!!p.reveal_cards;
@@ -3315,7 +3240,7 @@ function renderCenterChoiceStage(s){
   }else if(mode==='opponent-shard'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach(c=>c.onclick=()=>{if(!centerChoiceBusy)intent('selectOpponentManaChoice',[Number(c.dataset.choiceIndex)])});
     const required=Math.min(Number(p.required_count||1),(p.candidates||[]).length),ready=(p.selected_indices||[]).length===required;
-    makeBtn('CONFIRM','gl-center-choice-primary',!ready,async()=>{if(centerChoiceBusy)return;const keys=new Set((p.selected_indices||[]).map(i=>String(p.candidates?.[Number(i)]?.uid??i)));if(await animateCenterChoiceExit(keys,selectedTarget,otherTarget,{revealSelected:true,returnSide:p.target_side||'AI'}))intent('commitOpponentManaSelection',[])});
+    makeBtn('DISCARD '+(p.selected_indices||[]).length+' / '+required,'gl-center-choice-primary',!ready,async()=>{if(centerChoiceBusy)return;const keys=new Set((p.selected_indices||[]).map(i=>String(p.candidates?.[Number(i)]?.uid??i)));if(await animateCenterChoiceExit(keys,selectedTarget,otherTarget,{returnSide:p.target_side||'PLAYER'})){const committed=intent('commitOpponentManaSelection',[]);if(committed===false){resetCenterChoiceVisualState();centerChoiceRenderSig='';renderCenterChoiceStage(st());}}});
   }else if(mode==='opponent-hand'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach(c=>c.onclick=()=>{if(!centerChoiceBusy)intent('selectOpponentHandChoice',[Number(c.dataset.choiceIndex)])});
     const ready=p.selected_index!=null&&Number.isInteger(Number(p.selected_index))&&Number(p.selected_index)>=0;
@@ -3479,7 +3404,7 @@ function renderHero(side,lane,h,s){
   const id=heroImageId(h),v=cv(id);let img=hc.querySelector(':scope > img');if(!img){img=document.createElement('img');hc.prepend(img)}
   if(id)setCardArtwork(img,art(id));img.alt=v?.name||'Hero';img.classList.add('heroImg');bindBattlefieldPreview(img,'hero',hc);
   // HP/state UI belongs to the lane overlay and never rotates with the physical Hero package.
-  // Legacy is not a Hero and has no HP. Match the VS AI renderer: never show an HP bar / 0/0 in Legacy Mode.
+  // Legacy is a defeated Hero and has no HP. Match the VS AI renderer: never show an HP bar / 0/0 in Legacy Mode.
   hc.querySelector(':scope > .hp')?.remove();
   const legacyMode=!!h?.legacy_mode;
   laneEl.classList.toggle('gl-legacy-slot',legacyMode);
@@ -3562,11 +3487,12 @@ function renderHero(side,lane,h,s){
   }:null;
   hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
   img.draggable=false;
-  const delayExhaust=heroCombatHeld(side,lane,s),exhaustedVisual=!!(h?.exhausted&&!delayExhaust);
+  // Physical orientation is always authoritative, even while combat presentation is held.
+  const exhaustedVisual=!!h?.exhausted;
   pack.classList.toggle('is-exhausted',exhaustedVisual);
   pack.classList.toggle('is-ready',!exhaustedVisual);
   renderExpStack(pack,h,exhaustedVisual);
-  renderAttachments(laneEl,h,side,lane,s);renderStatuses(laneEl,h,s,side,lane,delayExhaust);renderHeroActions(laneEl,side,lane,s);
+  renderAttachments(laneEl,h,side,lane,s);renderStatuses(laneEl,h,s,side,lane);renderHeroActions(laneEl,side,lane,s);
 }
 function targetSelectionLanes(p){
   // Runtime is the sole authority for Area of Attack / Range / special targeting.
@@ -3664,11 +3590,11 @@ document.addEventListener('click',e=>{
   mobileStatusTipKey=key;mobileStatusTip.classList.add('open');updateMobileStatusTip();
 },true);
 window.addEventListener('resize',()=>requestAnimationFrame(updateMobileStatusTip),{passive:true});
-function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
+function renderStatuses(laneEl,h,s,side,lane){
   const oldStack=laneEl.querySelector('.gl-status-stack');
   const statuses=h?.statuses||[],negative=statuses.map((x,idx)=>({x,idx,name:getStatusName(x)})).filter(o=>negativeStatusName(o.name));
   const info=[];
-  if(h?.exhausted&&!delayExhaust)info.push(h?.exhaust_reason?('Exhausted — '+String(h.exhaust_reason)):'Exhausted');
+  if(h?.exhausted)info.push(h?.exhaust_reason?('Exhausted — '+String(h.exhaust_reason)):'Exhausted');
   if(h?.casting)info.push('Casting');
   if(heroHasDrawReplacementCounter(h))info.push('Draw This Turn: '+Math.max(0,Number(s?.cardsDrawnThisTurn?.[side]||0)));
   statuses.forEach(stt=>{const n=getStatusName(stt);if(n&&!negativeStatusName(n)&&!/^(Ready|Exhausted)$/i.test(n)){const detail=phonePrototype()?E().getStatusDetail(stt):'';info.push(detail&&detail!==n?n+' — '+detail:n)}});
@@ -3913,17 +3839,7 @@ function renderHeroActions(laneEl,side,lane,s){
   laneEl.appendChild(w);fitHeroActionFonts(w);
 }
 
-function currentActiveSource(s){
-  const p=s.pending,r=s.responseWindow;
-  if(p?.type==='response_payment_choice'){
-    const o=p.response_option||{},rw=p.incoming_response_window||{};
-    return{side:p.side||rw.target_side||'PLAYER',lane:o.source_lane||rw.target_lane||null};
-  }
-  if(r)return{side:r.source_side,lane:r.source_lane};
-  if(p?.source_side&&p?.source_lane && !['manual_reposition','source_selection','target_selection','tribute_target'].includes(p.type))
-    return{side:p.source_side,lane:p.source_lane};
-  return null;
-}
+
 function chainActions(s){
   const out=[];
   function walk(rw){
@@ -4262,12 +4178,48 @@ function renderHand(s){
   applyHandFan(playerHandTrack,'PLAYER');
   requestAnimationFrame(syncPlayerHandToHeroCenter);
 }
+// Project engine-legal actions onto the existing Hero-slot drag surface.
+// This is a UI route, never a replacement for engine validation or target selection.
+function ordinaryHandDropTargets(state,index,cardId,actions){
+  const out=new Map();
+  if(!state||state.turn!=='PLAYER'||state.pending||state.responseWindow||state.gameOver||state.playerHand?.[index]!==cardId)return [];
+  function add(side,lane,mode){
+    if(!['PLAYER','AI'].includes(side)||!['LEFT','CENTER','RIGHT'].includes(lane))return;
+    const key=side+'|'+lane,entry=out.get(key)||{side,lane,play:false,tribute:false};
+    entry[mode]=true;out.set(key,entry);
+  }
+  for(const a of actions||[]){
+    if(a.card_id!==cardId||Number(a.hand_index)!==index)continue;
+    if(a.type==='TRIBUTE_CARD'){add(a.target_side,a.target_lane,'tribute');continue;}
+    if(a.type!=='PLAY_CARD')continue;
+    // A card with an acting Hero (including Dual Arrow) is dropped onto
+    // that Hero. The original picker still owns all subsequent targets.
+    if(a.source_lane){add(a.source_side,a.source_lane,'play');continue;}
+    // Source-less multi-target cards (Warp Scroll) expose every legal first
+    // choice. The drop picks just one slot, not the whole pair.
+    if(Array.isArray(a.target_lanes)&&a.target_lanes.length){
+      a.target_lanes.forEach(lane=>add(a.target_side,lane,'play'));continue;
+    }
+    if(a.target_lane){add(a.target_side,a.target_lane,'play');continue;}
+    // A source-less and target-less Item needs an activation surface only.
+    // Any living allied Hero slot can start the unchanged PLAY intent. It
+    // is NOT treated as an actor or recipient, and adds no Exhaust or cost.
+    for(const [lane,hero] of Object.entries(state.playerHeroes||{})){
+      if(swapPreviewIsActive(hero))add('PLAYER',lane,'play');
+    }
+  }
+  return [...out.values()];
+}
 // Touch drag/drop routes through the exact same engine intents as Hand buttons.
 // It never calculates damage, legality, Mana, EXP, or card effects itself.
 window.GL_VSAI_HAND_DROP=Object.freeze({
   getSnapshot:()=>st(),
   getHandModel:()=>E().getHandModel(),
   getLegalActions:()=>E().getLegalActions('PLAYER'),
+  getOrdinaryDropTargets(index,cardId){
+    if(phoneBlockingOverlay())return [];
+    return ordinaryHandDropTargets(st(),index,cardId,E().getLegalActions('PLAYER'));
+  },
   getEffectTributeDrop(index,cardId){return relentlessTributeDropTarget(st(),index,cardId);},
   performEffectTribute(index,cardId,side,lane,commitToken){
     const target=relentlessTributeDropTarget(st(),index,cardId);
@@ -4301,14 +4253,7 @@ window.GL_VSAI_HAND_DROP=Object.freeze({
     const s=st();
     if(!s||s.turn!=='PLAYER'||s.pending||s.responseWindow||s.gameOver||
        s.playerHand?.[index]!==cardId)return false;
-    const actions=E().getLegalActions('PLAYER')||[];
-    const matching=actions.some(a=>{
-      if(a.card_id!==cardId||Number(a.hand_index)!==index)return false;
-      if(mode==='TRIBUTE')return a.type==='TRIBUTE_CARD'&&a.target_side===side&&a.target_lane===lane;
-      if(mode!=='PLAY'||a.type!=='PLAY_CARD'||Array.isArray(a.target_lanes)&&a.target_lanes.length>1)return false;
-      if(a.source_lane)return a.source_side===side&&a.source_lane===lane;
-      return a.target_side===side&&a.target_lane===lane;
-    });
+    const matching=this.getOrdinaryDropTargets(index,cardId).some(a=>a.side===side&&a.lane===lane&&(mode==='PLAY'?a.play:mode==='TRIBUTE'&&a.tribute));
     if(!matching)return false;
     if(mode==='TRIBUTE'){
       intent('beginTributeFromHand',[index]);
@@ -4320,7 +4265,7 @@ window.GL_VSAI_HAND_DROP=Object.freeze({
     const p=st()?.pending;
     if(p?.card_id===cardId&&
        (p.type==='source_selection'&&side==='PLAYER'&&(p.legal_sources||[]).includes(lane)||
-        p.type==='target_selection'&&p.target_side===side&&(p.legal_targets||[]).includes(lane)))
+        ['target_selection','warp_scroll_selection'].includes(p.type)&&p.target_side===side&&(p.legal_targets||[]).includes(lane)))
       intent('chooseHeroFromBoard',[side,lane]);
     // Remaining choices (targets, payment, counters) are still engine-owned.
     return true;
@@ -4489,7 +4434,7 @@ function latestResolvedActionThisPhase(s){
   return allEvents(s).reverse().find(e=>[e.turn||'',Number(e.round||1),e.phase||''].join('|')===stamp&&e.card_id)||null;
 }
 function renderSidebar(s,chain){
-  turnBox.innerHTML=`<h3 class="gold">${s.turn==='PLAYER'?'Your Turn':'AI Turn'}</h3><div class="tiny">Round ${Number(s.round||1)} · ${s.turn==='PLAYER'?'Player':'AI'}<br>Phase: ${esc(phaseName(s.phase))}<br>Mana ${Number(s.mana||0)} / 12 · Regen +${Number(s.manaRegen||0)}<br>AI Mana ${Number(s.aiMana||0)} / 12 · Regen +${Number(s.aiManaRegen||0)}</div>`;
+  turnBox.innerHTML=`<h3 class="gold">${s.turn==='PLAYER'?'Your Turn':'AI Turn'}</h3><div class="tiny">Round ${Number(s.round||1)} · ${s.turn==='PLAYER'?'Player':'AI'}<br>Phase: ${esc(phaseName(s.phase))}<br>Mana ${Number(s.mana||0)} / 12 · Regen +${Number(s.manaRegen||0)}${s.manaDebt?' · Debt '+Number(s.manaDebt):''}<br>AI Mana ${Number(s.aiMana||0)} / 12 · Regen +${Number(s.aiManaRegen||0)}${s.aiManaDebt?' · Debt '+Number(s.aiManaDebt):''}</div>`;
   const phaseStamp=currentPhaseStamp(s);
   if(activeCardPhaseStamp!==phaseStamp){activeCardPhaseStamp=phaseStamp;activeCardHold=null}
   const live=topActive(s,chain);
@@ -5069,11 +5014,10 @@ function renderAllowedModal(s){
   if(restoreListPreview){const tile=[...grid.querySelectorAll('[data-gl-choice-preview-index]')].find(e=>e.dataset.glChoicePreviewIndex===restoreListPreview.idx&&e.dataset.glChoicePreviewCard===restoreListPreview.id);tile?.querySelector('img')?.__glShowChoicePreview?.(restoreListPreview.side);}
 }
 function autoSpecialChoices(s){
-  // v6.89 center-choice UX keeps even a single opponent Shard visible as an explicit
-  // blind choice so the player sees the card move, reveal after confirm, and destination.
+  // Mana removal choices are opened only by the engine when a Color selection is required.
 }
-function renderRacialTokens(s){const set=(sel,n)=>{const row=document.querySelector(sel);if(!row)return;row.innerHTML='';for(let i=0;i<2;i++){const im=document.createElement('img');im.className='racial-token';im.src=i<n?'assets/ui/Racial-Token-Head.webp':'assets/ui/Racial-Token-Tail.webp';row.appendChild(im)}};set('.player-right-rail .racial-row',Number(s.racial||0));set('.opponent-left-rail .racial-row',Number(s.aiRacial||0))}
-function renderRegenCounter(side,value){
+function renderRacialTokens(s){const set=(sel,n)=>{const row=document.querySelector(sel);if(!row)return;row.innerHTML='';for(let i=0;i<3;i++){const im=document.createElement('img');im.className='racial-token';im.src=i<n?'assets/ui/Racial-Token-Head.webp':'assets/ui/Racial-Token-Tail.webp';row.appendChild(im)}};set('.player-right-rail .racial-row',Number(s.racial||0));set('.opponent-left-rail .racial-row',Number(s.aiRacial||0))}
+function renderRegenCounter(side,value,debt=0){
   const zone=zoneEl(side,'Shard Deck');if(!zone)return;
   let badge=zone.querySelector(':scope > .gl-regen-counter');
   if(!badge){badge=document.createElement('span');badge.className='gl-regen-counter';zone.appendChild(badge)}
@@ -5084,6 +5028,8 @@ function renderRegenCounter(side,value){
   const v=Number(value),n=Number.isFinite(v)?Math.max(1,Math.min(6,Math.trunc(v))):1;
   amount.textContent='+'+n;
   badge.title='Mana Regen +'+n;badge.setAttribute('aria-label','Mana Regen +'+n);
+  let debtBadge=zone.querySelector(':scope > .gl-mana-debt');
+  if(Number(debt)>0){if(!debtBadge){debtBadge=document.createElement('span');debtBadge.className='gl-mana-debt';zone.appendChild(debtBadge);}debtBadge.textContent='D '+Number(debt);debtBadge.title='Mana Debt '+Number(debt);debtBadge.setAttribute('aria-label',debtBadge.title);}else debtBadge?.remove();
 }
 function renderRails(s){
   configureStaticZones();
@@ -5099,7 +5045,7 @@ function renderRails(s){
   const setTop=(selector,arr,back,{emptyBlank=false}={})=>{const zone=document.querySelector(selector),im=zone?.querySelector('img.zoneCard, img');if(!im)return;const id=arr?.[arr.length-1];if(!id&&emptyBlank){im.removeAttribute('src');im.style.visibility='hidden';zone?.classList.add('gl-empty-discard');return}im.style.visibility='';zone?.classList.remove('gl-empty-discard');setCardArtwork(im,id?art(id):back);};
   setTop('.player-right-rail .zone:nth-child(1)',s.playerDiscard,'assets/ui/back-main.webp',{emptyBlank:true});
   setTop('.opponent-left-rail .zone:nth-child(3)',s.aiDiscard,'assets/ui/back-main.webp',{emptyBlank:true});
-  renderRegenCounter('PLAYER',s.manaRegen);renderRegenCounter('AI',s.aiManaRegen);renderRacialTokens(s);
+  renderRegenCounter('PLAYER',s.manaRegen,s.manaDebt);renderRegenCounter('AI',s.aiManaRegen,s.aiManaDebt);renderRacialTokens(s);
 }
 function repairBlockingStateIfNeeded(s){
   const p=s?.pending,rw=s?.responseWindow;

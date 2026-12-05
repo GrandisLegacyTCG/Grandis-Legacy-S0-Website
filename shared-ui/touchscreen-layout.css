@@ -2,6 +2,20 @@
 :root{--gl-safe-top:env(safe-area-inset-top,0px);--gl-safe-right:env(safe-area-inset-right,0px);--gl-safe-bottom:env(safe-area-inset-bottom,0px);--gl-safe-left:env(safe-area-inset-left,0px);}
 /* Tablet and phone share the same adaptive stage. These selectors depend on
  * the chosen profile, never physical screen width or primary pointer type. */
+html.gl-mobile-landscape-lobby .gl-lobby-global-nav{display:block!important}
+html.gl-mobile-landscape-lobby .gl-lobby-global-toggle{
+  width:40px;height:36px;display:grid;place-items:center;border:1px solid #d0ad53;
+  background:#122638;color:#ffe091;border-radius:8px;font-size:23px;line-height:1;cursor:pointer;
+}
+html.gl-mobile-landscape-lobby .gl-lobby-global-menu:not([hidden]){
+  display:flex!important;position:absolute;right:0;top:43px;min-width:210px;
+  flex-direction:column;gap:6px;padding:10px;background:#091a2b;
+  border:1px solid #cfaa50;border-radius:10px;box-shadow:0 16px 30px #000a;z-index:356;
+}
+html.gl-mobile-landscape-lobby .gl-lobby-global-menu a{
+  display:block;text-decoration:none;white-space:nowrap;padding:10px 12px;
+  color:#ffdfa0;background:#152b40;border:1px solid #3e5667;border-radius:7px;font-size:13px;font-weight:800;
+}
 html.gl-mobile-landscape-lobby .gl-lobby-picker{grid-template-columns:minmax(0,1fr) 122px!important}
 html.gl-mobile-landscape-lobby .gl-lobby-desktop-import{display:block!important}
 
@@ -410,6 +424,30 @@ html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-size:calc(var(--
 /* F05: a face-up inspection-only card (Quick Reload / Rapid Chamber) may be
  * tapped for art, but its KEEP/REDRAW decisions remain separate buttons. */
 html[data-gl-platform="mobile"] .gl-center-choice-card[data-gl-class-choice-preview-bound="1"].is-face-up:not(.is-concealed):not(.is-clickable){pointer-events:auto;cursor:zoom-in;}
+
+/* F08/F09: restore Lobby-only controls; use packaged Website Import Deck style reference. */
+/* Website VS AI Lobby only: restore approved original dark/gold-outline Import Deck.
+ * Retain donor one-line 13px desktop / 12px logical mobile typography and geometry.
+ * The legacy filename stays to avoid a manual deletion or stale stylesheet reference.
+ */
+.gl-lobby-panel .gl-lobby-picker button[data-lobby-import],
+.gl-lobby-panel .gl-lobby-picker .gl-lobby-desktop-import {
+  color:#f4d87e!important;
+  border:1px solid #d0ad53!important;
+  border-radius:12px!important;
+  background:rgba(4,8,14,.58)!important;
+  box-shadow:none!important;
+  text-transform:none!important;letter-spacing:normal!important;
+  font-weight:700!important;white-space:nowrap!important;
+  font-size:13px!important;line-height:1.1!important;text-align:center!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  cursor:pointer!important;transition:filter .15s ease!important;
+}
+html.gl-mobile-landscape-lobby .gl-lobby-panel .gl-lobby-picker button[data-lobby-import]{font-size:12px!important;}
+.gl-lobby-panel .gl-lobby-picker button[data-lobby-import]:hover:not(:disabled){filter:brightness(1.08)!important;transform:none!important;}
+.gl-lobby-panel .gl-lobby-picker button[data-lobby-import]:disabled{opacity:.55!important;cursor:not-allowed!important;}
+.gl-lobby-panel .gl-lobby-picker button[data-lobby-import]:focus-visible{outline:2px solid #f4d87e!important;outline-offset:3px;}
+
 
 /* F14: 50% screen-width cap supplied by the logical-stage layout. No scroll
    area in a response notice. Its contents determine the compact panel width. */

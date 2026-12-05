@@ -53,24 +53,9 @@
     if(hand[index]?.card_id!==cardId)return out;
     const canPlay=hand[index].canPlay,canTribute=hand[index].canTribute;
     if(!canPlay&&!canTribute)return out;
-    const actions=bridge.getLegalActions()||[];
-    for(const a of actions){
-      if(a.card_id!==cardId||Number(a.hand_index)!==index)continue;
-      let side='',lane='',mode='';
-      if(canPlay&&a.type==='PLAY_CARD'){
-        // Cards with several mandatory simultaneous targets are still played
-        // using the existing button and target-selection UI.
-        if(Array.isArray(a.target_lanes)&&a.target_lanes.length>1)continue;
-        if(a.source_lane){side=a.source_side;lane=a.source_lane;}
-        else if(a.target_lane){side=a.target_side;lane=a.target_lane;}
-        mode='PLAY';
-      }else if(canTribute&&a.type==='TRIBUTE_CARD'){
-        side=a.target_side;lane=a.target_lane;mode='TRIBUTE';
-      }
-      if(!side||!lane||!mode)continue;
-      const key=targetKey(side,lane),entry=out.get(key)||{side,lane,play:false,tribute:false};
-      entry[mode==='PLAY'?'play':'tribute']=true;
-      out.set(key,entry);
+    for(const entry of bridge.getOrdinaryDropTargets(index,cardId)||[]){
+      const play=!!(canPlay&&entry.play),tribute=!!(canTribute&&entry.tribute);
+      if(play||tribute)out.set(targetKey(entry.side,entry.lane),{...entry,play,tribute});
     }
     return out;
   }
@@ -160,7 +145,7 @@
   function commitChoice(mode){
     const selection=menuSelection;
     hideSelection();
-    if(!selection)return;
+    if(!selection?.card?.isConnected||selection.responseKey!==responseKey())return;
     perform(selection.index,selection.cardId,selection.hit,mode);
   }
   playButton.addEventListener('click',()=>commitChoice('PLAY'));
@@ -203,12 +188,12 @@
     if(!d||d.pointerId!==e.pointerId)return;
     if(!d.dragging){gesture=null;return;}
     const hit=targetAt(e.clientX,e.clientY,d.targets);
-    const candidate=d.responseKey===responseKey()?(hit?.entry||null):null;
+    const candidate=d.card.isConnected&&d.responseKey===responseKey()?(hit?.entry||null):null;
     suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};
     clearGesture();
     if(!candidate){hideMenu();return;}
     if(candidate.play&&candidate.tribute&&!candidate.response){
-      menuSelection={index:d.index,cardId:d.cardId,hit:candidate};
+      menuSelection={card:d.card,index:d.index,cardId:d.cardId,hit:candidate,responseKey:d.responseKey};
       revealMenu(hit,false);
       playButton.focus({preventScroll:true});
       return;
