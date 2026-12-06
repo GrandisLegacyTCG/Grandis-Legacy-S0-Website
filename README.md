@@ -5,20 +5,29 @@ Release: 6 December 2026 | Full Website repository, NO PVP | Owner review candid
 ## Current components
 
 - Homepage & Rulebook UI: RC44 R9 (Tutorial entry added to Homepage navigation and Play section).
-- VS AI: RC46 v2 (F39-F46, F48, F47.18), integrated into the Website root with the prior Website coin thumbnail-first behavior, tab titles, shared gold header, and stale Response drag guard preserved.
-- Tutorial: Season 0 v0.7, at `/tutorial/`. Independent two-Hero Tutorial engine/runtime; no link to Tutorial on any other page. The Tutorial uses shared root card artwork, embedded card thumbnails, engine media, UI images, fonts, keyword icons and byte-identical Card Review support assets. Its dedicated Guide, UI, game logic and nonidentical Card Review renderer remain isolated. The logo links back to Homepage.
+- VS AI: RC46 v7 (through F55 and F53.7, including Challenge difficulty and four weighted Challenge decks), integrated into the Website root with the prior Website coin thumbnail-first behavior, tab titles, shared gold header, and stale Response drag guard preserved.
+- Tutorial: Season 0 v0.10, at `/tutorial/`. Independent two-Hero Tutorial engine/runtime; no link to Tutorial on any other page. The Tutorial uses shared root card artwork, embedded card thumbnails, engine media, UI images, fonts, keyword icons and byte-identical Card Review support assets. Its dedicated Guide, UI, game logic and nonidentical Card Review renderer remain isolated. The logo links back to Homepage.
 - Deck Builder: v1.71, both editing styles; shared Full Deck View, stack counts and Export PNG. Existing Website artwork mapping, gold navigation, tablet pane-scroll fixes and thumbnail-first loader retained. Mana cards use shared root artwork.
 - Player Rulebook: v3.7 EN (5 December 2026), updated HTML rules, 14-chapter search data and original PDF. Hand limit 10, Racial Token cap 3, two Tributes, Legacy Exhaust, Ready Reposition and Mana Debt are included.
 - Match Tracker v0.2: unchanged gameplay/UI; only shared analytics loader cache key updated.
 - Shared Google Analytics: canonical G-FVQCYF8PKQ on all non-PvP pages; Deck Builder retains G-TG5921Z2EL; Tutorial additionally uses the Season 1 VS AI/Tutorial property G-4C2Z5T0EWR. One library load and one initialization per document. No change to Season 1 or PvP.
 - Main Deck R4.0, Legacy Deck R4.0, Mana Deck R2; 250 shared card-art WebP files unchanged.
 
-## Shared Tutorial assets follow-up
+## RC46 v7 / Tutorial v0.10 website update — 6 December 2026
+
+- VS AI: source RC46 v7, including F49–F52 desktop popup refinements, F53 Challenge with Mystery Opponent, four deck profiles and 10/30/30/30 weights, F53.1–F53.7 policy improvements, F54 horizontal popup actions and F55 deferred Legacy artwork during a multi-target Attack. Challenge deck definitions are loaded before the engine. No changes to source gameplay rules or printed card data.
+- Tutorial: source v0.10, including F49–F52, F54, F53.3 EXP focus used by General Arvon, F55 and F56 instructor-first guidance (60 seconds in the same player Phase before strategic advice). Beginner-only opponent and independent tutorial engine preserved; no Challenge in Tutorial. Source game/media files remain shared wherever previously shared, with General Arvon local.
+- Website integration decisions: retain existing gold header, navigation, tab titles, VS AI thumbnail-first coin, stale Response drag guard, current shared Card Review renderer (compact Mana and damage type labels), and existing artwork cache revision. Bump entrypoint script/style cache keys. Homepage-only Tutorial navigation and analytics IDs unchanged. No changes to Deck Builder, Rulebook, Match Tracker, or any shared visual/media asset.
+- Integrated engine VM tests rerun: VS AI v7 42/42, prior focused EXP/weighted deck test 19/19; Tutorial v0.10 F55 2/2, prior EXP focus 10/10, tutorial engine 13/13 (27,040 legal actions), advisor 21/21. F56 simulated-clock Chromium guide fixture 11/11 (before/at threshold, same-Phase action, hover, payment, Response, Phase/turn reset, AI turn). The F56 fixture uses mock state/advice, not a full match.
+- Chromium controlled DOM smoke: desktop 1600×900 and touch landscape 844×390, using injected local HTML/scripts/styles and locally fulfilled asset requests. Both lobbies load; VS AI Challenge select, concealed opponent, Player Import, Start Match, thumbnail coin and website title switching verified. Tutorial Beginner-only visible lobby and Start Match verified in landscape. No page errors in final asset-served fixtures. Analytics config IDs in both pages verified, no external delivery tested. Actual navigation blocked by environment (ERR_BLOCKED_BY_ADMINISTRATOR); no production navigation, natural full match, physical-device or exhaustive popup/card-review geometry regression verified.
+- Static QA: 79 HTML/CSS local resource references present; 41 external local JS scripts plus inline JS syntax checked. Source media parity: 322 shared media files identical to each standalone (excluding mapped favicon); all 250 shared card artworks unchanged. 569 files identical, 13 changed (including this README), 1 new Challenge runtime data file, 0 removed; 583 deployment files total. Developer QA scripts and fixtures excluded. Preserve existing `/pvp/` when deploying manually. No GitHub changes made.
+
+## Prior shared Tutorial assets follow-up
 
 - Removed 36 byte-identical duplicate Tutorial resources after redirecting references to the existing root copies. General Arvon and the Tutorial-specific renderer remain local. No changes to game rules, deck definitions, visual design, analytics configuration, navigation or any other app. Tutorial script cache keys updated. A pre-existing relative Swap icon reference was redirected to the existing shared engine media.
 - Static checks: referenced shared resources exist and are byte-identical to their removed copies; Tutorial JavaScript syntax and generated Card Review document paths checked. Live browser and physical device regression tests remain unverified.
 
-## Integration QA
+## Previous RC46 v2 / Tutorial v0.7 integration QA (historical; not current verification)
 
 - VS AI: supplied F39-F46 Node engine regression suite against integrated engine: 30/30; mobile drag catalog audit: 405 scenarios, 7,800 playable projections and 33,600 Tribute projections, zero missing targets. Actual browser pointer behavior not retested.
 - Tutorial: supplied engine regression suite against isolated integrated engine: 13/13 (27,040 legal actions audited); strategy advisor: 21/21. Source deck fixtures were used for tests only and are not published.

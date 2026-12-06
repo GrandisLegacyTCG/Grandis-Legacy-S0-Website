@@ -19,13 +19,13 @@
   const menu=document.createElement('div');menu.className='gl-touch-action-popup';
   menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Choose card action');
   menu.setAttribute('aria-hidden','true');
-  menu.innerHTML='<strong>CHOOSE ACTION</strong><div class="gl-touch-action-buttons"><button type="button" class="gl-touch-action-play">PLAY</button><button type="button" class="gl-touch-action-tribute">TRIBUTE</button></div><button type="button" class="gl-touch-action-cancel" aria-label="Cancel drag action">CANCEL</button>';
+  menu.innerHTML='<strong>CHOOSE ACTION</strong><div class="gl-touch-action-buttons"><button type="button" class="gl-touch-action-play">PLAY</button><button type="button" class="gl-touch-action-tribute">TRIBUTE</button><button type="button" class="gl-touch-action-cancel" aria-label="Cancel drag action">CANCEL</button></div>';
   document.body.appendChild(menu);
+  const responseKey=()=>{const s=bridge.getSnapshot();return s?.responseWindow?JSON.stringify([s.round,s.phase,s.responseWindow]):'';};
   const playButton=menu.querySelector('.gl-touch-action-play');
   const tributeButton=menu.querySelector('.gl-touch-action-tribute');
   const cancelButton=menu.querySelector('.gl-touch-action-cancel');
   const targetKey=(side,lane)=>side+'|'+lane;
-  const responseKey=()=>{const s=bridge.getSnapshot();return s?.responseWindow?JSON.stringify([s.round,s.phase,s.responseWindow]):'';};
   function gameReady(){
     const state=bridge.getSnapshot();
     return state&&!state.pending&&!state.responseWindow&&state.turn==='PLAYER'&&!state.gameOver&&

@@ -97,7 +97,7 @@ const counterBanner=document.createElement('div');counterBanner.className='gl-co
 const counterChainBanner=document.createElement('div');counterChainBanner.className='gl-counter-chain-banner';counterChainBanner.setAttribute('role','status');counterChainBanner.setAttribute('aria-live','polite');counterChainBanner.setAttribute('aria-atomic','true');document.body.appendChild(counterChainBanner);
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
 const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false;
-const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head gl-site-app-header"><a class="gl-lobby-home gl-site-brand" href="/" aria-label="Grandis Legacy Home"><img class="gl-lobby-logo gl-site-brand-img" src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></a><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
+const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head gl-site-app-header"><a class="gl-lobby-home gl-site-brand" href="/" aria-label="Grandis Legacy Home"><img class="gl-lobby-logo gl-site-brand-img" src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></a><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
@@ -1184,7 +1184,7 @@ function syncBattlefieldIdentity(){
   const playerName=document.getElementById('playerIdentityName'),opponentName=document.getElementById('opponentPlayerIdentityName');
   const playerDeck=document.getElementById('playerDeckIdentity'),opponentDeck=document.getElementById('opponentDeckIdentity');
   if(playerName)playerName.textContent=clampIdentityText('PLAYER','PLAYER');
-  if(opponentName)opponentName.textContent=clampIdentityText('LOCAL AI','LOCAL AI');
+  if(opponentName)opponentName.textContent=clampIdentityText(st()?.aiIdentity||'LOCAL AI','LOCAL AI');
   if(playerDeck){const full=String(setup.player?.deck_name||'Player Deck');playerDeck.textContent=clampIdentityText(full,'Player Deck');playerDeck.title=full;}
   if(opponentDeck){const full=String(setup.ai?.deck_name||'AI Deck');opponentDeck.textContent=clampIdentityText(full,'AI Deck');opponentDeck.title=full;}
 }
@@ -1379,7 +1379,6 @@ lobbyOverlay.addEventListener('click',event=>{
 lobbyOverlay.addEventListener('keydown',event=>{
   if(event.key==='Escape')closeGlobalLobbyMenu();
 });
-function syncBrowserTabTitle(){document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';}
 function closeLobbyDeckMenus(restoreFocus=false){
   lobbyOverlay.querySelectorAll('.gl-lobby-deck-select').forEach(picker=>{
     const menu=picker.querySelector('.gl-lobby-deck-options'),trigger=picker.querySelector('[data-lobby-select]');
@@ -1389,6 +1388,7 @@ function closeLobbyDeckMenus(restoreFocus=false){
 }
 lobbyOverlay.addEventListener('click',e=>{if(!e.target.closest('.gl-lobby-deck-select'))closeLobbyDeckMenus()});
 lobbyOverlay.addEventListener('keydown',e=>{if(e.key==='Escape')closeLobbyDeckMenus(true)});
+function syncBrowserTabTitle(){document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';}
 function renderLobby(){
   syncBrowserTabTitle();
   if(lobbyIsOpen)closeTouchResponse();
@@ -1399,7 +1399,12 @@ function renderLobby(){
   const opts=B()?.getStarterDeckOptions?.()||{},state=E()?.getDeckSetupState?.()||{},difficulty=String(state.difficulty||E()?.getAIDifficulty?.()||'beginner'),keys=Object.keys(opts).slice(0,difficulty==='beginner'?3:5);
   const host=document.getElementById('glLobbyDecks'),err=document.getElementById('glLobbyError');if(!host||!err)return;err.textContent=lobbyErrorText||'';err.classList.toggle('show',!!lobbyErrorText);
   const sideBlock=(side,data)=>{
-    const canImport=difficulty==='intermediate',selected=state.selectedDeckKey?.[side]||keys[0]||'',imported=canImport&&selected==='IMPORTED';
+    if(difficulty==='challenge'&&side==='AI'){
+      // F53.1: preserve standard Lobby geometry, but never render hidden Hero data or interactive opponent controls.
+      const parts=laneOrder.map((lane,index)=>'<article class="gl-lobby-hero"><button type="button" disabled tabindex="-1" aria-label="Hidden '+esc(lane)+' Hero"><img src="assets/ui/back-legacy.webp" alt="Hidden Hero"></button><small>'+lane.charAt(0)+lane.slice(1).toLowerCase()+'</small></article>'+(index<laneOrder.length-1?'<span class="gl-lobby-swap" aria-hidden="true"></span>':''));
+      return '<section class="gl-lobby-deck gl-challenge-mystery" data-lobby-side="AI"><header><h2>AI Deck</h2><span class="gl-lobby-valid">VALID</span></header><div class="gl-lobby-picker"><div class="gl-lobby-deck-select"><button type="button" class="gl-lobby-deck-trigger" disabled tabindex="-1"><span>Mystery Opponent</span></button></div></div><div class="gl-lobby-formation">'+parts.join('')+'</div><div class="gl-lobby-rank-control gl-challenge-rank-spacer" aria-hidden="true"><button type="button" disabled tabindex="-1">&#8249;</button><strong>RANK I</strong><button type="button" disabled tabindex="-1">&#8250;</button></div></section>';
+    }
+    const canImport=difficulty==='intermediate'||(difficulty==='challenge'&&side==='PLAYER'),selected=state.selectedDeckKey?.[side]||keys[0]||'',imported=canImport&&selected==='IMPORTED';
     const entries=keys.map(k=>[k,opts[k]?.label||k]);if(imported)entries.push(['IMPORTED',data?.deck_name||'Imported Deck']);
     const current=entries.find(([k])=>k===selected)?.[1]||entries[0]?.[1]||'';
     const picker='<div class="gl-lobby-deck-select"><button type="button" class="gl-lobby-deck-trigger" data-lobby-select="'+side+'" aria-expanded="false" aria-controls="glDeckOptions'+side+'" aria-label="'+(side==='PLAYER'?'Player':'AI')+' deck selector: '+esc(current)+'"><span>'+esc(current)+'</span><span aria-hidden="true" class="gl-lobby-deck-chevron"><svg viewBox="0 0 18 12" focusable="false"><path d="M3 3.5 9 9l6-5.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><div class="gl-lobby-deck-options" id="glDeckOptions'+side+'" hidden role="group" aria-label="'+(side==='PLAYER'?'Player':'AI')+' deck options">'+entries.map(([k,label])=>'<button type="button" data-lobby-option="'+esc(k)+'" aria-pressed="'+String(k===selected)+'">'+esc(label)+'</button>').join('')+'</div></div>';
@@ -1438,11 +1443,11 @@ function renderLobby(){
     });
   });
   host.querySelectorAll('[data-lobby-import]').forEach(btn=>btn.onclick=()=>{
-    if(difficulty!=='intermediate')return;
     const side=btn.dataset.lobbyImport;
+    if(difficulty!=='intermediate'&&!(difficulty==='challenge'&&side==='PLAYER'))return;
     host.querySelector('[data-lobby-file="'+side+'"]')?.click();
   });
-  host.querySelectorAll('[data-lobby-file]').forEach(inp=>inp.onchange=()=>{const f=inp.files?.[0];if(!f)return;const side=inp.dataset.lobbyFile;if(difficulty!=='intermediate'){lobbyErrorText='Custom deck import requires Intermediate difficulty.';renderLobby();return;}const reader=new FileReader();reader.onload=()=>{try{const raw=JSON.parse(String(reader.result||'')),r=E().importDeck?.(side,raw);if(!r?.ok)throw new Error(r?.error||'Invalid deck file.');lobbyErrorText='';renderLobby()}catch(err){lobbyErrorText=String(err?.message||err);renderLobby()}};reader.onerror=()=>{lobbyErrorText='Could not read the selected deck file.';renderLobby()};reader.readAsText(f);inp.value=''});
+  host.querySelectorAll('[data-lobby-file]').forEach(inp=>inp.onchange=()=>{const f=inp.files?.[0];if(!f)return;const side=inp.dataset.lobbyFile;if(difficulty!=='intermediate'&&!(difficulty==='challenge'&&side==='PLAYER')){lobbyErrorText='Custom deck import requires Intermediate or Challenge difficulty.';renderLobby();return;}const reader=new FileReader();reader.onload=()=>{try{const raw=JSON.parse(String(reader.result||'')),r=E().importDeck?.(side,raw);if(!r?.ok)throw new Error(r?.error||'Invalid deck file.');lobbyErrorText='';renderLobby()}catch(err){lobbyErrorText=String(err?.message||err);renderLobby()}};reader.onerror=()=>{lobbyErrorText='Could not read the selected deck file.';renderLobby()};reader.readAsText(f);inp.value=''});
   host.querySelectorAll('[data-lobby-swap-left]').forEach(btn=>btn.onclick=()=>{E().swapLobbyFormation?.(btn.dataset.lobbySwapSide,btn.dataset.lobbySwapLeft,btn.dataset.lobbySwapRight);renderLobby()});
   host.querySelectorAll('[data-lobby-rank-delta]').forEach(btn=>btn.onclick=()=>{E().cycleLobbyRank?.(btn.dataset.lobbyRankSide,Number(btn.dataset.lobbyRankDelta||0));renderLobby()});
   host.querySelectorAll('[data-lobby-progression]').forEach(btn=>btn.onclick=()=>openLobbyHeroProgression(btn.dataset.lobbyProgressionSide,btn.dataset.lobbyProgression));
@@ -1508,7 +1513,7 @@ function renderCoinResult(){
     if(openingChosenOrder!=='SECOND')openingChosenOrder='FIRST';
     openingFirstSide=openingChosenOrder==='FIRST'?'AI':'PLAYER';
   }
-  const winner='<div class="gl-coin-winner '+(won?'player-wins':'ai-wins')+'"><span>Winner</span><strong>'+(won?'You won the coin flip':'Local AI won the coin flip')+'</strong>'+(won?'<p>Choose whether to take the first or second turn.</p>':'')+'</div>';
+  const winner='<div class="gl-coin-winner '+(won?'player-wins':'ai-wins')+'"><span>Winner</span><strong>'+(won?'You won the coin flip':esc(st()?.aiIdentity||'Local AI')+' won the coin flip')+'</strong>'+(won?'<p>Choose whether to take the first or second turn.</p>':'')+'</div>';
   const art='<div class="gl-coin-result gl-coin-single-result">'+coinFaceMarkup(openingOutcome,'Coin result: '+(openingOutcome==='TAILS'?'Tails':'Heads'))+'</div>';
   const actions=won?'<div class="gl-coin-turn-actions"><button class="gl-coin-start" type="button" data-gl-coin-order="FIRST">Go First</button><button class="gl-coin-start" type="button" data-gl-coin-order="SECOND">Go Second</button></div>':
     '<p class="gl-coin-ai-decision">AI chose to <strong>Go '+openingChosenOrder.charAt(0)+openingChosenOrder.slice(1).toLowerCase()+'</strong></p>';
@@ -5076,12 +5081,12 @@ function openGameResult(){
 function showGameResult(s){
   if(!s?.gameOver||resultShown||E()?.isBattleFeedbackBusy?.())return;
   resultShown=true;stopMatchTimer();scheduleCompletedMatchRefresh(s);
-  const winner=s.winner==='PLAYER'?'YOU':(s.winner==='AI'?'LOCAL AI':String(s.winner||'UNKNOWN'));
+  const winner=s.winner==='PLAYER'?'YOU':(s.winner==='AI'?(s.aiIdentity||'LOCAL AI'):String(s.winner||'UNKNOWN'));
   const reason=String(s.gameEndReason||'Game ended.');
   const phase=phaseName(s.phase)||'Unknown';
   const body=resultOverlay.querySelector('.gl-result-body');
   resultOverlay.querySelector('#glResultTitle').textContent='Game Result';
-  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?'Local AI':String(s.turn||''))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small class="gl-result-countdown">Returning to Lobby in 15s</small></div>';
+  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?(s.aiIdentity||'Local AI'):String(s.turn||''))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small class="gl-result-countdown">Returning to Lobby in 15s</small></div>';
   updateCompletedMatchCountdown();
   body.querySelector('.gl-result-close').onclick=()=>resultOverlay.classList.remove('open');
   body.querySelector('.gl-result-back').onclick=returnToLobbyAfterResult;

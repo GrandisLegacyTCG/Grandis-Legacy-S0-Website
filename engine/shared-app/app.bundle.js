@@ -6,7 +6,7 @@
   var GL_APP_MODE=String((typeof window!=='undefined'&&window.GL_APP_MODE)||'LOCAL_AI').toUpperCase();
   var IS_PVP_APP=GL_APP_MODE==='PVP';
   var IS_TUTORIAL_APP=GL_APP_MODE==='TUTORIAL';
-  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC46 v2 · Main Deck R4.0 · Legacy Deck R4.0 · Rulebook v3.7');
+  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC46 v7 · Main Deck R4.0 · Legacy Deck R4.0 · Rulebook v3.7');
   var PHASES=['Draw','Deploy','Battle','Reform','End'];
   var LANE_ORDER=['LEFT','CENTER','RIGHT'];
   var EXP_MAX_TOTAL=700;
@@ -125,7 +125,7 @@
   var STARTER_DECK_OPTIONS = (typeof window!=='undefined'&&window.GL_ACTIVE_STARTER_DECKS)||{};
   var selectedDeckKey={PLAYER:'s0_starter_01_blue_red',AI:'s0_starter_02_yellow_blue'};
   var AI_DIFFICULTY_MODE='beginner'; // RC41: default AI Starter 2 Yellow-Blue; Starter 1 is Blue-Red.
-  function aiIntermediate(state){return String((state&&state.aiDifficulty)||AI_DIFFICULTY_MODE)==='intermediate';}
+  function aiIntermediate(state){return ['intermediate','challenge'].indexOf(String((state&&state.aiDifficulty)||AI_DIFFICULTY_MODE))>=0;}
   function aiStarterOrdinal(state){var s=String((state&&state.aiStarterKey)||selectedDeckKey.AI||'');var m=s.match(/starter_0(\d)/);return m?Number(m[1]):0;}
   function aiStarterIs(state,n){return aiStarterOrdinal(state)===n;}
   var importedDecks={PLAYER:null, AI:null};
@@ -138,11 +138,227 @@
   var setupError='';
   var GL_SETUP_RANK_VIEW={PLAYER:1,AI:1};
   var appState=null;
+  // F53: Challenge is an isolated policy layer on the Intermediate engine.
+  function challengeActive(s){return !!(s&&s.aiDifficulty==='challenge'&&s.challengeProfile);}
+  var CHALLENGE_PROFILES={
+    'jenoz1':{identity:'Jenoz AI',ranks:['S0-CLE-H004','S0-WAR-H007','S0-WAR-H004'],discard:['S0-WAR-010','S0-WAR-015','S0-WAR-025'],keep:[]},
+    'jenoz2':{identity:'Jenoz AI',ranks:['S0-THF-H004','S0-ARC-H001','S0-THF-H001','S0-THF-H001','S0-ARC-H001','S0-THF-H004'],discard:['S0-ARC-014','S0-THF-015','S0-THF-014','S0-ARC-016'],keep:['S0-ARC-002','S0-ARC-013','S0-THF-011','S0-ARC-005']},
+    'zecurox1':{identity:'Zecurox AI',ranks:['S0-THF-H007','S0-MAG-H004','S0-MAG-H001'],discard:['S0-MAG-002','S0-MAG-006','S0-MAG-022'],keep:['S0-MAG-015']},
+    'zecurox2':{identity:'Zecurox AI',ranks:['S0-ARC-H007','S0-ARC-H001','S0-THF-H004'],discard:[],keep:['S0-ARC-021','S0-ARC-005']}
+  };
+  var challengeProfileKey=null;
+  function challengeProfile(s){return challengeActive(s)?CHALLENGE_PROFILES[s.challengeProfile]:null;}
+  // F53.4: Owner-approved weighted Challenge draw; independent each Start Match.
+  function challengeChooseDeck(){
+    var pool=window.GL_CHALLENGE_DECKS||[],roll=Math.random();
+    var key=roll<0.1?'jenoz1':roll<0.4?'jenoz2':roll<0.7?'zecurox1':'zecurox2';
+    var row=pool.find(function(entry){return entry.key===key;});
+    if(!row||!CHALLENGE_PROFILES[row.key])return {ok:false,error:'Challenge deck data unavailable.'};
+    var validation=validateDeck(row.deck,'AI');if(!validation.ok)return {ok:false,error:validation.errors[0]||'Invalid Challenge deck.'};
+    challengeProfileKey=row.key;decks.AI=validation.deck;selectedDeckKey.AI='CHALLENGE';return {ok:true};
+  }
+  function challengeMarksmanAlive(s){return LANE_ORDER.some(function(l){var h=(s.aiHeroes||{})[l];return isActiveHeroSlot(h)&&heroProgressionId(h)==='S0-ARC-H001';});}
+  function challengeReplenish(s){return challengeActive(s)&&['jenoz2','zecurox2'].indexOf(s.challengeProfile)>=0&&challengeMarksmanAlive(s);}
+  function challengeCount(ids,id){return (ids||[]).filter(function(x){return x===id;}).length;}
+  function challengeReplenishProtected(s,id){return id==='S0-ARC-014'&&challengeReplenish(s)&&(challengeCount(s.aiDiscard,id)>=1||LANE_ORDER.some(function(l){var h=(s.aiHeroes||{})[l];return isActiveHeroSlot(h)&&challengeCount(h.exp_cards,id)>=1;}));}
+  function challengeDeadSkill(s,id){
+    var c=card(id);if(!challengeActive(s)||!isSkillCard(c))return false;
+    if(id==='S0-ARC-014'&&['jenoz2','zecurox2'].indexOf(s.challengeProfile)>=0&&!challengeMarksmanAlive(s))return true;
+    // Shared lineage cards remain useful if another living Hero can use them at a reachable Rank.
+    return !aiIntermediateSkillUsableByLiving(s,c);
+  }
+  // F53.6: Jenoz 2's poison plan overrides generic duplicate / Arrow Barrage preferences.
+  function jenoz2Active(s){return challengeActive(s)&&s.challengeProfile==='jenoz2';}
+  function jenoz2CorePoison(s,id){return jenoz2Active(s)&&['S0-THF-011','S0-ARC-013','S0-ARC-002'].indexOf(id)>=0&&!challengeDeadSkill(s,id);}
+  // F53.7: preserve Thief Defense while either Thief progression is alive.
+  // Check future legal Rank access, not temporary Exhaust/Status or Hand duplicates.
+  function jenoz2ThiefDefenseKeep(s,id){
+    if(!jenoz2Active(s))return false;
+    var c=card(id);
+    return legalDefSkillCard(c)&&cardBaseSkillClass(c)==='Thief'&&
+      LANE_ORDER.some(function(l){var h=(s.aiHeroes||{})[l];return isActiveHeroSlot(h)&&baseFamilyForHero(h)==='Thief';})&&
+      !challengeDeadSkill(s,id);
+  }
+  function jenoz2PoisonKeep(s,id){
+    if(!jenoz2Active(s)||challengeDeadSkill(s,id))return false;
+    var c=card(id);return jenoz2CorePoison(s,id)||!!(isSkillCard(c)&&!isUltimateCard(c)&&/inflict poison/i.test(String(c.card_text||'')));
+  }
+  function jenoz2PoisonAttack(s,a){
+    if(!jenoz2Active(s)||!a||a.type!=='PLAY_CARD')return false;
+    var c=card(a.card_id),h=(s.aiHeroes||{})[a.source_lane];
+    return !!(isAttackCard(c)&&isActiveHeroSlot(h)&&(/inflict poison/i.test(String(branchEffectText(c,h)||c.card_text||''))||a.card_id==='S0-THF-011'||a.card_id==='S0-ARC-002'||(isPoisonVialEligibleAttack(c)&&damageTypeForActionSource(c,h)==='Physical'&&hasActiveAttachmentForHero(s,h,'S0-ITM-011'))));
+  }
+  function jenoz2PoisonPressure(s,a,rows){
+    if(!jenoz2PoisonAttack(s,a))return 0;
+    var src=s.aiHeroes[a.source_lane],c=card(a.card_id),vial=hasActiveAttachmentForHero(s,src,'S0-ITM-011')&&damageTypeForActionSource(c,src)==='Physical';
+    return (rows||aiAttackProjections(s,a)).reduce(function(total,p){
+      var h=s.playerHeroes[p.lane],duration=poisonDurationOn(h);
+      if(!isActiveHeroSlot(h)||p.immune||statusImmune(h)||duration>=6||p.lethal)return total;
+      if(vial&&a.card_id!=='S0-ARC-002'&&a.card_id!=='S0-THF-011'&&!/inflict poison/i.test(String(c.card_text||''))&&p.effective<=0)return total;
+      return total+(duration<=1?240:duration<=3?170:60)+Math.min(6-duration,3)*22;
+    },0);
+  }
+  function jenoz2PoisonOpportunity(s,actions){
+    return (actions||[]).filter(function(a){return jenoz2PoisonAttack(s,a)&&challengeAttackAdjustment(s,a)>-10000&&jenoz2PoisonPressure(s,a)>0&&!aiAttackFullyAbsorbedByFormation(s,a)&&challengeReserveAllows(s,a)&&!aiIntermediatePreserveSkillForRank(s,a);});
+  }
+  function jenoz2ComboAttack(s,setup){
+    // Forecast the real setup payment and attachment, then only choose a legal
+    // same-turn follow-up. Never spend the Defense reserve on a speculative combo.
+    if(!jenoz2Active(s)||!setup||['S0-ARC-013','S0-ITM-011'].indexOf(setup.card_id)<0||!challengeReserveAllows(s,setup))return null;
+    var host=setup.card_id==='S0-ARC-013'?setup.source_lane:setup.target_lane;
+    if(!host||!isActiveHeroSlot(s.aiHeroes[host])||s.aiHeroes[host].exhausted||hasActiveAttachmentForHero(s,s.aiHeroes[host],setup.card_id))return null;
+    var sim=aiManaSimulationAfterSetup(s,setup,'Battle',false);
+    sim.activeAttachments=(sim.activeAttachments||[]).concat([{side:'AI',lane:host,card_id:setup.card_id,active_from_round:Number(sim.round||1)}]);
+    var attacks=getLegalActions('AI',sim).filter(function(a){return a.type==='PLAY_CARD'&&a.source_lane===host&&a.card_id===(setup.card_id==='S0-ARC-013'?'S0-ARC-002':'S0-THF-010');});
+    var candidates=attacks.filter(function(a){return challengeReserveAllows(sim,a)&&!aiIntermediatePreserveSkillForRank(sim,a)&&!aiAttackFullyAbsorbedByFormation(sim,a)&&(challengeLethal(sim,a)||jenoz2PoisonPressure(sim,a)>0);});
+    if(setup.card_id==='S0-ARC-013')candidates=candidates.filter(function(a){return aiAttackTargetLanes(sim,a).length>=2||challengeLethal(sim,a);});
+    candidates.sort(function(a,b){return aiAttackTacticalScore(sim,b)-aiAttackTacticalScore(sim,a);});
+    return candidates.length?{attack:candidates[0],score:aiAttackTacticalScore(sim,candidates[0]),lethal:challengeLethal(sim,candidates[0])}:null;
+  }
+  function jenoz2ForecastCombo(s){
+    // Do not consult the opponent's private cards or reorder the Mana Deck.
+    var future=challengeForecastState(s,s.aiHand,true);
+    // On the intervening opponent turn, each existing duration ticks once.
+    future.playerHeroes=Object.assign({},s.playerHeroes);
+    activeNonLegacyLanes(s,'PLAYER').forEach(function(l){var h=s.playerHeroes[l];future.playerHeroes[l]=Object.assign({},h,{statuses:challengeStatusAfterEnd(h)});});
+    future.phase='Deploy';
+    var setups=getLegalActions('AI',future).filter(function(a){return a.type==='PLAY_CARD'&&['S0-ARC-013','S0-ITM-011'].indexOf(a.card_id)>=0;});
+    if(setups.some(function(a){return !!jenoz2ComboAttack(future,a);}))return true;
+    future.phase='Battle';return jenoz2PoisonOpportunity(future,getLegalActions('AI',future)).length>0;
+  }
+  function jenoz2DeployDecision(s,legal){
+    var setups=legal.filter(function(a){return a.type==='PLAY_CARD'&&['S0-ARC-013','S0-ITM-011'].indexOf(a.card_id)>=0;}).map(function(a){return {action:a,plan:jenoz2ComboAttack(s,a)};}).filter(function(x){return !!x.plan;});
+    setups.sort(function(a,b){return Number(b.plan.lethal)-Number(a.plan.lethal)||b.plan.score-a.plan.score;});
+    var sim=challengeForecastState(s,s.aiHand,false),direct=jenoz2PoisonOpportunity(sim,getLegalActions('AI',sim));
+    direct.sort(function(a,b){return aiAttackTacticalScore(sim,b)-aiAttackTacticalScore(sim,a);});
+    var lethal=getLegalActions('AI',sim).some(function(a){return challengeLethal(sim,a);});
+    if(setups.length&&(setups[0].plan.lethal||(!lethal&&(!direct.length||setups[0].plan.score>=aiAttackTacticalScore(sim,direct[0]))))){
+      var a=setups[0].action,b=setups[0].plan.attack;
+      a.ai_setup_plan={kind:'ATTACK_FOLLOWUP',followup_phase:'Battle',not_before_round:Number(s.round||1),preferred_card_id:b.card_id,preferred_source_lane:b.source_lane,preferred_target_lane:b.target_lane||null,setup_card_id:a.card_id,setup_target_lane:a.target_lane||null,jenoz2_poison:true};
+      return a;
+    }
+    // Skip an unrelated setup rather than consuming Mana or the Hero needed
+    // by the already available poison attack. Keep lethal override above this.
+    if(direct.length||lethal)return {type:'SKIP',side:'AI',label:'Preserve Mana for Battle'};
+    return null;
+  }
+  function jenoz2ArrowBarrageWait(s){
+    // A late fallback, not the default Intermediate Mana sink. When a known
+    // next-turn poison combo is affordable, reserve resources for that combo.
+    if(!jenoz2Active(s))return false;
+    var hand=s.aiHand||[],hasPoison=hand.some(function(id){return jenoz2PoisonKeep(s,id);});
+    if(activeNonLegacyLanes(s,'PLAYER').length>1&&activeNonLegacyLanes(s,'AI').some(function(l){return heroRank(s.aiHeroes[l])===1;})&&activeNonLegacyLanes(s,'AI').length>1&&s.aiDeck.length>10)return true; // Early development: Rank Up / Mana first.
+    return hasPoison&&jenoz2ForecastCombo(s);
+  }
+
+  function jenoz2ReserveFutureCombo(s,actions){
+    if(!jenoz2Active(s)||!s.aiHand.some(function(id){return jenoz2PoisonKeep(s,id);})||!jenoz2ForecastCombo(s))return actions;
+    var verdict={};
+    return actions.filter(function(a){
+      if(a.type!=='PLAY_CARD'||!Number(a.cost||0)||challengeLethal(s,a))return true;
+      var c=card(a.card_id);
+      // Preserve meaningful survival and Mana-gain actions; the standard AI
+      // retains its own legal-use gates. Do not consume the next combo's Mana
+      // on a lower-value Attack or optional setup just because it is payable.
+      if(isHealCard(c)||isReviveCard(c)||isPhoenixFeatherCard(c)||isManaCatalystCard(c)||c.card_id==='S0-MAG-006')return true;
+      if(jenoz2PoisonAttack(s,a)||a.card_id==='S0-THF-018'||a.card_id==='S0-ARC-013'||a.card_id==='S0-ITM-011')return true;
+      var key=a.card_id+'|'+Number(a.cost||0);
+      if(verdict[key]===undefined){var sim=aiManaSimulationAfterSetup(s,a,'Battle',false);verdict[key]=jenoz2ForecastCombo(sim);}
+      return verdict[key];
+    });
+  }
+  function challengeKeep(s,id){
+    var p=challengeProfile(s),c=card(id);if(!p||!isSkillCard(c)||challengeDeadSkill(s,id))return false;
+    return challengeReplenishProtected(s,id)||p.keep.indexOf(id)>=0||((s.challengeProfile!=='zecurox2')&&legalDefSkillCard(c))||(s.challengeProfile==='jenoz1'&&isHealCard(c));
+  }
+  function challengeDiscardValue(s,id,hand){
+    if(challengeDeadSkill(s,id))return 9000;
+    if(challengeReplenishProtected(s,id))return -100000;
+    if(jenoz2CorePoison(s,id))return -16000;
+    if(jenoz2Active(s)&&id==='S0-THF-018')return -12000; // Preserve the Rank III finisher while Finnian is alive.
+    if(jenoz2ThiefDefenseKeep(s,id))return -10000;
+    if(jenoz2PoisonKeep(s,id))return -5000;
+    var c=card(id);return (legalDefSkillCard(c)?-1800:0)+(challengeKeep(s,id)?-650:0)+(challengeCount(hand||s.aiHand,id)>1?300:0);
+  }
+  function challengeRankValue(s,h){
+    var p=challengeProfile(s);if(!p||!isActiveHeroSlot(h)||heroRank(h)>=3)return -100000;
+    var id=heroProgressionId(h),r=heroRank(h),i=p.ranks.indexOf(id);
+    if(r===1)return 5000-i*500;
+    if(s.challengeProfile==='jenoz2')return 3500-p.ranks.lastIndexOf(id)*500;
+    var usable=(s.aiHand||[]).filter(function(cid){var c=card(cid),future=rankHeroIdFromProgression(id,3);return isSkillCard(c)&&future&&sourceCompatibleForMode(c,Object.assign({},h,{card_id:future,hp:Math.max(1,h.hp),exhausted:false,statuses:[],attachments:[null,null],stamina_no_proactive_skill_turn:null}),{response:true});}).length;
+    return 1200+Math.min(12,usable)*150+Number(h.exp_total||0)*.2;
+  }
+  function challengeChooseTribute(s,legal){
+    // F53.5: the card's discard score must NEVER decide which Hero receives EXP.
+    var choices=legal.filter(function(a){return a.type==='TRIBUTE_CARD'&&!challengeReplenishProtected(s,a.card_id);});
+    if(!choices.length)return null;
+    var focus=aiIntermediateFocusedHero(s), heroes=activeNonLegacyLanes(s,'AI').map(function(l){return s.aiHeroes[l];}).filter(function(h){return heroRank(h)<3;});
+    if(!focus){
+      var safe=heroes.filter(function(h){return !aiIntermediateCanShiftExpFocus(s,h);});
+      if(safe.length)heroes=safe;
+      heroes.sort(function(a,b){return challengeRankValue(s,b)-challengeRankValue(s,a);});
+      focus=heroes[0];
+    }
+    if(!focus)return null;
+    choices=choices.filter(function(a){return s.aiHeroes[a.target_lane]===focus;});
+    if(!choices.length)return null; // Wait for a legal card rather than investing in the wrong Hero.
+    var score=function(a){var h=focus,c=card(a.card_id),need=Number(nextRankThreshold(h)||0)-Number(h.exp_total||0),exp=tributeExpValue(c);
+      var v=(need<=exp?650:0)+(need<exp?-300:0)+challengeDiscardValue(s,a.card_id)*2+Math.max(-200,aiIntermediateTributeScore(s,a,true)-1550)*.05;
+      // If the only Skills are strategic, still rank up rather than stall indefinitely.
+      if(jenoz2Active(s)&&jenoz2PoisonKeep(s,a.card_id)&&need<=exp)v+=450;
+      return v;};
+    return choices.sort(function(a,b){return score(b)-score(a);})[0];
+  }
+  function challengeReturnValue(s,id,hand,discard){
+    if(challengeDeadSkill(s,id))return -30000;
+    if(challengeReplenish(s)&&id==='S0-ARC-014')return challengeCount(discard||s.aiDiscard,id)>=2?(jenoz2Active(s)?2000000:30000):-10000;
+    if(jenoz2CorePoison(s,id))return 1000000+aiAcquisitionScore(s,card(id),hand); // No duplicate penalty; mandatory within the printed return quota.
+    if(jenoz2ThiefDefenseKeep(s,id))return 300000; // No duplicate penalty. Core Poison still has first claim.
+    if(jenoz2PoisonKeep(s,id))return 100000;
+    var p=challengeProfile(s);return aiAcquisitionScore(s,card(id))+(challengeKeep(s,id)?12000:0)-(p.discard.indexOf(id)>=0?12000:0)-(challengeCount(hand||s.aiHand,id)?4000:0);
+  }
+  function challengeLethal(s,a){return !!(a&&a.type==='PLAY_CARD'&&isAttackCard(card(a.card_id))&&!isCastingCard(card(a.card_id))&&!isAIChoiceHeavyCard(card(a.card_id))&&aiAttackProjections(s,a).some(function(p){return p.lethal;}));}
+  function challengeAttackAdjustment(s,a){
+    if(!challengeActive(s))return 0;
+    var c=card(a.card_id),rows=aiAttackProjections(s,a),lethal=rows.some(function(p){return p.lethal;}),bonus=0;
+    if(lethal)bonus+=1300;
+    rows.forEach(function(row){var h=s.playerHeroes[row.lane],family=baseFamilyForHero(h),klass=heroClass(h),def=card(heroIdFrom(h)),race=String((def.identity||{}).race||''),lineage=(def.identity||{}).active_class_lineage||[];
+      bonus+=/Warrior|Gladiator|Conqueror|Paladin|Crusader|Arcane Warrior|Arcane Vanguard/.test(klass)||family==='Warrior'||lineage.indexOf('Warrior')>=0?-65:family==='Mage'||family==='Cleric'?95:family==='Archer'?45:0;
+      if(s.challengeProfile.indexOf('jenoz')===0&&/dwarf/i.test(race))bonus-=65;
+      bonus+=Math.max(0,75-Number(h.hp||0))*.5;
+    });
+    if(s.challengeProfile==='jenoz2'&&!lethal){
+      if(a.card_id==='S0-ARC-002'&&challengeMarksmanAlive(s)&&activeNonLegacyLanes(s,'PLAYER').length>1&&!tripleShotStatusForState(s,s.aiHeroes[a.source_lane],a.card_id))return -20000;
+      if(a.card_id==='S0-THF-018'&&(heroRank(s.aiHeroes[a.source_lane])<3||!rows.some(function(p){return poisonDurationOn(s.playerHeroes[p.lane])>=4;})))return -20000;
+      if(jenoz2PoisonAttack(s,a))bonus+=jenoz2PoisonPressure(s,a,rows);
+      if(a.card_id==='S0-THF-011'&&a.source_lane==='CENTER')bonus+=100;
+      if(a.card_id==='S0-THF-018'&&rows.some(function(p){return poisonDurationOn(s.playerHeroes[p.lane])>=4;}))bonus+=200;
+      if(a.card_id==='S0-ARC-010')bonus-=220; // Do not inherit the generic Barrage priority.
+    }
+    if(s.challengeProfile==='jenoz1'&&!lethal&&baseFamilyForHero(s.aiHeroes[a.source_lane])==='Cleric'&&(s.aiHand||[]).some(function(id){return isHealCard(card(id));})&&Number(s.aiDeck.length)>Number(s.playerDeck.length))bonus-=65;
+    if(s.challengeProfile==='zecurox1'&&/mana burn|mana steal/i.test(String(c.card_text||'')))bonus+=100;
+    if(s.challengeProfile==='zecurox1'&&a.card_id==='S0-MAG-015')bonus+=120;
+    return bonus;
+  }
+  function challengeDeployAdjustment(s,a){
+    if(!challengeActive(s))return null;
+    var c=card(a.card_id),id=a.card_id,hand=s.aiHand||[];
+    if(id==='S0-ARC-014'&&challengeReplenish(s)&&!challengeCount(s.aiDiscard,id))return -1000;
+    if(s.challengeProfile==='jenoz2'){
+      if(id==='S0-ARC-013'||id==='S0-ITM-011'){var combo=jenoz2ComboAttack(s,a);return combo?450+combo.score*.2:-1000;}
+      if(id==='S0-ARC-014'){var recycle=aiReplenishDiscardOptions(s);return aiIntermediateReplenishPicks(s,recycle.candidates,2)?(s.aiDeck.length<=10?320:75)-Number(a.cost||0):-1000;}
+    }
+    if(s.challengeProfile==='zecurox1'&&/^cheers!?$/i.test(cardName(c)))return (s.playerHand||[]).length-hand.length>3?280:-1000;
+    if(s.challengeProfile==='zecurox2'&&aiIntermediateMainDeckDrawTwoCard(c)&&hand.length<=5&&(s.aiDeck||[]).length>=2&&!aiAuraShouldReserveDraw(s,a))return 240;
+    return null;
+  }
+
   function setAIDifficultyMode(mode,reroll){
     if(IS_PVP_APP||IS_TUTORIAL_APP)return {ok:false,error:'Difficulty is only available in VS AI.'};
     if(matchStarted)return {ok:false,error:'Difficulty cannot change during a match.'};
     mode=String(mode||'').toLowerCase();
-    if(mode!=='beginner'&&mode!=='intermediate')return {ok:false,error:'Unknown difficulty.'};
+    if(['beginner','intermediate','challenge'].indexOf(mode)<0)return {ok:false,error:'Unknown difficulty.'};
+    challengeProfileKey=null;
     AI_DIFFICULTY_MODE=mode;
     var keys=Object.keys(STARTER_DECK_OPTIONS||{}),allow=mode==='beginner'?keys.slice(0,3):keys.slice(0,5);
     // RC38: custom JSON decks are INTERMEDIATE-ONLY. Switching to Beginner
@@ -157,8 +373,13 @@
         importedDecks[side]=null;
       });
     }
-    if(allow.indexOf(selectedDeckKey.PLAYER)<0 && !(mode==='intermediate' && selectedDeckKey.PLAYER==='IMPORTED' && importedDecks.PLAYER)){
+    if(allow.indexOf(selectedDeckKey.PLAYER)<0 && !(mode!=='beginner' && selectedDeckKey.PLAYER==='IMPORTED' && importedDecks.PLAYER)){
       selectedDeckKey.PLAYER=allow[0];decks.PLAYER=clone(STARTER_DECK_OPTIONS[allow[0]].deck);importedDecks.PLAYER=null;
+    }
+    if(mode==='challenge'){
+      // No opponent selection is made or exposed until Start Match.
+      selectedDeckKey.AI='CHALLENGE';decks.AI=clone(STARTER_DECK_OPTIONS[allow[0]].deck);importedDecks.AI=null;
+      return {ok:true,difficulty:AI_DIFFICULTY_MODE,selectedDeckKey:clone(selectedDeckKey)};
     }
     if(mode==='intermediate' && selectedDeckKey.AI==='IMPORTED'&&importedDecks.AI){
       // Preserve custom AI deck only while Intermediate remains selected.
@@ -324,14 +545,32 @@
     if(typeof window!=='undefined'&&window.GL_GAME_UI&&typeof window.GL_GAME_UI.render==='function')window.GL_GAME_UI.render();
     else if(appState&&matchStarted&&!SUPPRESS_RENDER)render();
   }
+  // F55: presentation only. A reflected attacker may already be a Legacy in
+    // authoritative state while its committed multi-target attack is still resolving.
+    // Keep the original Hero face until the response sequence closes. No combat
+    // calculations, card custody, response options, or defeat timing are changed.
+  var GL_BATTLE_RESOLVING_WINDOW=null;
+  function battleMultiTargetSourcePending(state,side,lane){
+      if(!state||state.gameOver||state.pvpHumanVsHuman)return false;
+      function matches(a){return !!(a&&a.source_side===side&&a.source_lane===lane);}
+      function inWindow(rw){return !!(rw&&((rw.multi_sequence&&matches(rw.action||rw))||inWindow(rw.response_continuation)));}
+      function inContinuation(c){return !!(c&&matches(c.action)&&Number(c.next_index||0)<(c.affected_lanes||[]).length);}
+      var p=state.pending||{};
+      var resolving=GL_BATTLE_RESOLVING_WINDOW;
+      return inWindow(state.responseWindow)||inWindow(p.incoming_response_window)||
+        !!(resolving&&resolving.multi_sequence&&matches(resolving.action||resolving)&&Number(resolving.multi_sequence.index||0)+1<(resolving.multi_sequence.affected_lanes||[]).length)||
+        inContinuation(p.after_stoneblood_multi_sequence)||inContinuation(p.after_legacy_multi_sequence);
+    }
   function battlePresentationHero(side,lane,current){
-    var key=battleIdentityKey(side,current),revive=GL_BATTLE_REVIVE_VIEWS[key],hp=GL_BATTLE_HP_VIEWS[key];
-    if(revive)return Object.assign({},revive.hero,{_gl_revive_return:revive.stage==='return'});
-    if(!hp)return current;
-    var h=current&&current.legacy_mode&&hp.hero?hp.hero:current;
-    if(!h||battleHeroIdentity(h)!==String(hp.hero_instance||hp.hero_id))return current;
-    return Object.assign({},h,{hp:hp.hp});
-  }
+      var key=battleIdentityKey(side,current),revive=GL_BATTLE_REVIVE_VIEWS[key],hp=GL_BATTLE_HP_VIEWS[key];
+      if(revive)return Object.assign({},revive.hero,{_gl_revive_return:revive.stage==='return'});
+      var hold=!!(current&&current.legacy_mode&&current.defeated_hero_snapshot&&battleMultiTargetSourcePending(appState,side,lane));
+      var h=hold?Object.assign({},current.defeated_hero_snapshot,{side:side,lane:lane,mode:'HERO',legacy_mode:false,active_legacy_card_id:null,hp:0}):current;
+      if(!hp)return h;
+      if(current&&current.legacy_mode&&hp.hero)h=hp.hero;
+      if(!h||battleHeroIdentity(h)!==String(hp.hero_instance||hp.hero_id))return hold?Object.assign({},current.defeated_hero_snapshot,{side:side,lane:lane,mode:'HERO',legacy_mode:false,active_legacy_card_id:null,hp:0}):current;
+      return Object.assign({},h,{hp:hp.hp});
+    }
   function holdBattleHp(evt){
     if(!evt||evt._hp_held||!evt.hp_change||!Number.isFinite(Number(evt.hp_before))||!Number.isFinite(Number(evt.hp_after))||Number(evt.hp_before)===Number(evt.hp_after))return;
     var key=evt._hp_key||battleViewKey(evt.side,evt.hero_instance||evt.hero_id||evt.lane),view=GL_BATTLE_HP_VIEWS[key];evt._hp_key=key;
@@ -2319,6 +2558,7 @@
     var pManaClasses=pManaDeck.filter(function(sh){return sh.kind==='CLASS';}).map(function(sh){return sh.class_name;});
     var aManaClasses=aManaDeck.filter(function(sh){return sh.kind==='CLASS';}).map(function(sh){return sh.class_name;});
     var state={phase:'Opening Coin Flip',turn:null,round:1,gameOver:false,winner:null,pending:null,preGame:{stage:'COIN_FLIP'},openingCoinFlip:null,drawPhaseResolvedFor:null,mana:0,manaRegen:1,racial:RACIAL_TOKEN_CAP,aiMana:0,aiManaRegen:1,aiRacial:RACIAL_TOKEN_CAP,playerManaDeck:pManaDeck,aiManaDeck:aManaDeck,playerManaPoolCards:pManaPool,aiManaPoolCards:aManaPool,playerManaClasses:pManaClasses,aiManaClasses:aManaClasses,playerDeck:pMain,aiDeck:aMain,playerHand:[],aiHand:[],playerDiscard:[],aiDiscard:[],playerHeroes:buildHeroMap(p,'PLAYER'),aiHeroes:buildHeroMap(a,'AI'),playerLegacy:p.legacy_deck_expanded.slice(),aiLegacy:a.legacy_deck_expanded.slice(),playerLegacyPackageSlots:(p.legacy_deck_package_slots||[]).slice(),aiLegacyPackageSlots:(a.legacy_deck_package_slots||[]).slice(),tributeCountThisReform:0,manaDebt:0,aiManaDebt:0,activeAttachments:[],playerDeckName:p.deck_name,aiDeckName:a.deck_name,log:['Shard Deck: PLAYER '+pManaClasses.join('/')+'; AI '+aManaClasses.join('/')+'. Each Shard Deck starts at 12 cards. After the Opening Coin Flip, each side draws its '+OPENING_HAND_SIZE+'-card Opening Hand first, then 3 Starting Shards into its Shard Pool. Mana Regen starts at +1.','Match initialized. Main Decks are shuffled. Opening Coin Flip must resolve before Opening Hand and Starting Shards are drawn.'],lastOpponentAction:null,opponentPlayedEvents:[],selectedOpponentEventId:null,pvpActionEventsBySide:{PLAYER:[],AI:[]},presentationEvents:[],presentationEventSequence:0,cardsDrawnThisTurn:{PLAYER:0,AI:0},lastDrawnCardBySide:{},manualRepositionUsedTurnKey:{PLAYER:null,AI:null},aiDifficulty:AI_DIFFICULTY_MODE,aiStarterKey:selectedDeckKey.AI};
+    if(AI_DIFFICULTY_MODE==='challenge'&&challengeProfileKey){state.challengeProfile=challengeProfileKey;state.aiIdentity=CHALLENGE_PROFILES[challengeProfileKey].identity;state.aiDeckName='Hidden Deck';}
     syncCounts(state);return state;
   }
   function syncCounts(state){
@@ -4212,7 +4452,7 @@
     if(!state||!action||!action.card_id||action.source_lane==='CENTER')return false;
     var c=card(action.card_id), h=sideHeroes(state,'AI')[action.source_lane]; if(!(isAreaAttack(c)||isAllTargetAttack(c))||!isActiveHeroSlot(h))return false;
     // ALL OPPONENTS ignores normal AoA, so moving toward Center cannot improve its coverage.
-    if(isAllTargetAttack(c))return false;
+    if(isAllTargetAttack(c)||(jenoz2Active(state)&&attackHasRangeForSource(c,h)))return false;
     var sideCoverage=aiAreaCoverageCount(state,action.source_lane), centerCoverage=aiAreaCoverageCount(state,'CENTER'); if(centerCoverage<=sideCoverage)return false;
     var canKill=aiAttackProjections(state,action).some(function(p){return p.lethal;});
     return !canKill;
@@ -4229,6 +4469,7 @@
     var humans=candidates.filter(function(x){return String(x.ability.abilityId||'').toLowerCase()==='human_ambition';});
     var alden=humans.find(function(x){return aiS4IsAldenHero((state.aiHeroes||{})[x.lane]);});
     var human=alden||humans[0];
+    if(challengeActive(state)&&state.challengeProfile==='jenoz1'&&LANE_ORDER.some(function(l){var h=state.aiHeroes[l];return isActiveHeroSlot(h)&&String((racialActionFor(h)||{}).action_key)==='stoneblood';})&&!aiIntermediateHasImmediateDefeat(state))return null;
     if(human && (aiIntermediate(state)?
       (alden?aiS4HumanAmbitionFinisher(state):
         (Number(state.round||1)>1&&((state.aiHand||[]).length<=4||aiIntermediateHasNoOtherSkillCard(state,null)))):
@@ -4331,6 +4572,7 @@
   function aiIntermediateLegacyCosts(state,ability){
     var all=legacyCostCandidates(state,'AI',ability).slice();
     if(!aiIntermediate(state))return all;
+    if(challengeActive(state)){var seen=0;return all.filter(function(x){return !challengeReplenishProtected(state,x.card_id)&&(!challengeReplenish(state)||x.card_id!=='S0-ARC-014'||++seen<=1);});}
     return all.filter(function(x){return !aiIntermediateTributableDeadSkill(state,x.card_id);});
   }
   // Evaluate a future Rank without consuming an actual Rank-Up card.
@@ -4360,6 +4602,160 @@
     if(current)return 3;
     return aiIntermediateSkillUsableByLiving(state,c)?1:0;
   }
+  // F53.2: Challenge resource forecast. Only known resources and public Heroes
+  // are evaluated; the next unknown Mana draw is valued conservatively at 1
+  // per Shard (never inspect the order/face of an undrawn Mana card).
+  function challengeStatusAfterEnd(hero){return (hero.statuses||[]).filter(function(st){return !st||typeof st!=='object'||st.duration==null||Number(st.duration)>1;}).map(function(st){return st&&typeof st==='object'&&st.duration!=null?Object.assign({},st,{duration:Number(st.duration)-1}):st;});}
+  function challengeForecastState(state,hand,nextTurn){
+    var sim=Object.assign({},state,{aiHand:(hand||state.aiHand||[]).slice(),aiManaPoolCards:manaPoolCardsForSide(state,'AI').slice(),aiHeroes:Object.assign({},state.aiHeroes),log:[],pending:null,responseWindow:null,turn:'AI',phase:'Battle'});
+    if(nextTurn){
+      sim.round=Number(state.round||0)+1;
+      var count=Math.max(0,Math.min(GL_LAB_MANA_DECK_SIZE-sim.aiManaPoolCards.length,manaDeckForSide(state,'AI').length,Number(state.aiManaRegen||0)-manaDebtForSide(state,'AI')));
+      for(var i=0;i<count;i++)sim.aiManaPoolCards.push(makeManaShard('GENERIC','','AI','F53FORECAST-'+i));
+      LANE_ORDER.forEach(function(l){var h=sim.aiHeroes[l];if(!isActiveHeroSlot(h))return;
+        var casting=(state.pendingCastings||[]).some(function(pc){return pc.side==='AI'&&(pc.original_source_lane||pc.source_lane)===l;});
+        sim.aiHeroes[l]=Object.assign({},h,{exhausted:casting,stamina_no_proactive_skill_turn:null,statuses:challengeStatusAfterEnd(h)});
+      });
+    }
+    syncManaCountForSide(sim,'AI');return sim;
+  }
+  // Reserve the most expensive currently usable Defense/Protection option.
+  // Use actual response legality (including Stun, Sleep, Freeze, lineage,
+  // class/rank cost and extra discard requirements), not an arbitrary flat cap.
+  // Probe plausible public attack types without consulting opponent Hand/Deck.
+  function challengeDefenseOptions(state,hand,skipEndProbe){
+    hand=hand||state.aiHand||[];
+    if(!hand.some(function(id){var c=card(id);return c&&(legalDefSkillCard(c)||String(c.classification||'')==='Protection');}))return [];
+    var sim=Object.assign({},state,{aiHand:hand,log:[]}),out={},saved=appState;appState=sim;
+    try{
+      var enemies=activeNonLegacyLanes(sim,'PLAYER'),source=enemies.indexOf('CENTER')>=0?'CENTER':enemies[0];
+      if(!source)return [];
+      activeNonLegacyLanes(sim,'AI').forEach(function(lane){
+        ['Physical','Magical'].forEach(function(type){
+          [false,true].forEach(function(area){
+            var incoming={card_id:type==='Physical'?'S0-WAR-001':'S0-MAG-003',source_side:'PLAYER',source_lane:source,target_side:'AI',target_lane:lane,damage:80,damage_type:type,attack_type:area?'Area Attack':'Single Target',area:area,affected_lanes:area?activeNonLegacyLanes(sim,'AI'):[lane],cannot_block:false,cannot_dodge:false};
+            responseOptionsFor(sim,'AI',incoming).forEach(function(o){var c=card(o.card_id);if(!c||!Number.isInteger(o.hand_index)||!(legalDefSkillCard(c)||String(c.classification||'')==='Protection'))return;
+              var cost=responseCostForSource(c,sim.aiHeroes[o.source_lane],sim,'AI'),key=o.card_id+'|'+cost;
+              if(cost>0&&autoManaPaymentForAI(sim,'AI',c,cost).ok)out[key]={id:o.card_id,cost:cost};
+            });
+          });
+        });
+      });
+    }finally{appState=saved;}
+    if(!skipEndProbe&&state.turn==='AI'&&state.phase!=='End'&&activeNonLegacyLanes(state,'AI').some(function(l){return (state.aiHeroes[l].statuses||[]).some(function(st){return st&&Number(st.duration)===1;});})){
+      var afterEnd=Object.assign({},state,{aiHeroes:Object.assign({},state.aiHeroes)});
+      activeNonLegacyLanes(state,'AI').forEach(function(l){var h=state.aiHeroes[l];afterEnd.aiHeroes[l]=Object.assign({},h,{statuses:challengeStatusAfterEnd(h)});});
+      challengeDefenseOptions(afterEnd,hand,true).forEach(function(x){out[x.id+'|'+x.cost]=x;});
+    }
+    return Object.keys(out).map(function(k){return out[k];});
+  }
+  function challengeRemainingPool(state,action,extra){
+    var pool=manaPoolCardsForSide(state,'AI').slice(),c=card(action.card_id),spent=[];
+    if(action.type==='TRIBUTE_CARD'&&isUltimateCard(c)){
+      var sh=matchingClassShardForCard(state,'AI',c);if(!sh)return null;spent=[sh];
+    }else if(action.type==='PLAY_CARD'){
+      if(isArrowBarrageCard(c))spent=pool.slice();
+      else {var plan=autoManaPaymentForAI(state,'AI',c,Number(action.cost||0));if(!plan.ok)return null;spent=plan.shards||[];}
+    }else if(action.type==='CLASS_ABILITY')extra=Number(extra||0)+Number(action.cost||0);
+    pool=pool.filter(function(sh){return !spent.some(function(x){return x.uid===sh.uid;});});
+    var need=Number(extra||0);if(need>pool.length)return null;
+    var more=pool.filter(function(sh){return sh.kind!=='CLASS';}).concat(pool.filter(function(sh){return sh.kind==='CLASS';})).slice(0,need);
+    return pool.filter(function(sh){return !more.some(function(x){return x.uid===sh.uid;});});
+  }
+  function challengeReservePreserved(state,options,pool,hand){
+    if(!options.length)return true;if(!pool)return false;
+    var max=Math.max.apply(null,options.map(function(x){return x.cost;}));
+    var sim=Object.assign({},state,{aiManaPoolCards:pool,aiMana:pool.length,aiHand:hand||state.aiHand});
+    return options.some(function(x){return x.cost===max&&sim.aiHand.indexOf(x.id)>=0&&autoManaPaymentForAI(sim,'AI',card(x.id),x.cost).ok;});
+  }
+  function challengeReserveAllows(state,action,options){
+    if(!challengeActive(state)||!action||['PLAY_CARD','CLASS_ABILITY','TRIBUTE_CARD'].indexOf(action.type)<0)return true;
+    var c=card(action.card_id);
+    // Ordinary Tribute is free. Defense custody itself remains the existing
+    // Tribute policy; do not forbid an otherwise legal Defense Tribute.
+    if(action.type==='TRIBUTE_CARD'&&!isUltimateCard(c))return true;
+    if(action.type==='PLAY_CARD'&&!Number(action.cost||0)&&!isArrowBarrageCard(c))return true;
+    if(action.type==='CLASS_ABILITY'&&!Number(action.cost||0))return true;
+    options=options||challengeDefenseOptions(state);
+    if(!options.length)return true;
+    var after=challengeRemainingPool(state,action,0),hand=(state.aiHand||[]).slice();
+    if(action.type==='PLAY_CARD'||action.type==='TRIBUTE_CARD')hand=aiCloneHandWithoutActionCard(state,action);
+    if(challengeReservePreserved(state,options,after,hand))return true;
+    // Genuine public-board lethal is the owner's approved override.
+    if(action.type==='PLAY_CARD'&&isAttackCard(c)&&challengeLethal(state,action))return true;
+    return false;
+  }
+  function challengeAttackAcquisitionValue(state,c,hand){
+    var best=-450,seen=false,availableNow=state.turn==='AI'&&(state.phase==='Deploy'||state.phase==='Battle')&&!firstPlayerAttackRestrictedNow(state,'AI',c);
+    [false,true].forEach(function(future){
+      if(!future&&!availableNow)return;
+      var sim=challengeForecastState(state,hand,future);if(sim.aiHand.indexOf(c.card_id)<0)sim.aiHand.push(c.card_id);
+      var defenses=challengeDefenseOptions(sim,hand),saved=appState;appState=sim;
+      try{
+        activeNonLegacyLanes(sim,'AI').forEach(function(lane){
+          var hero=sim.aiHeroes[lane];if(!sourceCompatible(c,hero))return;
+          var cost=cardPlayCostForSource(c,hero,sim,'AI');
+          if(cost>manaAvailableValueForCard(sim,'AI',c))return;
+          if(!validateCardPreconditions(sim,'AI',c.card_id,lane,null,{preplay:true}).ok)return;
+          var targets=legalTargetLanesFor(sim,'AI',c.card_id,lane),actions=[];
+          if(isDualArrowCard(c))dualArrowPairOptionsFor(sim,'AI',lane,'PLAYER').forEach(function(ls){actions.push({target_lane:ls[0],target_lanes:ls});});
+          else if(attackActsAsAreaForSource(sim,c,hero)||!needsPlayerTargetSelection(c,sim,'AI',lane))actions.push({target_lane:null});
+          else targets.forEach(function(t){actions.push({target_lane:t});});
+          actions.forEach(function(a){
+            a=Object.assign(a,{type:'PLAY_CARD',card_id:c.card_id,source_side:'AI',side:'AI',source_lane:lane,target_side:'PLAYER',cost:cost,use_magical_surge:false});
+            var remaining=challengeRemainingPool(sim,a,0);if(!remaining)return;
+            var rows=aiAttackProjections(sim,a);if(!rows.length)return;
+            var lethal=!isCastingCard(c)&&rows.some(function(x){return x.lethal;}),safe=challengeReservePreserved(sim,defenses,remaining,hand);
+            var prof=magicalSurgeProfile(hero);
+            if(prof&&actionIsMagicalAttackForSource(c,hero)&&!isCastingCard(c)){
+              var surgePool=challengeRemainingPool(sim,a,Number(prof.cost||1));
+              if(surgePool){var boosted=aiAttackProjections(sim,Object.assign({},a,{magical_surge_bonus:Number(prof.amount||0)})),boostKill=boosted.some(function(x){return x.lethal;});
+                if((challengeReservePreserved(sim,defenses,surgePool,hand)||boostKill)&&boosted.reduce(function(n,x){return n+x.projected;},0)>rows.reduce(function(n,x){return n+x.projected;},0)){rows=boosted;lethal=boostKill;safe=challengeReservePreserved(sim,defenses,surgePool,hand);remaining=surgePool;}}
+            }
+            // Actual matching Class row effects only; never award a higher-rank
+            // or different-branch effect which this surviving Hero cannot use.
+            var text=String(branchEffectText(c,hero)||''),burn=/MANA\s+BURN\s+(\d+)/i.exec(text),steal=/MANA\s+STEAL\s+(\d+)/i.exec(text);
+            var value=rows.reduce(function(n,x){var t=sim.playerHeroes[x.lane],hp=Number(t.hp||0),damage=isCastingCard(c)?x.raw:x.projected;
+              var v=Math.min(hp,damage)*4+Math.max(0,damage-hp)*.2;
+              if(x.lethal&&!isCastingCard(c))v+=220;
+              if(!x.immune){
+                if(/freeze/i.test(text)&&!hasStatus(t,'Freeze'))v+=20;
+                if(/stun/i.test(text)&&!hasStatus(t,'Stun'))v+=35;
+                if(/poison/i.test(text)&&poisonDurationOn(t)<6)v+=20;
+                if(/burn/i.test(text)&&!burn&&!hasStatus(t,'Burn'))v+=15;
+                if(/sure hit|piercing/i.test(text))v+=12;
+              }
+              return n+v;
+            },0);
+            if(burn)value+=Number(burn[1])*17;
+            if(steal)value+=Number(steal[1])*23;
+            if(branchClassKeyForCard(c.effect_strings_by_class||{},hero,c)===heroClass(hero))value+=32;
+            // Prefer a strong affordable effect, not a large printed Mana cost.
+            value-=cost*5;value+=remaining.length*2;
+            if(future)value=value*.85-18;
+            if(!safe&&!lethal)value-=650;
+            if(isCastingCard(c))value=value*.65-45;
+            seen=true;best=Math.max(best,value);
+          });
+        });
+      }finally{appState=saved;}
+    });
+    return seen?best:-450;
+  }
+  function challengeAcquisitionAdjustment(state,c,hand){
+    if(!isSkillCard(c))return 0;
+    if(challengeDeadSkill(state,c.card_id))return -10000;
+    if(isAttackCard(c))return challengeAttackAcquisitionValue(state,c,hand);
+    if(legalDefSkillCard(c)){
+      var now=challengeForecastState(state,hand,false),next=challengeForecastState(state,hand,true),best=0;
+      [now,next].forEach(function(sim,i){var options=challengeDefenseOptions(sim,(hand||[]).concat([c.card_id]));options.filter(function(x){return x.id===c.card_id;}).forEach(function(x){best=Math.max(best,120+x.cost*8-i*20);});});
+      return best||-180;
+    }
+    // Preserve established deck-specific tactical/combo preferences; score
+    // only live sources, with the same current/future resource calculation.
+    var future=challengeForecastState(state,hand,true),usable=activeNonLegacyLanes(future,'AI').some(function(l){var h=future.aiHeroes[l];return sourceCompatible(c,h)&&cardPlayCostForSource(c,h,future,'AI')<=manaAvailableValueForCard(future,'AI',c);});
+    return (usable?0:-180)+(challengeKeep(state,c.card_id)?85:0);
+  }
   function aiAcquisitionScore(state,c,hand){
     if(!c)return -100000;
     hand=hand||state.aiHand||[];
@@ -4372,12 +4768,14 @@
     var copies=hand.filter(function(id){return id===c.card_id;}).length;
     var available=Number(state.aiMana||0),regen=Number(state.aiManaRegen||1),cost=Number(cardCost(c)||0);
     var quality=(attack&&/sure hit|piercing/i.test(String(c.card_text||''))?45:0)-Math.min(120,Math.max(0,cost-available)*12)-Math.min(50,Math.max(0,cost-regen-2)*5)-Math.min(140,copies*50);
+    if(challengeActive(state))return tier*2000+role*.35+quality*.35+challengeAcquisitionAdjustment(state,c,hand)+(jenoz2CorePoison(state,c.card_id)?2400:jenoz2PoisonKeep(state,c.card_id)?800:0)-(jenoz2Active(state)&&c.card_id==='S0-ARC-010'?700:0);
     return tier*2000+role+quality;
   }
   function aiPickAcquisitionCards(state,candidates,count){
     var pool=candidates.slice(),hand=(state.aiHand||[]).slice(),picks=[];
     while(pool.length&&picks.length<count){
-      pool.sort(function(a,b){return aiAcquisitionScore(state,card(b.card_id),hand)-aiAcquisitionScore(state,card(a.card_id),hand);});
+      if(challengeActive(state)){var scores={};pool.forEach(function(x){if(scores[x.card_id]===undefined)scores[x.card_id]=aiAcquisitionScore(state,card(x.card_id),hand);});pool.sort(function(a,b){return scores[b.card_id]-scores[a.card_id];});}
+      else pool.sort(function(a,b){return aiAcquisitionScore(state,card(b.card_id),hand)-aiAcquisitionScore(state,card(a.card_id),hand);});
       var next=pool.shift();picks.push(next);hand.push(next.card_id);
     }
     return picks;
@@ -4417,6 +4815,7 @@
     if(!isSkillCard(c)||aiAcquisitionTier(state,c)===0)return -10000;
     var attack=isAttackCard(c),defense=legalDefSkillCard(c);
     if(!attack&&!defense&&aiAcquisitionTier(state,c)<3)return -10000;
+    if(challengeActive(state)){if(challengeDeadSkill(state,id))return -10000;var v=aiAcquisitionScore(state,c);if(state.challengeProfile==='jenoz1'){var n=(state.aiHand||[]).filter(function(cid){return legalDefSkillCard(card(cid));}).length;v+=n<2&&defense||n>=2&&attack?9000:0;}return v;}
     return aiAcquisitionScore(state,c);
   }
   function aiIntermediateLegacyAvailableChoices(state,ability){
@@ -4475,6 +4874,7 @@
         // Always prefer a meaningful L002 over L001 whenever both are legal.
         a.score=700+best/10+Number(a.score||0);
       }else a.score=Number(a.score||0);
+      if(challengeActive(state)&&a.score>0&&/-L002$/.test(a.card_id))a.score+=1000;
       return a.score>0;
     });
     candidates.sort(function(a,b){return Number(b.score||0)-Number(a.score||0);});
@@ -4482,7 +4882,8 @@
   }
   function aiChooseLegacyCostIndexes(state,ability){
     var need=legacyCostCount(ability),candidates=aiIntermediateLegacyCosts(state,ability).slice();
-    if(aiIntermediate(state))candidates.sort(function(a,b){return aiLegacyStrategicCardScore(state,a.card_id)-aiLegacyStrategicCardScore(state,b.card_id)||Number(a.hand_index)-Number(b.hand_index);});
+    if(challengeActive(state)){candidates.sort(function(a,b){return challengeDiscardValue(state,b.card_id)-challengeDiscardValue(state,a.card_id)||Number(a.hand_index)-Number(b.hand_index);});if(challengeReplenish(state)){var seen=0;candidates=candidates.filter(function(x){return x.card_id!=='S0-ARC-014'||++seen<=1;});}}
+    else if(aiIntermediate(state))candidates.sort(function(a,b){return aiLegacyStrategicCardScore(state,a.card_id)-aiLegacyStrategicCardScore(state,b.card_id)||Number(a.hand_index)-Number(b.hand_index);});
     // Beginner pays with the earliest eligible Hand cards rather than optimizing value.
     return candidates.slice(0,Math.min(need,candidates.length)).map(function(x){return Number(x.hand_index);});
   }
@@ -4492,6 +4893,10 @@
     else if(legacyAbilityNeedsDeckChoice(ability))choices=legacyDeckSearchCandidates(state,'AI',ability);
     choices=choices.slice();
     if(aiIntermediate(state)){
+      if(challengeActive(state)){
+        var scores={};choices.forEach(function(x){if(scores[x.card_id]===undefined)scores[x.card_id]=aiIntermediateLegacyEffectPriority(state,ability,x.card_id);});
+        return choices.filter(function(x){return scores[x.card_id]>0;}).sort(function(a,b){return scores[b.card_id]-scores[a.card_id];}).slice(0,Math.max(0,count||1));
+      }
       choices=choices.filter(function(x){return aiIntermediateLegacyEffectPriority(state,ability,x.card_id)>0;});
       choices.sort(function(a,b){return aiIntermediateLegacyEffectPriority(state,ability,b.card_id)-aiIntermediateLegacyEffectPriority(state,ability,a.card_id);});
       if(choices.length&&choices.every(function(x){return isSkillCard(card(x.card_id));}))return aiPickAcquisitionCards(state,choices,Math.max(0,count||1));
@@ -4520,6 +4925,7 @@
     var used=[]; if(!state||state.phase!=='Deploy') return used;
     var castingMove=performAICastingEscapePreAction(state);if(castingMove)used.push({type:'REPOSITION',pair:castingMove.pair,ai_reposition_reason:castingMove.reason});
     if(state.pending||state.responseWindow||state.gameOver) return used;
+    if(jenoz2Active(state)){var poisonCenter=aiChooseRepositionPlan(state);if(poisonCenter&&poisonCenter.reason==='JENOZ2_POISON_CENTER'&&performAIReposition(state,poisonCenter.pair))used.push({type:'REPOSITION',pair:poisonCenter.pair,ai_reposition_reason:poisonCenter.reason});}
     var legacy=performAILegacyPreAction(state);
     if(legacy) used.push(legacy);
     if(state.pending||state.responseWindow||state.gameOver) return used;
@@ -4529,6 +4935,7 @@
     // Ancestral Focus must reach the reserved Battle Skill in THIS turn.
     if(state.aiPlan&&state.aiPlan.ancestral_focus_ko)return used;
     var classAction=aiChooseAurexClassAbilityAction(state);
+    if(classAction&&challengeActive(state)){var ca=getActivatedHeroAbilities(state,'AI',classAction.source_lane).find(function(x){return x.abilityId===classAction.ability_id;});if(ca&&!challengeReserveAllows(state,Object.assign({},classAction,{cost:ca.cost})))classAction=null;}
     if(classAction&&executeAIAction(state,classAction)) used.push(classAction);
     return used;
   }
@@ -4603,6 +5010,10 @@
     if(!plan||!plan.ok||manaPoolCardsForSide(state,'AI').length-(plan.shards||[]).length<Number(profile.cost||1))return rows;
     var probe=Object.assign({},action,{magical_surge_bonus:Number(profile.amount)});
     var boosted=lanes.map(function(l){return Object.assign({lane:l},aiAttackLaneProjection(state,probe,l));});
+    if(challengeActive(state)){
+      var reserve=challengeDefenseOptions(state),remaining=challengeRemainingPool(state,Object.assign({type:'PLAY_CARD'},action),Number(profile.cost||1));
+      if(!challengeReservePreserved(state,reserve,remaining,state.aiHand)&&!boosted.some(function(p,i){return p.lethal&&!rows[i].lethal;}))return rows;
+    }
     if(boosted.some(function(p,i){var hp=Number(sideHeroes(state,'PLAYER')[p.lane].hp||0);return Math.min(hp,p.effective)>Math.min(hp,rows[i].effective);}))return boosted;
     return rows;
   }
@@ -4623,6 +5034,7 @@
     // Other zero-damage plays need an independently established benefit, not
     // a generic positioning / printed-text score.
     if(aiPublicThreatPriority(state,action)>0)return true;
+    if(jenoz2Active(state)&&jenoz2PoisonPressure(state,action)>0)return true;
     var c=card(action.card_id),src=sideHeroes(state,'AI')[action.source_lane];
     // Existing emergency self-protection policy for an injured Ultimate user.
     return !!(c&&isUltimateCard(c)&&src&&Number(src.hp||0)<=Number(src.maxHp||100)*0.30&&/INVINCIBLE/i.test(String(c.card_text||'')));
@@ -4649,7 +5061,7 @@
     var sim=clone(state),c=card(action&&action.card_id),cost=Number(action&&action.cost||0),plan=autoManaPaymentForAI(sim,'AI',c,cost);
     if(plan&&plan.ok)spendManaPayment(sim,'AI',c,cost,plan.selected_class_uids||[],'AI planning simulation');
     sim.aiHand=aiCloneHandWithoutActionCard(sim,action);sim.phase=phase;sim.aiPlan=null;
-    if(nextTurn)drawManaCards(sim,'AI',Number(sim.aiManaRegen||1),'AI planning next-turn simulation');
+    if(nextTurn){if(challengeActive(sim)){var forecast=challengeForecastState(sim,sim.aiHand,true);sim.aiManaPoolCards=forecast.aiManaPoolCards;}else drawManaCards(sim,'AI',Number(sim.aiManaRegen||1),'AI planning next-turn simulation');}
     syncManaCountForSide(sim,'AI');return sim;
   }
   function aiCloneHandWithoutActionCard(state, action){
@@ -5206,30 +5618,40 @@
     if(hp<=0||hp/maxHp>0.30||need<200)return false;
     return !aiIntermediateHeroHasUsableDefense(state,hero);
   }
+  // F53.3: EXP Card investment, not base EXP, determines persistent focus.
+  function aiIntermediateHasExpInvestment(hero){
+    return isActiveHeroSlot(hero)&&heroRank(hero)<3&&Array.isArray(hero.exp_cards)&&hero.exp_cards.length>0;
+  }
   function aiIntermediateFocusedHero(state){
     if(!state)return null;
-    var heroes=state.aiHeroes||{},active=LANE_ORDER.map(function(l){return heroes[l];}).filter(function(h){
+    var active=LANE_ORDER.map(function(l){return (state.aiHeroes||{})[l];}).filter(function(h){
       return isActiveHeroSlot(h)&&heroRank(h)<3;
     });
-    var previous=state.aiExpFocus;
+    var invested=active.filter(aiIntermediateHasExpInvestment),previous=state.aiExpFocus;
     if(previous&&previous.progression_id){
-      var kept=active.find(function(h){return heroProgressionId(h)===previous.progression_id&&heroRank(h)===previous.rank;});
+      var kept=invested.find(function(h){return heroProgressionId(h)===previous.progression_id&&heroRank(h)===previous.rank;});
       if(kept&&!aiIntermediateCanShiftExpFocus(state,kept))return kept;
     }
-    // Reconstruct focus even in older saved matches. Both Rank I and Rank II
-    // retain focus after the first 100-EXP investment, unless the critical-
-    // HP / no-defense condition permits changing the Hero being developed.
-    var invested=active.filter(function(h){var rank=heroRank(h),exp=Number(h.exp_total||0);
-      return (rank===1?exp>0:(rank===2&&exp>300))&&!aiIntermediateCanShiftExpFocus(state,h);
-    });
-    invested.sort(function(a,b){
+    var safe=invested.filter(function(h){return !aiIntermediateCanShiftExpFocus(state,h);});
+    // Preserve the existing critical-HP/no-defense exception. If every
+    // possible target is critical, still finish the nearest invested Hero.
+    if(!safe.length&&active.some(function(h){return !aiIntermediateCanShiftExpFocus(state,h);}))return null;
+    var pool=safe.length?safe:invested;
+    pool.sort(function(a,b){
       var an=Math.max(0,Number(nextRankThreshold(a)||0)-Number(a.exp_total||0)),
           bn=Math.max(0,Number(nextRankThreshold(b)||0)-Number(b.exp_total||0));
-      if(an!==bn)return an-bn;
-      return (Number(b.exp_total||0)-(heroRank(b)===2?300:0))-
-             (Number(a.exp_total||0)-(heroRank(a)===2?300:0));
+      return an-bn || b.exp_cards.length-a.exp_cards.length;
     });
-    return invested[0]||null;
+    return pool[0]||null;
+  }
+  function aiIntermediateFocusTributes(state,actions){
+    var focus=aiIntermediateFocusedHero(state);
+    if(!focus)return actions;
+    return actions.filter(function(a){
+      if(!a||a.type!=='TRIBUTE_CARD')return true;
+      var h=(state.aiHeroes||{})[a.target_lane];
+      return h&&heroProgressionId(h)===heroProgressionId(focus)&&heroRank(h)===heroRank(focus);
+    });
   }
   function aiIntermediateAttackWinsMatchV5(state,action){
     if(!state||!action||!isAttackCard(card(action.card_id)))return false;
@@ -5285,7 +5707,7 @@
     if(isAttackCard(c)&&aiIntermediateAttackWinsMatch(state,action))return false;
     if(source&&isActiveHeroSlot(source)&&isAttackCard(c)){
       var premium=aiIntermediatePrintedRankOwner(state,c);
-      if(premium && (action.source_lane!==premium.lane||heroRank(premium.hero)<premium.rank))
+      if(premium && (action.source_lane!==premium.lane||heroRank(premium.hero)<premium.rank)&&!(jenoz2Active(state)&&jenoz2PoisonAttack(state,action)))
         return true; // Save for a living Hero that can use its best printed Class row.
     }
     if(aiStarterIs(state,4)&&c.card_id==='S0-ARC-025'&&
@@ -5317,7 +5739,7 @@
     var unranked=active.filter(function(h){return heroRank(h)===1;});
     if(unranked.length){
       if(rank!==1)return -10000;
-      var invested=unranked.filter(function(h){return Number(h.exp_total||0)>0&&!aiIntermediateCanShiftExpFocus(state,h);});
+      var invested=unranked.filter(function(h){return aiIntermediateHasExpInvestment(h)&&!aiIntermediateCanShiftExpFocus(state,h);});
       if(invested.length){
         // Never spread EXP away from an invested Hero who is still safe or
         // defended. Only an unprotected critically wounded Hero may give way.
@@ -5345,8 +5767,9 @@
     if(!c||!h||!isActiveHeroSlot(h))return -10000;
     var missing=Math.max(0,Number(nextRankThreshold(h)||0)-Number(h.exp_total||0)),val=tributeExpValue(c);
     if(missing<val && !(forcedRankUp&&isUltimateCard(c)&&missing===100&&val===200))return -10000; // Ordinary AI avoids overflow, but Rulebook-legal Ultimate overflow can complete a mandatory 100-EXP Rank Up.
-    // A legal immediate Rank Up overrides the ordinary "save this Ultimate"
-    // heuristic and any cached EXP Focus. Legality/payment remain authoritative.
+    // An immediate Rank Up can override Ultimate preservation, but must
+    // honor the committed EXP target. Do not scatter investment via fallback.
+    if(!aiIntermediateFocusTributes(state,[action]).length)return -10000;
     if(!forcedRankUp&&aiIntermediateSavedUltimate(c.card_id))return -10000;
     var heroScore=forcedRankUp?(1550+Number(h.exp_total||0)*.3):aiIntermediateTributeHeroScore(state,action);
     if(heroScore<=-9000)return -10000;
@@ -5401,7 +5824,7 @@
   function aiIntermediateRankUpTributePriority(state,legalActions){
     if(!aiIntermediate(state)||!state)return null;
     var candidates=[];
-    (legalActions||[]).forEach(function(a){
+    aiIntermediateFocusTributes(state,legalActions||[]).forEach(function(a){
       if(!a||a.type!=='TRIBUTE_CARD')return;
       var h=(state.aiHeroes||{})[a.target_lane],c=card(a.card_id);
       if(!h||!isActiveHeroSlot(h)||heroRank(h)>=3||!c)return;
@@ -5548,6 +5971,7 @@
   }
   function aiIntermediateDrawTwoPermitted(state,action){
     var c=card(action&&action.card_id);
+    if(challengeActive(state)&&state.challengeProfile==='zecurox2'&&(state.aiHand||[]).length<=5&&!aiAuraShouldReserveDraw(state,action))return true;
     if(!aiIntermediate(state)||!aiIntermediateMainDeckDrawTwoCard(c))return true;
     if(aiAuraShouldReserveDraw(state,action))return false;
     // Live Aura casting is an actual counter deadline, not a speculative
@@ -5790,12 +6214,18 @@
     return{candidates:candidates,attacks:attacks,hasLoop:candidates.some(function(row){return row.card_id==='S0-ARC-014';})};
   }
   function aiIntermediateReplenishPicks(state,candidates,required){
+    if(jenoz2Active(state)){
+      if(!challengeMarksmanAlive(state)||required!==2)return null;
+      var r=candidates.find(function(x){return x.card_id==='S0-ARC-014';}),b=candidates.find(function(x){return x.card_id==='S0-ARC-010'&&aiReplenishAttackPlayableBySurvivor(state,card(x.card_id));});
+      return r&&b?[r,b]:null;
+    }
     // At least one Attack; at most one returned Replenish. Prefer the loop
     // when present, then a second Attack. A two-Replenish-only Discard is
     // rejected at the Deploy gate so the printed two-card effect is not wasted.
     var sorted=candidates.slice().sort(function(a,b){return aiReplenishAttackPriority(state,card(b.card_id))-aiReplenishAttackPriority(state,card(a.card_id));});
     var attacks=sorted.filter(function(row){return aiReplenishAttackPlayableBySurvivor(state,card(row.card_id));});
     if(!attacks.length)return null;
+    if(challengeReplenish(state)&&!candidates.some(function(x){return x.card_id==='S0-ARC-014';}))return null;
     var result=[attacks[0]],used={};used[attacks[0].discard_index]=true;
     var loop=candidates.find(function(row){return row.card_id==='S0-ARC-014'&&!used[row.discard_index]&&aiReplenishSkillPlayableBySurvivor(state,card(row.card_id));});
     if(loop&&result.length<required){result.push(loop);used[loop.discard_index]=true;}
@@ -5858,6 +6288,7 @@
   }
   function aiIntermediateDeployGate(state,action){
     var c=card(action.card_id);if(!c)return null;
+    var challenge=challengeDeployAdjustment(state,action);if(challenge!==null)return challenge;
     var id=c.card_id,hand=(state.aiHand||[]),count=hand.length;
     if(id==='S0-EVT-011')return aiIntermediateCoordinationTwoTurnPlan(state,action)?255-Number(action.cost||0):-1000;
     if(id==='S0-EVT-012'){
@@ -5956,6 +6387,7 @@
   }
   function aiIntermediateHandValue(state,id,hand){
     var c=card(id);if(!c)return -200;
+    if(challengeActive(state)){if(challengeDeadSkill(state,id))return -10000;if(challengeReplenishProtected(state,id))return 100000;if(jenoz2CorePoison(state,id))return 90000;if(jenoz2ThiefDefenseKeep(state,id))return 85000;if(jenoz2PoisonKeep(state,id))return 80000;}
     var count=(hand||[]).filter(function(x){return x===id;}).length,
       cost=Number(cardCost(c)||0),regen=Number(state.aiManaRegen||1),value=70;
     if(isResponseOnly(c))value+=75;
@@ -6391,7 +6823,7 @@
       else if(!defeats)base-=250;
     }
     base-=Number(action.cost||0)*2;
-    return base;
+    return base+challengeAttackAdjustment(state,action);
   }
   // A richer Class row should win WHEN THE SAME CARD AND TARGET were
   // already selected for play. Do not promote a weak card over a lethal
@@ -6541,6 +6973,28 @@
   function chooseAIAction(state, phase){
     var legal=getLegalActions('AI',state);
     if(!aiIntermediate(state))return chooseBeginnerAIAction(state,phase,legal);
+    if(phase==='Reform')legal=aiIntermediateFocusTributes(state,legal);
+    if(challengeActive(state)){
+      var defenseReserve=challengeDefenseOptions(state);
+      legal=legal.filter(function(a){return challengeReserveAllows(state,a,defenseReserve);});
+      if(phase==='Battle'){var kills=legal.filter(function(a){return challengeLethal(state,a);});if(kills.length){kills.sort(function(a,b){return aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);});return kills[0];}}
+      if(phase==='Reform'){var tribute=challengeChooseTribute(state,legal);if(tribute)return tribute;legal=legal.filter(function(a){return a.type!=='TRIBUTE_CARD';});}
+      legal=legal.filter(function(a){return !(phase==='Battle'&&state.challengeProfile==='jenoz2'&&a.type==='PLAY_CARD'&&['S0-ARC-002','S0-THF-018'].indexOf(a.card_id)>=0&&challengeAttackAdjustment(state,a)<-10000)&&!(a.type==='TRIBUTE_CARD'&&challengeReplenishProtected(state,a.card_id))&&!(a.type==='PLAY_CARD'&&a.card_id==='S0-ARC-014'&&challengeReplenish(state)&&!challengeCount(state.aiDiscard,a.card_id));});
+    }
+    if(jenoz2Active(state)){
+      if(phase==='Deploy'){
+        var decision=jenoz2DeployDecision(state,legal);if(decision)return decision;
+      }
+      if(phase==='Battle'){
+        var venom=legal.filter(function(a){return a.type==='PLAY_CARD'&&a.card_id==='S0-THF-018'&&heroRank(state.aiHeroes[a.source_lane])===3&&challengeAttackAdjustment(state,a)>-10000&&!aiAttackFullyAbsorbedByFormation(state,a);});
+        if(venom.length){venom.sort(function(a,b){return aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);});return venom[0];}
+        var poison=jenoz2PoisonOpportunity(state,legal),plannedPoison=state.aiPlan&&state.aiPlan.jenoz2_poison&&aiPlannedFollowUpAction(state,phase,poison);
+        if(plannedPoison){state.aiPlan=null;return plannedPoison;}
+        if(poison.length){poison.sort(function(a,b){return aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);});return poison[0];}
+        if(legal.some(function(a){return a.card_id==='S0-ARC-010';})&&jenoz2ArrowBarrageWait(state))legal=legal.filter(function(a){return a.card_id!=='S0-ARC-010';});
+      }
+      if(phase==='Deploy'||phase==='Battle')legal=jenoz2ReserveFutureCombo(state,legal);
+    }
     var reserve=state.aiCoordinationReserve||null;
     if(reserve&&Number(state.round||0)>Number(reserve.not_before_round||0)){
       state.aiCoordinationReserve=null;reserve=null;
@@ -6576,8 +7030,8 @@
       !aiAttackFullyAbsorbedByFormation(state,a);});
     var futurePlan=state.aiPlan&&Number(state.aiPlan.not_before_round||0)>Number(state.round||0)?state.aiPlan:null;
     if(futurePlan&&futurePlan.preferred_card_id)playable=playable.filter(function(a){return a.card_id!==futurePlan.preferred_card_id;});
-    // Check legal instant-Rank-Up Tributes BEFORE any stored follow-up or
-    // ordinary EXP Focus; normal Tribute allowance is checked by the engine.
+    // Check instant Rank Up within the active EXP focus before stored plans.
+    // Normal Tribute allowance and Ultimate costs remain engine-validated.
     if(phase==='Reform'&&aiIntermediate(state)){
       var urgentTribute=aiIntermediateRankUpTributePriority(state,nonSkip);
       if(urgentTribute)return urgentTribute;
@@ -6689,7 +7143,7 @@
     if(aiIntermediate(state)){
       var afterHero=(state.aiHeroes||{})[action.target_lane];
       if(ranked||!isActiveHeroSlot(afterHero)||heroRank(afterHero)!==beforeRank)state.aiExpFocus=null;
-      else if(beforeRank===1||(beforeRank===2&&Number(afterHero.exp_total||0)>300))
+      else if(aiIntermediateHasExpInvestment(afterHero))
         state.aiExpFocus={progression_id:heroProgressionId(afterHero),rank:beforeRank};
     }
     appendOpponentEventResult(state,tributeEvt,[ranked?'Rank Up triggered immediately. See RANK UP tile.':'No Rank Up occurred.']);
@@ -6777,6 +7231,7 @@
     state.phase='Reform'; state.tributeCountThisReform=0; pushLog(state,'AI moves to Reform Phase and checks legal Legacy/Tribute actions.');
     performAICastingEscapePreAction(state); if(state.pending || state.responseWindow || state.gameOver) return;
     performAIFenrirDefensivePreAction(state); if(state.pending || state.responseWindow || state.gameOver) return;
+    performJenoz2CenterPreAction(state);
     performAILegacyPreAction(state); if(state.pending || state.responseWindow || state.gameOver) return;
     executeAIAction(state, chooseAIAction(state,'Reform')); if(state.pending || state.responseWindow || state.gameOver) return;
     performAISecondTribute(state); if(state.pending || state.responseWindow || state.gameOver) return;
@@ -7873,6 +8328,11 @@
     if(!aiIntermediate(state))return aiShouldUseMagicalSurgeV5(state,action,sourceHero,c);
     if(!state||!action||!sourceHero||state.pvpHumanVsHuman||(action.source_side||action.side)!=='AI'||!magicalSurgeChoiceAvailable(state,action,sourceHero,c))return false;
     var bonus=magicalSurgeProfile(sourceHero),probe=Object.assign({},action,{magical_surge_bonus:0,use_magical_surge:false});
+    if(challengeActive(state)){
+      var options=challengeDefenseOptions(state),pool=challengeRemainingPool(state,{type:'CLASS_ABILITY',cost:Number(bonus.cost||1)},0);
+      var kills=aiAttackTargetLanes(state,probe).some(function(lane){return aiAttackLaneProjection(state,Object.assign({},probe,{magical_surge_bonus:Number(bonus.amount||0)}),lane).lethal&&!aiAttackLaneProjection(state,probe,lane).lethal;});
+      if(!challengeReservePreserved(state,options,pool,state.aiHand)&&!kills)return false;
+    }
     return aiAttackTargetLanes(state,probe).some(function(lane){
       var t=sideHeroes(state,'PLAYER')[lane],hp=Number(t.hp||0);
       var base=aiAttackLaneProjection(state,probe,lane).effective;
@@ -9271,6 +9731,7 @@
     var candidates=eligibleLegacyCardIdsForDefeatedHero(state,side,lane,h);
     if((side==='PLAYER' || state.pvpHumanVsHuman) && candidates.length){ startLegacyDefeatChoice(state,side,lane,h,candidates); return true; }
     if((side==='PLAYER' || state.pvpHumanVsHuman) && !candidates.length){ h.hp=0; h.exhausted=false; pushLog(state,'Defeat check: '+cardName(card(h.card_id))+' has no available Legacy replacement. Checking lose condition.'); state.pending=null; state.responseWindow=null; checkGameEnd(state); syncCounts(state); return false; }
+    if(side==='AI'&&challengeActive(state))candidates.sort(function(a,b){return Number(/-L002$/.test(b))-Number(/-L002$/.test(a));});
     var transitioned=transitionDefeatedHeroToLegacyMode(state, side, lane, candidates[0]||null, h); checkGameEnd(state); return transitioned;
   }
   function eligibleLegacyCardIdsForDefeatedHero(state, side, lane, defeatedHero){
@@ -9420,7 +9881,7 @@
     var oldName=cardName(card(defeated.card_id));
     defeated.statuses=[];defeated.attachments=[null,null];defeated.casting=false;defeated.pending_casting=false;
     if(!legacyId){ defeated.hp=0; pushLog(state,'Defeat check: '+oldName+' was defeated, but no matching Legacy card was found.'); return false; }
-    var legacy=side==='PLAYER'?state.playerLegacy:state.aiLegacy; var idx=legacy.indexOf(legacyId); queueLegacyDeckToFieldMotion(side,lane,legacyId); if(idx>=0) legacy.splice(idx,1);
+    var legacy=side==='PLAYER'?state.playerLegacy:state.aiLegacy; var idx=legacy.indexOf(legacyId); if(!(EXTERNAL_HUMAN_UI&&battleMultiTargetSourcePending(state,side,lane)))queueLegacyDeckToFieldMotion(side,lane,legacyId); if(idx>=0) legacy.splice(idx,1);
     heroes[lane]=sanitizeLegacySlot({card_id:legacyId, side:side, lane:lane, mode:'LEGACY', legacy_mode:true, exhausted:!!defeated.exhausted, exhaust_reason:defeated.exhausted?(defeated.exhaust_reason||'Inherited from defeated Hero.'):null, defeated_hero_snapshot:clone(defeated), original_hero_card_id:defeated.card_id, active_legacy_card_id:legacyId, assigned_legacy_card_id:defeated.assigned_legacy_card_id||legacyId, legacy_lineage_id:defeated.legacy_lineage_id, legacy_package_id:defeated.legacy_package_id});
     pushLog(state,'Defeat: '+oldName+' is replaced by Legacy Mode '+cardName(card(legacyId))+' in '+side+' '+lane+'. Attachments discarded; EXP stack moved to discard; Legacy Deck count updated.');
     if(side==='AI') recordOpponentAction(state,'LEGACY',legacyId,'AI Legacy Mode','AI '+lane+' entered Legacy Mode.',{action_line:'Action: AI '+lane+' entered Legacy Mode.', result_lines:[oldName+' was defeated.','Replaced by '+cardName(card(legacyId))+'.','Defeat cleanup: statuses cleared; attachments discarded; EXP stack moved to Discard Pile.']});
@@ -9565,7 +10026,14 @@
     if(Number(result.target_hp_before||0)<=0)return 'Target had no HP remaining when the Attack resolved.';
     return 'No HP damage was applied; see Defense Response and Battle Log for the remaining effects.';
   }
+  // Preserve the visual context while a paid Response is resolving synchronously.
   function resolveResponseWindow(responseOption,committedContext){
+    var previous=GL_BATTLE_RESOLVING_WINDOW;
+    GL_BATTLE_RESOLVING_WINDOW=committedContext||appState&&appState.responseWindow;
+    try{return resolveResponseWindowCore(responseOption,committedContext);}
+    finally{GL_BATTLE_RESOLVING_WINDOW=previous;}
+  }
+  function resolveResponseWindowCore(responseOption,committedContext){
     var activeResponseContext=committedContext||appState&&appState.responseWindow;
     if(!appState || appState.gameOver || !activeResponseContext) return false;
 
@@ -11043,6 +11511,30 @@
     var pairs=manualRepositionPairsForSide(state,'AI'),plan=aiCastingEscapeRepositionPlan(state,pairs);if(!plan)return null;
     return performAIReposition(state,plan.pair)?plan:null;
   }
+  function jenoz2CenterPlan(state,pairs){
+    if(!jenoz2Active(state)||!isLegacySlot(state.aiHeroes.CENTER)||aiActiveHeroCount(state,'PLAYER')<2)return null;
+    var best=null;
+    pairs.forEach(function(pair){
+      var lane=pair[0]==='CENTER'?pair[1]:pair[0],h=state.aiHeroes[lane];
+      if(!isActiveHeroSlot(h)||['S0-THF-H001','S0-THF-H004'].indexOf(heroProgressionId(h))<0||aiPairDestinationForLane(pair,lane)!=='CENTER')return;
+      // Reposition Exhausts both. Do not lose a usable attack on the current turn.
+      if(state.phase==='Deploy'&&aiPairWouldExhaustCurrentBattlePlan(state,pair))return;
+      var future=challengeForecastState(state,state.aiHand,true),fh=future.aiHeroes[lane];
+      var gain=aiAreaCoverageCount(future,'CENTER')-aiAreaCoverageCount(future,lane);
+      if(gain<=0)return;
+      var area=(future.aiHand||[]).filter(function(id){var c=card(id);return isAreaAttack(c)&&!isAllTargetAttack(c)&&!attackHasRangeForSource(c,fh)&&sourceCompatible(c,fh)&&cardPlayCostForSource(c,fh,future,'AI')<=manaAvailableValueForCard(future,'AI',c);});
+      if(!area.length)return;
+      var score=200+gain*40+(area.indexOf('S0-THF-011')>=0?80:0);
+      if(!best||score>best.score)best={pair:pair.slice(),reason:'JENOZ2_POISON_CENTER',score:score};
+    });
+    return best;
+  }
+  function performJenoz2CenterPreAction(state){
+    if(!jenoz2Active(state)||state.phase!=='Reform')return null;
+    var plan=aiChooseRepositionPlan(state);
+    return plan&&plan.reason==='JENOZ2_POISON_CENTER'&&performAIReposition(state,plan.pair)?plan:null;
+  }
+
   function aiChooseRepositionPlan(state){
     if(!aiIntermediate(state))return null;
     if(!state||state.turn!=='AI'||(state.phase!=='Deploy'&&state.phase!=='Reform')||manualRepositionUsedThisTurn(state,'AI'))return null;
@@ -11057,6 +11549,12 @@
     if(fenrirPlan)return fenrirPlan;
     var marksmanCounterfire=aiMarksmanCounterfireRepositionPlan(state,pairs);
     if(marksmanCounterfire)return marksmanCounterfire;
+    if(jenoz2Active(state)&&isLegacySlot(heroes.CENTER)){
+      var poisonCenter=jenoz2CenterPlan(state,pairs);if(poisonCenter)return poisonCenter;
+      // Fenrir's ranged Area Attack already covers the board from a side.
+      // No generic Center relocation solely for coverage.
+      return null;
+    }
     // Plan 3: survival overrides every generic role/area plan. With one Hero remaining, do not force Center.
     if(aiCount===1 && (oppCount===2||oppCount===3)){
       var heroLane=activeNonLegacyLanes(state,'AI')[0]; if(heroLane==='CENTER'){
@@ -12156,6 +12654,15 @@ function getActivatedHeroAbilities(state, side, lane){
     if(state.presentationEvents.length>160)state.presentationEvents=state.presentationEvents.slice(-160);
   }
   function trialAutoReturnRankUpExp(state,side,candidates,maximum){
+    if(side==='AI'&&challengeActive(state)){
+      var rows=(candidates||[]).map(function(c,i){return {c:c,i:i};}).filter(function(x){return x.c&&nonUltimateSkillCard(card(x.c.card_id));});
+      var hand=(state.aiHand||[]).slice(),discard=(state.aiDiscard||[]).slice(),selected=[];
+      while(rows.length&&selected.length<Math.max(0,maximum)){
+        rows.sort(function(a,b){return challengeReturnValue(state,b.c.card_id,hand,discard)-challengeReturnValue(state,a.c.card_id,hand,discard)||a.i-b.i;});
+        var row=rows.shift(),id=row.c.card_id;selected.push(row.i);hand.push(id);var idx=discard.indexOf(id);if(idx>=0)discard.splice(idx,1);
+      }
+      return trialMoveRankUpSelectedFromDiscard(state,side,candidates,selected);
+    }
     var weighted=(candidates||[]).filter(function(c){return c&&nonUltimateSkillCard(card(c.card_id));}).map(function(c){
       return {idx:candidates.indexOf(c),card_id:c.card_id,score:side==='AI'&&!state.pvpHumanVsHuman?aiAcquisitionScore(state,card(c.card_id)):trialExpCardValueForSide(state,c.card_id,side)};
     });
@@ -12814,7 +13321,7 @@ function getActivatedHeroAbilities(state, side, lane){
   }
   function aiDirectorEnterReform(state){
     if(!state || state.gameOver) return; expireBattleAttachments(state); removeTemporaryBattleBuffsForSide(state,'AI'); state.phase='Reform'; state.tributeCountThisReform=0; aiDirectorStatus(state,'AI enters Reform Phase.');
-    var proceed=function(){aiDirectorSchedule(function(){ var castingMove=performAICastingEscapePreAction(state);if(state.pending||state.responseWindow){if(state.responseWindow&&!state.aiControl)aiDirectorPauseForResponse(state,'Reform','Casting counter Reposition');return;}var fenrirMove=performAIFenrirDefensivePreAction(state);if(state.pending||state.responseWindow){if(state.responseWindow&&!state.aiControl)aiDirectorPauseForResponse(state,'Reform','Fenrir safety Reposition');return;}var legacy=performAILegacyPreAction(state);if(state.pending||state.responseWindow){ if(state.responseWindow&&!state.aiControl)aiDirectorPauseForResponse(state,'Reform','Legacy Ability');return;}var continueAfterLegacy=function(){ var action=chooseAIAction(state,'Reform'); var label=action&&action.card_id?cardName(card(action.card_id)):'no action'; aiDirectorStatus(state,action&&action.type==='TRIBUTE_CARD'?'AI Tributes '+label+'.':(action&&action.type!=='SKIP'?'AI uses '+label+'.':(legacy?'AI completed a Legacy Ability and passes remaining Reform action.':'AI passes Reform Phase.'))); executeAIAction(state,action); if(state.pending||state.responseWindow){ if(state.responseWindow&&!state.aiControl) aiDirectorPauseForResponse(state,'Reform',label); return; } var continueReform=function(){aiDirectorWaitForAnimations(state,function(){performAISecondTribute(state);if(!state.pending&&!state.responseWindow&&!state.gameOver)aiDirectorWaitForAnimations(state,function(){aiDirectorEnterEnd(state);},240);},380);}; if(tutorialGateLatestAIAction(state,'Reform',continueReform))return;continueReform(); };if(legacy||fenrirMove)aiDirectorWaitForAnimations(state,continueAfterLegacy,240);else continueAfterLegacy(); },180);};
+    var proceed=function(){aiDirectorSchedule(function(){ var castingMove=performAICastingEscapePreAction(state);if(state.pending||state.responseWindow){if(state.responseWindow&&!state.aiControl)aiDirectorPauseForResponse(state,'Reform','Casting counter Reposition');return;}var fenrirMove=performAIFenrirDefensivePreAction(state);if(state.pending||state.responseWindow){if(state.responseWindow&&!state.aiControl)aiDirectorPauseForResponse(state,'Reform','Fenrir safety Reposition');return;}var poisonMove=performJenoz2CenterPreAction(state);var legacy=performAILegacyPreAction(state);if(state.pending||state.responseWindow){ if(state.responseWindow&&!state.aiControl)aiDirectorPauseForResponse(state,'Reform','Legacy Ability');return;}var continueAfterLegacy=function(){ var action=chooseAIAction(state,'Reform'); var label=action&&action.card_id?cardName(card(action.card_id)):'no action'; aiDirectorStatus(state,action&&action.type==='TRIBUTE_CARD'?'AI Tributes '+label+'.':(action&&action.type!=='SKIP'?'AI uses '+label+'.':(legacy?'AI completed a Legacy Ability and passes remaining Reform action.':'AI passes Reform Phase.'))); executeAIAction(state,action); if(state.pending||state.responseWindow){ if(state.responseWindow&&!state.aiControl) aiDirectorPauseForResponse(state,'Reform',label); return; } var continueReform=function(){aiDirectorWaitForAnimations(state,function(){performAISecondTribute(state);if(!state.pending&&!state.responseWindow&&!state.gameOver)aiDirectorWaitForAnimations(state,function(){aiDirectorEnterEnd(state);},240);},380);}; if(tutorialGateLatestAIAction(state,'Reform',continueReform))return;continueReform(); };if(legacy||fenrirMove||poisonMove)aiDirectorWaitForAnimations(state,continueAfterLegacy,240);else continueAfterLegacy(); },180);};
     if(tutorialGateAIPhase(state,'Reform',proceed))return;proceed();
   }
   function aiDirectorEnterEnd(state){
@@ -14327,7 +14834,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     return true;
   }
 
-  function startMatch(){if(IS_TUTORIAL_APP)GL_TUTORIAL_DRAW_LESSON_HOLD=false;var pv=validateDeck(decks.PLAYER,'PLAYER'),av=validateDeck(decks.AI,'AI');if(!pv.ok||!av.ok){setupError=(pv.errors[0]||av.errors[0]||'Deck validation failed.');refreshDeckSetupView();return false;}decks.PLAYER=pv.deck;decks.AI=av.deck;cancelAITurnDirector();clearTransientUiState();appState=buildInitialMatchState();matchStarted=true;setupError='';render();showLocalCoinModal();return true;}
+  function startMatch(){if(AI_DIFFICULTY_MODE==='challenge'){var challenge=challengeChooseDeck();if(!challenge.ok){setupError=challenge.error;return false;}}if(IS_TUTORIAL_APP)GL_TUTORIAL_DRAW_LESSON_HOLD=false;var pv=validateDeck(decks.PLAYER,'PLAYER'),av=validateDeck(decks.AI,'AI');if(!pv.ok||!av.ok){setupError=(pv.errors[0]||av.errors[0]||'Deck validation failed.');refreshDeckSetupView();return false;}decks.PLAYER=pv.deck;decks.AI=av.deck;cancelAITurnDirector();clearTransientUiState();appState=buildInitialMatchState();matchStarted=true;setupError='';render();showLocalCoinModal();return true;}
   var GL_CANONICAL_PREVIEW_BY_ID=null;
   function canonicalPreviewRecord(cardId){if(!GL_CANONICAL_PREVIEW_BY_ID){GL_CANONICAL_PREVIEW_BY_ID={};((window.GRANDIS_LEGACY_CARD_PREVIEW||{}).cards||[]).forEach(function(x){GL_CANONICAL_PREVIEW_BY_ID[x.card_id]=x;});}return GL_CANONICAL_PREVIEW_BY_ID[cardId]||null;}
 
@@ -16327,7 +16834,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
   }
   function glPvpApplyDeckChoice(side, key, importedDeck){
     if(importedDeck){
-      if(!IS_PVP_APP&&!IS_TUTORIAL_APP&&AI_DIFFICULTY_MODE!=='intermediate')throw new Error('Custom deck import requires Intermediate difficulty.');
+      if(!IS_PVP_APP&&!IS_TUTORIAL_APP&&AI_DIFFICULTY_MODE!=='intermediate'&&!(AI_DIFFICULTY_MODE==='challenge'&&side==='PLAYER'))throw new Error('Custom deck import requires Intermediate or Challenge difficulty.');
       var parsed=normalizeDeck(importedDeck);
       var val=validateDeck(parsed,side);
       if(!val.ok) throw new Error(val.errors[0]||'Invalid imported deck for '+side);
@@ -17841,6 +18348,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     version:GL_VERSION,
     prepareLocalMatch:function(){
       initCards();
+      if(AI_DIFFICULTY_MODE==='challenge'){var challenge=challengeChooseDeck();if(!challenge.ok)return challenge;}
       var pv=validateDeck(decks.PLAYER,'PLAYER'),av=validateDeck(decks.AI,'AI');
       if(!pv.ok||!av.ok)return{ok:false,error:(pv.errors[0]||av.errors[0]||'Deck validation failed.')};
       decks.PLAYER=pv.deck;decks.AI=av.deck;cancelAITurnDirector();clearTransientUiState();
@@ -17938,23 +18446,23 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     queueFreezeHint:function(side,lane){return queueFreezeHint(side,lane);},
     showBattleSleepHint:function(side,lane){return showBattleSleepHint(side,lane);},
     getDeckSetupState:function(){
-      return clone({difficulty:AI_DIFFICULTY_MODE,selectedDeckKey:selectedDeckKey,player:{deck_name:(decks.PLAYER&&decks.PLAYER.deck_name)||'Player Deck',default_formation:(decks.PLAYER&&decks.PLAYER.default_formation)||{},rank_preview:setupRankView('PLAYER')},ai:{deck_name:(decks.AI&&decks.AI.deck_name)||'AI Deck',default_formation:(decks.AI&&decks.AI.default_formation)||{},rank_preview:setupRankView('AI')},imported:{PLAYER:!!importedDecks.PLAYER,AI:!!importedDecks.AI}});
+      return clone({difficulty:AI_DIFFICULTY_MODE,selectedDeckKey:selectedDeckKey,player:{deck_name:(decks.PLAYER&&decks.PLAYER.deck_name)||'Player Deck',default_formation:(decks.PLAYER&&decks.PLAYER.default_formation)||{},rank_preview:setupRankView('PLAYER')},ai:AI_DIFFICULTY_MODE==='challenge'?{deck_name:'Hidden Deck',default_formation:{},rank_preview:1}:{deck_name:(decks.AI&&decks.AI.deck_name)||'AI Deck',default_formation:(decks.AI&&decks.AI.default_formation)||{},rank_preview:setupRankView('AI')},imported:{PLAYER:!!importedDecks.PLAYER,AI:!!importedDecks.AI}});
     },
     getLobbyFormationView:function(side){
-      side=side==='AI'?'AI':'PLAYER';var d=decks[side]||{},rank=setupRankView(side),out={side:side,rank:rank,lanes:{}};
+      side=side==='AI'?'AI':'PLAYER';if(side==='AI'&&AI_DIFFICULTY_MODE==='challenge')return {side:side,rank:1,lanes:{}};var d=decks[side]||{},rank=setupRankView(side),out={side:side,rank:rank,lanes:{}};
       LANE_ORDER.forEach(function(lane){var rankOne=d.default_formation&&d.default_formation[lane];out.lanes[lane]={rankOneId:rankOne||'',previewId:rankOne?setupRankHeroId(d,rankOne,rank):''};});return clone(out);
     },
     swapLobbyFormation:function(side,leftLane,rightLane){
-      side=side==='AI'?'AI':'PLAYER';var ok=swapSetupFormation(side,leftLane,rightLane);return{ok:!!ok,state:this.getDeckSetupState(),view:this.getLobbyFormationView(side)};
+      side=side==='AI'?'AI':'PLAYER';if(side==='AI'&&AI_DIFFICULTY_MODE==='challenge')return {ok:false,error:'Challenge opponent is hidden.'};var ok=swapSetupFormation(side,leftLane,rightLane);return{ok:!!ok,state:this.getDeckSetupState(),view:this.getLobbyFormationView(side)};
     },
     cycleLobbyRank:function(side,delta){
-      side=side==='AI'?'AI':'PLAYER';cycleSetupRank(side,Number(delta||0));return{ok:true,state:this.getDeckSetupState(),view:this.getLobbyFormationView(side)};
+      side=side==='AI'?'AI':'PLAYER';if(side==='AI'&&AI_DIFFICULTY_MODE==='challenge')return {ok:false,error:'Challenge opponent is hidden.'};cycleSetupRank(side,Number(delta||0));return{ok:true,state:this.getDeckSetupState(),view:this.getLobbyFormationView(side)};
     },
     getHeroProgression:function(side,rankOneId){
-      side=side==='AI'?'AI':'PLAYER';var ids=setupHeroProgressionIds(decks[side]||{},rankOneId);return clone({side:side,rankOneId:rankOneId,ids:ids});
+      side=side==='AI'?'AI':'PLAYER';if(side==='AI'&&AI_DIFFICULTY_MODE==='challenge')return {ok:false,error:'Challenge opponent is hidden.'};var ids=setupHeroProgressionIds(decks[side]||{},rankOneId);return clone({side:side,rankOneId:rankOneId,ids:ids});
     },
     selectDeck:function(side,key){
-      side=side==='AI'?'AI':'PLAYER';
+      side=side==='AI'?'AI':'PLAYER';if(side==='AI'&&AI_DIFFICULTY_MODE==='challenge')return{ok:false,error:'Challenge opponent is random.'};
       if(!IS_PVP_APP&&!IS_TUTORIAL_APP&&AI_DIFFICULTY_MODE==='beginner'&&Object.keys(STARTER_DECK_OPTIONS).slice(0,3).indexOf(key)<0)return{ok:false,error:'Beginner allows Starter 1-3 only.'};
       if(!glPvpApplyDeckChoice(side,key,null))return{ok:false,error:'Unknown starter deck: '+String(key||'')};
       appState=null;matchStarted=false;setupError='';
@@ -17964,7 +18472,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       side=side==='AI'?'AI':'PLAYER';
       // RC38: VS AI custom decks are Intermediate-only, on both sides.
       // This engine guard cannot be bypassed by a hidden file input or API.
-      if(!IS_PVP_APP&&!IS_TUTORIAL_APP&&AI_DIFFICULTY_MODE!=='intermediate')return{ok:false,error:'Custom deck import requires Intermediate difficulty.'};
+      if(!IS_PVP_APP&&!IS_TUTORIAL_APP&&AI_DIFFICULTY_MODE!=='intermediate'&&!(AI_DIFFICULTY_MODE==='challenge'&&side==='PLAYER'))return{ok:false,error:'Custom deck import requires Intermediate or Challenge difficulty.'};
       try{glPvpApplyDeckChoice(side,null,rawDeck);appState=null;matchStarted=false;setupError='';return{ok:true,state:this.getDeckSetupState()};}
       catch(err){return{ok:false,error:String(err&&err.message||err)}}
     }

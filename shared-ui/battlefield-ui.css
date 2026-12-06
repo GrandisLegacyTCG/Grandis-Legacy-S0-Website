@@ -175,7 +175,7 @@ body.gl-center-choice-active .gl-vsai-attack-direction-layer{visibility:hidden!i
 .gl-vsai-choice-overlay .discard-select{width:100%;margin-top:5px;border:1px solid #45627e;background:#132234;color:#edf4fb;border-radius:7px;padding:4px;font-size:10px;cursor:pointer}
 .gl-vsai-choice-overlay .card-search-choice.selected .discard-select,.gl-vsai-choice-overlay .discard-choice.selected .discard-select{background:#4b3d0e;border-color:#d8bd46;color:#fff2a8}
 .gl-vsai-choice-overlay .card-search-choice-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
-.gl-vsai-choice-overlay .choice-footer-buttons{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:5px}
+.gl-vsai-choice-overlay .choice-footer-buttons{display:flex;gap:8px;flex-wrap:nowrap;justify-content:flex-end;margin-top:5px}
 .gl-vsai-choice-overlay .choice-footer-buttons button{border:1px solid #45627e;background:#132234;color:#edf4fb;border-radius:7px;padding:4px 7px;font-size:10px;cursor:pointer}
 .gl-vsai-choice-overlay .choice-footer-buttons button:disabled{opacity:.45;cursor:not-allowed}
 
@@ -713,7 +713,7 @@ html[data-gl-platform="mobile"] .gl-coin-overlay.open .gl-coin-touch-tip{animati
 
 /* Game Result can be dismissed and reopened from Match Result in the Surrender slot.
    Explicit Back to Lobby is retained; no automatic redirect can strand the reopen action. */
-.gl-result-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gl-result-buttons{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
 .gl-result-close{
   height:34px;padding:0 15px;border:1px solid #45627e;border-radius:7px;
   background:#132234;color:#edf4fb;font-size:10px;font-weight:1000;cursor:pointer;
@@ -3167,7 +3167,7 @@ html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage)
   max-width:95%!important;
   min-height:46px!important;
   gap:14px!important;
-  flex-wrap:wrap!important;
+  flex-wrap:nowrap!important;
   margin-top:8px!important;
 }
 html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage)
@@ -3606,7 +3606,7 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open[data-gl-acti
 }
 /* Keep the same center stage spacing for each direct-action mode. */
 html:root body.gl-center-choice-active .gl-center-choice-stage.open[data-gl-action-popup="1"] .gl-center-choice-actions{
-  margin-top:8px!important;max-width:96%!important;flex-wrap:wrap!important;
+  margin-top:8px!important;max-width:100%!important;flex-wrap:nowrap!important;
 }
 html:root body.gl-center-choice-active .gl-center-choice-stage.open[data-gl-action-popup="1"] .gl-center-choice-copy{
   min-width:0;max-width:94%!important;
@@ -3687,3 +3687,29 @@ html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen
 /* v3.7 Mana Debt: separate from the permanent Regen stat, within the deck face. */
 .zone[data-zone-type="Shard Deck"] > .gl-mana-debt{position:absolute;z-index:36;bottom:calc(4 * var(--gl-field-unit));left:calc(4 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) calc(4 * var(--gl-field-unit));border:1px solid #e0a96a;border-radius:3px;background:#291b19;color:#ffcf92;font-size:calc(11 * var(--gl-field-unit));font-weight:800;line-height:1.1;pointer-events:none;}
 .zone[data-zone-side="AI"][data-zone-type="Shard Deck"] > .gl-mana-debt{bottom:auto;left:auto;top:calc(4 * var(--gl-field-unit));right:calc(4 * var(--gl-field-unit));}
+
+/* F53.1: the regular AI Deck formation, with no opponent deck/position/rank controls. */
+.gl-challenge-mystery .gl-lobby-picker>.gl-lobby-deck-select{grid-column:1/-1;}
+.gl-challenge-mystery .gl-lobby-hero>button:disabled,.gl-challenge-mystery .gl-lobby-deck-trigger:disabled{opacity:1!important;cursor:default!important;pointer-events:none!important;}
+.gl-challenge-mystery .gl-challenge-rank-spacer{visibility:hidden!important;pointer-events:none!important;}
+.gl-lobby-difficulties:has([data-gl-ai-diff="challenge"]){display:flex;flex-wrap:wrap;gap:6px;}
+
+/* F54: action rows must never wrap onto a second row. The central grid's
+ * single track must offer the full stage width, even with only one card.
+ * Keep existing button heights, colors, fonts, order and handlers. */
+body.gl-center-choice-active .gl-center-choice-stage.open{grid-template-columns:minmax(0,1fr);}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions{
+  box-sizing:border-box;flex-direction:row!important;flex-wrap:nowrap!important;
+  width:max-content;max-width:100%!important;min-width:0;align-items:center;
+}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>button,
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>.gl-center-surge-wrap{
+  flex:0 1 auto;min-width:0;
+}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-surge-wrap>button{min-width:0;}
+.gl-vsai-choice-overlay :is(.choice-foot,.choice-footer-buttons),
+.gl-result-buttons,.gl-phone-ability-actions{flex-direction:row;flex-wrap:nowrap!important;min-width:0;}
+.gl-vsai-choice-overlay :is(.choice-foot,.choice-footer-buttons)>button,
+.gl-result-buttons>button,.gl-phone-ability-actions>button{min-width:0;flex-shrink:1;}
+/* Countdown text may still reflow below the intact Match Result button group. */
+.gl-result-buttons{max-width:100%;}

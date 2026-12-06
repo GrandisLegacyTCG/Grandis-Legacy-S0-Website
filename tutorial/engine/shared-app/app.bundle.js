@@ -8,7 +8,7 @@
   var GL_APP_MODE=String((typeof window!=='undefined'&&window.GL_APP_MODE)||'LOCAL_AI').toUpperCase();
   var IS_PVP_APP=GL_APP_MODE==='PVP';
   var IS_TUTORIAL_APP=GL_APP_MODE==='TUTORIAL';
-  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy Tutorial Season 0 v0.7 · Tutorial Rules v1.0 · RC46 base');
+  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.10 · VS AI RC46 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy Tutorial Season 0 v0.10 · Tutorial Rules v1.0 · RC46 base');
   var PHASES=['Draw','Deploy','Battle','Reform','End'];
   var LANE_ORDER=TUTORIAL_PROFILE.lanes.slice();
   var EXP_MAX_TOTAL=700;
@@ -327,14 +327,32 @@
     if(typeof window!=='undefined'&&window.GL_GAME_UI&&typeof window.GL_GAME_UI.render==='function')window.GL_GAME_UI.render();
     else if(appState&&matchStarted&&!SUPPRESS_RENDER)render();
   }
+  // F55: presentation only. A reflected attacker may already be a Legacy in
+    // authoritative state while its committed multi-target attack is still resolving.
+    // Keep the original Hero face until the response sequence closes. No combat
+    // calculations, card custody, response options, or defeat timing are changed.
+  var GL_BATTLE_RESOLVING_WINDOW=null;
+  function battleMultiTargetSourcePending(state,side,lane){
+      if(!state||state.gameOver||state.pvpHumanVsHuman)return false;
+      function matches(a){return !!(a&&a.source_side===side&&a.source_lane===lane);}
+      function inWindow(rw){return !!(rw&&((rw.multi_sequence&&matches(rw.action||rw))||inWindow(rw.response_continuation)));}
+      function inContinuation(c){return !!(c&&matches(c.action)&&Number(c.next_index||0)<(c.affected_lanes||[]).length);}
+      var p=state.pending||{};
+      var resolving=GL_BATTLE_RESOLVING_WINDOW;
+      return inWindow(state.responseWindow)||inWindow(p.incoming_response_window)||
+        !!(resolving&&resolving.multi_sequence&&matches(resolving.action||resolving)&&Number(resolving.multi_sequence.index||0)+1<(resolving.multi_sequence.affected_lanes||[]).length)||
+        inContinuation(p.after_stoneblood_multi_sequence)||inContinuation(p.after_legacy_multi_sequence);
+    }
   function battlePresentationHero(side,lane,current){
-    var key=battleIdentityKey(side,current),revive=GL_BATTLE_REVIVE_VIEWS[key],hp=GL_BATTLE_HP_VIEWS[key];
-    if(revive)return Object.assign({},revive.hero,{_gl_revive_return:revive.stage==='return'});
-    if(!hp)return current;
-    var h=current&&current.legacy_mode&&hp.hero?hp.hero:current;
-    if(!h||battleHeroIdentity(h)!==String(hp.hero_instance||hp.hero_id))return current;
-    return Object.assign({},h,{hp:hp.hp});
-  }
+      var key=battleIdentityKey(side,current),revive=GL_BATTLE_REVIVE_VIEWS[key],hp=GL_BATTLE_HP_VIEWS[key];
+      if(revive)return Object.assign({},revive.hero,{_gl_revive_return:revive.stage==='return'});
+      var hold=!!(current&&current.legacy_mode&&current.defeated_hero_snapshot&&battleMultiTargetSourcePending(appState,side,lane));
+      var h=hold?Object.assign({},current.defeated_hero_snapshot,{side:side,lane:lane,mode:'HERO',legacy_mode:false,active_legacy_card_id:null,hp:0}):current;
+      if(!hp)return h;
+      if(current&&current.legacy_mode&&hp.hero)h=hp.hero;
+      if(!h||battleHeroIdentity(h)!==String(hp.hero_instance||hp.hero_id))return hold?Object.assign({},current.defeated_hero_snapshot,{side:side,lane:lane,mode:'HERO',legacy_mode:false,active_legacy_card_id:null,hp:0}):current;
+      return Object.assign({},h,{hp:hp.hp});
+    }
   function holdBattleHp(evt){
     if(!evt||evt._hp_held||!evt.hp_change||!Number.isFinite(Number(evt.hp_before))||!Number.isFinite(Number(evt.hp_after))||Number(evt.hp_before)===Number(evt.hp_after))return;
     var key=evt._hp_key||battleViewKey(evt.side,evt.hero_instance||evt.hero_id||evt.lane),view=GL_BATTLE_HP_VIEWS[key];evt._hp_key=key;
@@ -5206,30 +5224,40 @@
     if(hp<=0||hp/maxHp>0.30||need<200)return false;
     return !aiIntermediateHeroHasUsableDefense(state,hero);
   }
+  // F53.3: EXP Card investment, not base EXP, determines persistent focus.
+  function aiIntermediateHasExpInvestment(hero){
+    return isActiveHeroSlot(hero)&&heroRank(hero)<3&&Array.isArray(hero.exp_cards)&&hero.exp_cards.length>0;
+  }
   function aiIntermediateFocusedHero(state){
     if(!state)return null;
-    var heroes=state.aiHeroes||{},active=LANE_ORDER.map(function(l){return heroes[l];}).filter(function(h){
+    var active=LANE_ORDER.map(function(l){return (state.aiHeroes||{})[l];}).filter(function(h){
       return isActiveHeroSlot(h)&&heroRank(h)<3;
     });
-    var previous=state.aiExpFocus;
+    var invested=active.filter(aiIntermediateHasExpInvestment),previous=state.aiExpFocus;
     if(previous&&previous.progression_id){
-      var kept=active.find(function(h){return heroProgressionId(h)===previous.progression_id&&heroRank(h)===previous.rank;});
+      var kept=invested.find(function(h){return heroProgressionId(h)===previous.progression_id&&heroRank(h)===previous.rank;});
       if(kept&&!aiIntermediateCanShiftExpFocus(state,kept))return kept;
     }
-    // Reconstruct focus even in older saved matches. Both Rank I and Rank II
-    // retain focus after the first 100-EXP investment, unless the critical-
-    // HP / no-defense condition permits changing the Hero being developed.
-    var invested=active.filter(function(h){var rank=heroRank(h),exp=Number(h.exp_total||0);
-      return (rank===1?exp>0:(rank===2&&exp>300))&&!aiIntermediateCanShiftExpFocus(state,h);
-    });
-    invested.sort(function(a,b){
+    var safe=invested.filter(function(h){return !aiIntermediateCanShiftExpFocus(state,h);});
+    // Preserve the existing critical-HP/no-defense exception. If every
+    // possible target is critical, still finish the nearest invested Hero.
+    if(!safe.length&&active.some(function(h){return !aiIntermediateCanShiftExpFocus(state,h);}))return null;
+    var pool=safe.length?safe:invested;
+    pool.sort(function(a,b){
       var an=Math.max(0,Number(nextRankThreshold(a)||0)-Number(a.exp_total||0)),
           bn=Math.max(0,Number(nextRankThreshold(b)||0)-Number(b.exp_total||0));
-      if(an!==bn)return an-bn;
-      return (Number(b.exp_total||0)-(heroRank(b)===2?300:0))-
-             (Number(a.exp_total||0)-(heroRank(a)===2?300:0));
+      return an-bn || b.exp_cards.length-a.exp_cards.length;
     });
-    return invested[0]||null;
+    return pool[0]||null;
+  }
+  function aiIntermediateFocusTributes(state,actions){
+    var focus=aiIntermediateFocusedHero(state);
+    if(!focus)return actions;
+    return actions.filter(function(a){
+      if(!a||a.type!=='TRIBUTE_CARD')return true;
+      var h=(state.aiHeroes||{})[a.target_lane];
+      return h&&heroProgressionId(h)===heroProgressionId(focus)&&heroRank(h)===heroRank(focus);
+    });
   }
   function aiIntermediateAttackWinsMatchV5(state,action){
     if(!state||!action||!isAttackCard(card(action.card_id)))return false;
@@ -5317,7 +5345,7 @@
     var unranked=active.filter(function(h){return heroRank(h)===1;});
     if(unranked.length){
       if(rank!==1)return -10000;
-      var invested=unranked.filter(function(h){return Number(h.exp_total||0)>0&&!aiIntermediateCanShiftExpFocus(state,h);});
+      var invested=unranked.filter(function(h){return aiIntermediateHasExpInvestment(h)&&!aiIntermediateCanShiftExpFocus(state,h);});
       if(invested.length){
         // Never spread EXP away from an invested Hero who is still safe or
         // defended. Only an unprotected critically wounded Hero may give way.
@@ -5345,8 +5373,9 @@
     if(!c||!h||!isActiveHeroSlot(h))return -10000;
     var missing=Math.max(0,Number(nextRankThreshold(h)||0)-Number(h.exp_total||0)),val=tributeExpValue(c);
     if(missing<val && !(forcedRankUp&&isUltimateCard(c)&&missing===100&&val===200))return -10000; // Ordinary AI avoids overflow, but Rulebook-legal Ultimate overflow can complete a mandatory 100-EXP Rank Up.
-    // A legal immediate Rank Up overrides the ordinary "save this Ultimate"
-    // heuristic and any cached EXP Focus. Legality/payment remain authoritative.
+    // An immediate Rank Up can override Ultimate preservation, but must
+    // honor the committed EXP target. Do not scatter investment via fallback.
+    if(!aiIntermediateFocusTributes(state,[action]).length)return -10000;
     if(!forcedRankUp&&aiIntermediateSavedUltimate(c.card_id))return -10000;
     var heroScore=forcedRankUp?(1550+Number(h.exp_total||0)*.3):aiIntermediateTributeHeroScore(state,action);
     if(heroScore<=-9000)return -10000;
@@ -5401,7 +5430,7 @@
   function aiIntermediateRankUpTributePriority(state,legalActions){
     if(!aiIntermediate(state)||!state)return null;
     var candidates=[];
-    (legalActions||[]).forEach(function(a){
+    aiIntermediateFocusTributes(state,legalActions||[]).forEach(function(a){
       if(!a||a.type!=='TRIBUTE_CARD')return;
       var h=(state.aiHeroes||{})[a.target_lane],c=card(a.card_id);
       if(!h||!isActiveHeroSlot(h)||heroRank(h)>=3||!c)return;
@@ -6541,6 +6570,7 @@
   function chooseAIAction(state, phase){
     var legal=getLegalActions('AI',state);
     if(!aiIntermediate(state))return chooseBeginnerAIAction(state,phase,legal);
+    if(phase==='Reform')legal=aiIntermediateFocusTributes(state,legal);
     var reserve=state.aiCoordinationReserve||null;
     if(reserve&&Number(state.round||0)>Number(reserve.not_before_round||0)){
       state.aiCoordinationReserve=null;reserve=null;
@@ -6576,8 +6606,8 @@
       !aiAttackFullyAbsorbedByFormation(state,a);});
     var futurePlan=state.aiPlan&&Number(state.aiPlan.not_before_round||0)>Number(state.round||0)?state.aiPlan:null;
     if(futurePlan&&futurePlan.preferred_card_id)playable=playable.filter(function(a){return a.card_id!==futurePlan.preferred_card_id;});
-    // Check legal instant-Rank-Up Tributes BEFORE any stored follow-up or
-    // ordinary EXP Focus; normal Tribute allowance is checked by the engine.
+    // Check instant Rank Up within the active EXP focus before stored plans.
+    // Normal Tribute allowance and Ultimate costs remain engine-validated.
     if(phase==='Reform'&&aiIntermediate(state)){
       var urgentTribute=aiIntermediateRankUpTributePriority(state,nonSkip);
       if(urgentTribute)return urgentTribute;
@@ -6689,7 +6719,7 @@
     if(aiIntermediate(state)){
       var afterHero=(state.aiHeroes||{})[action.target_lane];
       if(ranked||!isActiveHeroSlot(afterHero)||heroRank(afterHero)!==beforeRank)state.aiExpFocus=null;
-      else if(beforeRank===1||(beforeRank===2&&Number(afterHero.exp_total||0)>300))
+      else if(aiIntermediateHasExpInvestment(afterHero))
         state.aiExpFocus={progression_id:heroProgressionId(afterHero),rank:beforeRank};
     }
     appendOpponentEventResult(state,tributeEvt,[ranked?'Rank Up triggered immediately. See RANK UP tile.':'No Rank Up occurred.']);
@@ -9418,7 +9448,7 @@
     var oldName=cardName(card(defeated.card_id));
     defeated.statuses=[];defeated.attachments=[null,null];defeated.casting=false;defeated.pending_casting=false;
     if(!legacyId){ defeated.hp=0; pushLog(state,'Defeat check: '+oldName+' was defeated, but no matching Legacy card was found.'); return false; }
-    var legacy=side==='PLAYER'?state.playerLegacy:state.aiLegacy; var idx=legacy.indexOf(legacyId); queueLegacyDeckToFieldMotion(side,lane,legacyId); if(idx>=0) legacy.splice(idx,1);
+    var legacy=side==='PLAYER'?state.playerLegacy:state.aiLegacy; var idx=legacy.indexOf(legacyId); if(!(EXTERNAL_HUMAN_UI&&battleMultiTargetSourcePending(state,side,lane)))queueLegacyDeckToFieldMotion(side,lane,legacyId); if(idx>=0) legacy.splice(idx,1);
     heroes[lane]=sanitizeLegacySlot({card_id:legacyId, side:side, lane:lane, mode:'LEGACY', legacy_mode:true, exhausted:!!defeated.exhausted, exhaust_reason:defeated.exhausted?(defeated.exhaust_reason||'Inherited from defeated Hero.'):null, defeated_hero_snapshot:clone(defeated), original_hero_card_id:defeated.card_id, active_legacy_card_id:legacyId, assigned_legacy_card_id:defeated.assigned_legacy_card_id||legacyId, legacy_lineage_id:defeated.legacy_lineage_id, legacy_package_id:defeated.legacy_package_id});
     pushLog(state,'Defeat: '+oldName+' is replaced by Legacy Mode '+cardName(card(legacyId))+' in '+side+' '+lane+'. Attachments discarded; EXP stack moved to discard; Legacy Deck count updated.');
     if(side==='AI') recordOpponentAction(state,'LEGACY',legacyId,'AI Legacy Mode','AI '+lane+' entered Legacy Mode.',{action_line:'Action: AI '+lane+' entered Legacy Mode.', result_lines:[oldName+' was defeated.','Replaced by '+cardName(card(legacyId))+'.','Defeat cleanup: statuses cleared; attachments discarded; EXP stack moved to Discard Pile.']});
@@ -9563,7 +9593,14 @@
     if(Number(result.target_hp_before||0)<=0)return 'Target had no HP remaining when the Attack resolved.';
     return 'No HP damage was applied; see Defense Response and Battle Log for the remaining effects.';
   }
+  // Preserve the visual context while a paid Response is resolving synchronously.
   function resolveResponseWindow(responseOption,committedContext){
+    var previous=GL_BATTLE_RESOLVING_WINDOW;
+    GL_BATTLE_RESOLVING_WINDOW=committedContext||appState&&appState.responseWindow;
+    try{return resolveResponseWindowCore(responseOption,committedContext);}
+    finally{GL_BATTLE_RESOLVING_WINDOW=previous;}
+  }
+  function resolveResponseWindowCore(responseOption,committedContext){
     var activeResponseContext=committedContext||appState&&appState.responseWindow;
     if(!appState || appState.gameOver || !activeResponseContext) return false;
 

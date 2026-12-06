@@ -1,10 +1,12 @@
-/* Tutorial v0.7. Observes public presentation and the player's own Hand.
+/* Tutorial v0.10. F56 Instructor-first, delayed Strategic Advisor. Observes public presentation and the player's own Hand.
  * No action synthesis, event cancellation, lesson gate, AI pause or state mutation. */
 (()=>{'use strict';
  const E=()=>window.GL_GAME_ENGINE,U=()=>window.GL_GAME_UI,touch=()=>window.GL_PLATFORM?.isTouch?.()===true;
  const qs=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],state=()=>U()?.state?.();
  const card=id=>E()?.cardView?.(id)||{},review=id=>window.GL_DB166_REVIEW_CARDS?.[id]||{};
- const phaseTips={Draw:'Your Heroes become Ready unless still Casting. Draw and Mana Regen follow the turn rules.',Deploy:'You can play Tactical or Support Skills, Items and Events, use Legacy Abilities or Reposition.',Battle:'Use eligible Attack Skills against opposing Heroes. Position determines normal attack coverage.',Reform:'You can Tribute up to two Skills for EXP, or use eligible Support Skills, Items, Events and Abilities.',End:'Status durations and Casting Time update. Discard down to 10 cards if needed.'};
+ const phaseTips={Draw:'Your Heroes become Ready, then you Draw and gain Mana Shards. A Hero still Casting stays Exhausted.',Deploy:'Prepare for battle: use Tactical or Support Skills, Items, Events or Abilities. Check Mana, Class and Rank requirements.',Battle:'Play Attack Skills with Ready Heroes. Position determines which enemies you can attack. Your opponent may Respond.',Reform:'Tribute up to two Skills for EXP. Rank Up at 300 or 700 EXP to unlock stronger Skills and gain 1 Mana Regen.',End:'Poison deals damage before Status durations decrease. Casting Time updates; discard down to 10 cards if needed.'};
+ const ADVISOR_DELAY_MS=60000;let phaseClockKey='',phaseEnteredAt=0;
+ const lessonDuration=text=>Math.max(6500,Math.min(16000,1800+String(text||'').length*65));
  const firstTurn='You go first! You skip your first Draw and cannot Attack this turn. Mana Regen still applies.';
  const keywordTips={MELEE:'MELEE can only target the directly opposite Active Hero.',RANGE:'RANGE allows attacks outside normal Area of Attack. MELEE takes priority.',PIERCING:'PIERCING attacks cannot be Blocked.','SURE HIT':'SURE HIT attacks cannot be Dodged.',BLOCK:'BLOCK reduces incoming Attack damage by the stated amount.',DODGE:'DODGE avoids an Attack.',BUFF:'BUFF Skills and Events do not change their user’s Ready or Exhausted state.',CONDITION:'CONDITION requirements must be met before activation.',REACTION:'REACTION can be used when its trigger occurs, in any Phase.',HEAL:'HEAL restores HP up to Max HP. Bleed prevents Healing.',REVIVE:'REVIVE restores a defeated Hero as stated on the card.',INVINCIBLE:'INVINCIBLE prevents opposing damage and new opposing Status. Existing Status remains active.','ALL OPPONENTS':'ALL OPPONENTS affects all opposing Active Heroes, regardless of Area of Attack.',REFLECT:'REFLECT deals the stated damage back to the attacker when this Hero is hit.','MANA BURN':'MANA BURN removes opposing Mana Shards. Missing shards become Mana Debt.','MANA STEAL':'MANA STEAL removes opposing Mana Shards and gains the printed number from your Mana Deck. Missing opposing shards become Mana Debt.'};
  const typeTips={Skill:'Skills require a Hero with the matching Class and Rank. They can also be Tributed during Reform.',Item:'Items provide recovery, protection or utility and do not Exhaust their user by default.',Event:'Events affect the battle; a normal Event needs an eligible Active Hero.'};
@@ -13,7 +15,7 @@
  const seen=new Set();let queue=[],active=null,activeUntil=0,context=null,contextUntil=0,hoverKey='',hoverTimer=0,hoverPoint=null;
  let portal=null,guide=null,portrait=null,copy=null,toggle=null,enabled=true,lastPhase='',lastResponse='',inMatch=false,renderedText='';
  let touchStart=null,layoutKey='',dockMemo=null,hoverSince=0,hoverRevision='',actionDockUntil=0,actionDockPhase='',actionDock=false;const observedCards=new Set(),observedEvents=new Set();
- function reset(){actionDockUntil=0;actionDockPhase='';actionDock=false;hoverSince=0;hoverRevision='';popup=null;adviceCache.clear();adviceSignature='';strategy=null;lessonBreakUntil=0;defenseKey='';defenseText='';seen.clear();observedCards.clear();observedEvents.clear();queue=[];active=null;activeUntil=0;context=null;contextUntil=0;lastPhase='';lastResponse='';hoverKey='';hoverPoint=null;clearTimeout(hoverTimer);renderedText='';layoutKey='';dockMemo=null;}
+ function reset(){phaseClockKey='';phaseEnteredAt=0;actionDockUntil=0;actionDockPhase='';actionDock=false;hoverSince=0;hoverRevision='';popup=null;adviceCache.clear();adviceSignature='';strategy=null;lessonBreakUntil=0;defenseKey='';defenseText='';seen.clear();observedCards.clear();observedEvents.clear();queue=[];active=null;activeUntil=0;context=null;contextUntil=0;lastPhase='';lastResponse='';hoverKey='';hoverPoint=null;clearTimeout(hoverTimer);renderedText='';layoutKey='';dockMemo=null;}
  function mount(){if(portal?.isConnected)return true;portal=document.createElement('div');portal.className='gl-tutorial-portal';portal.hidden=true;
    portrait=document.createElement('img');portrait.className='gl-tutorial-portrait';portrait.src='assets/tutorial/general-arvon.webp';portrait.alt='General Arvon';portrait.draggable=false;
    guide=document.createElement('aside');guide.className='gl-tutorial-guide';guide.setAttribute('aria-label','Optional tutorial guide');
@@ -86,41 +88,62 @@
    if(!text&&qs('.gl-played-detail-overlay.open')){kind='history';text='Review the action and its Responses to see how the effect resolved.';}
    if(!text&&qs('.gl-card-review-overlay.open,.gl-progression-overlay.open,#previewOverlay.open')){kind='review';text='Inspect the card’s Class, Rank, cost and effect. Close the review when ready.';}
    if(!text&&qs('.gl-touch-action-popup.open')){kind='touch-action';text='Choose PLAY or TRIBUTE if available. You can also drag a card to an eligible Hero.';}
-   if(!text&&rw?.response_owner==='PLAYER'){kind='response';const key=JSON.stringify([rw.response_window_token,rw.card_id,rw.target_lane,rw.damage,rw.cannot_block,rw.cannot_dodge,rw.options,s.racial,s.playerManaPoolCards,s.playerHeroes]);if(defenseKey!==key){defenseKey=key;const rec=E()?.getTutorialDefenseAdvice?.();defenseText=rec?.text?strategicText(rec):'';}text=defenseText||'You can play an eligible Defense or REACTION, or PASS. Consider the incoming effect and the cost of responding.';}
+   if(!text&&rw?.response_owner==='PLAYER'){kind='response';text='You can play an eligible Defense or REACTION, or PASS. Check the incoming effect and the cost of responding.';}
    if(!text&&own){kind=p.type;text='Choose the eligible target or required option for this action. Consider its costs and effect before confirming.';}
    if(!text&&els.length){kind='popup';text='Review the current information or choice. Continue when ready.';}
    if(!text)return null;
    return {kind,text,center:!!center};
  }
  function strategySignature(s){return JSON.stringify([s.turn,s.round,s.phase,s.openingCoinFlip?.firstPlayer,s.playerHand,s.playerHeroes,s.aiHeroes,s.playerManaPoolCards,s.aiManaPoolCards,s.manaRegen,s.aiManaRegen,s.racial,s.aiRacial,s.manaDebt,s.aiManaDebt,s.tributeCountThisReform,s.playerRacialTokenSpentTurn,s.manualRepositionUsedTurnKey,s.activeAttachments,s.pendingCastings,s.playerDiscard,s.aiDiscard,s.playerDeck?.length,s.aiDeck?.length,s.aiHand?.length,s.playerDeckCount,s.aiDeckCount,s.aiHandCount,s.cardsDrawnThisTurn]);}
+ // Only a new round/turn/phase resets this timer. Playing cards, Tribute,
+ // hovering and opening/closing a choice in the same Phase do not reset it.
+ function phaseClock(s){return s?[s.round,s.turn,s.phase].join('|'):'';}
+ function advisorReady(s,now=Date.now()){
+   return !!(s&&s.turn==='PLAYER'&&!s.preGame&&!s.gameOver&&phaseClockKey===phaseClock(s)&&now-phaseEnteredAt>=ADVISOR_DELAY_MS);
+ }
+ function syncPhaseLearning(s){
+   const key=phaseClock(s);if(key===phaseClockKey)return;
+   phaseClockKey=key;phaseEnteredAt=Date.now();strategy=null;adviceCache.clear();adviceSignature='';clearHover();
+   queue=queue.filter(x=>!x.key.startsWith('phase:'));
+   if(active?.key?.startsWith('phase:')){active=null;activeUntil=0;}
+   if(s.turn==='PLAYER'&&phaseTips[s.phase]){
+     enqueue('phase:'+s.phase,phaseTips[s.phase],11);
+     if(s.phase==='Reform'&&touch())enqueue('mobile-tribute','Drag a Skill Card onto an eligible Hero to Tribute.',6);
+   }
+ }
  function currentAdvice(s,idx){
-   if(!s||s.turn!=='PLAYER'||s.pending||s.responseWindow||s.gameOver)return null;
+   if(!advisorReady(s)||s.pending||s.responseWindow||popup)return null;
    const sig=strategySignature(s);if(sig!==adviceSignature){adviceSignature=sig;adviceCache.clear();}
    const key=Number.isInteger(idx)?idx:'idle';if(adviceCache.has(key))return adviceCache.get(key);
    const result=E()?.getTutorialAdvice?.(Number.isInteger(idx)?idx:undefined)||null;adviceCache.set(key,result);return result;
  }
  function strategicText(rec){return rec?.text?'TIP: '+rec.text:'';}
- function idleText(s){if(strategy?.text)return strategicText(strategy);if(!s)return 'TIP: Inspect cards to learn their effects.';
-   if(s.pending||s.responseWindow)return 'TIP: Consider the effects of the current action before planning your next move.';
-   if(s.turn!=='PLAYER')return 'TIP: Watch the opponent’s actions and plan your next turn.';
-   if(s.phase==='Draw')return 'TIP: Check your new cards and available Mana before Deploy.';
-   if(s.phase==='End')return 'TIP: Consider which cards and Mana you want to keep for the next turn.';
-   if(s.phase==='Reform'){const left=Math.max(0,2-Number(s.tributeCountThisReform||0));return left?`TIP: You have ${left} Tribute${left===1?'':'s'} left. Check which Skills could help your Heroes Rank Up.`:'TIP: Both Tributes are used. Finish Reform when ready.';}
-   return 'TIP: Check your legal actions, or save resources for a later turn.';
+ function idleText(s){
+   if(!s)return 'Inspect a card to learn its Mana Cost, Class, Rank and effect.';
+   if(s.pending||s.responseWindow)return 'Read the current card and choose an available Response or option.';
+   if(s.turn!=='PLAYER')return 'Watch the opponent’s '+(s.phase||'current')+' Phase. You may use a legal Response when its window opens.';
+   if(advisorReady(s)&&!U()?.isPresentationBusy?.()){
+     if(strategy?.text)return strategicText(strategy);
+     if(s.phase==='Reform'){const left=Math.max(0,2-Number(s.tributeCountThisReform||0));return left?`TIP: You have ${left} Tribute${left===1?'':'s'} left. Check which Skills could help your Heroes Rank Up.`:'TIP: Both Tributes are used. Finish Reform when ready.';}
+     return 'TIP: Check your available actions, or save resources and move to the next Phase.';
+   }
+   if(s.phase==='Battle'&&s.openingCoinFlip?.firstPlayer==='PLAYER'&&Number(s.round||1)===1)return firstTurn;
+   return phaseTips[s.phase]||'Defeat both opposing Heroes. Read the cards to learn their effects.';
  }
- function refreshStrategy(s){if(!s||s.turn!=='PLAYER'||s.pending||s.responseWindow){strategy=null;return;}const hidden=qa('.hand.bottom .gl-presentation-hidden,.hand.bottom .gl-draw-reservation-slot,.hand.bottom .hand-slot-placeholder').length;strategy=hidden?null:currentAdvice(s);}
- function resumeIdle(s){clearContext();active=null;activeUntil=0;queue=[];lessonBreakUntil=Date.now()+1200;refreshStrategy(s);updateDisplay();}
+ function refreshStrategy(s){if(!advisorReady(s)||s.pending||s.responseWindow||popup||U()?.isPresentationBusy?.()){strategy=null;return;}const hidden=qa('.hand.bottom .gl-presentation-hidden,.hand.bottom .gl-draw-reservation-slot,.hand.bottom .hand-slot-placeholder').length;strategy=hidden?null:currentAdvice(s);}
+ function resumeIdle(s){clearContext();refreshStrategy(s);updateDisplay();}
 
- function contextual(key,text,persistent=false){if(!enabled||!text||popup||detectPopup(state()))return;context={key,text,hover:persistent};contextUntil=persistent?Infinity:Date.now()+3300;updateDisplay();layout();}
+ function contextual(key,text,persistent=false){if(!enabled||!text||popup||detectPopup(state()))return;context={key,text,hover:persistent};contextUntil=persistent?Infinity:Date.now()+lessonDuration(text);updateDisplay();layout();}
  function clearContext(){context=null;contextUntil=0;hoverRevision='';}
  function clearHover(){hoverKey='';hoverSince=0;clearTimeout(hoverTimer);clearContext();}
 
  function updateDisplay(){if(!portal||!enabled)return;const t=Date.now();if(context&&contextUntil<t){context=null;contextUntil=0;}
    if(popup){if(renderedText!==popup.text){copy.textContent=popup.text;renderedText=popup.text;}return;}
    if(context&&active)activeUntil=Math.max(activeUntil,t+900);
-   if(!context&&active&&t>=activeUntil){active=null;lessonBreakUntil=t+(strategy?1800:0);}
-   if(!context&&!active&&queue.length&&(t>=lessonBreakUntil||queue[0].priority>=9&&queue[0].key==='first-turn')){active=queue.shift();activeUntil=t+Math.max(2600,Math.min(4800,active.text.length*24));}
-   const text=context?.text||active?.text||idleText(state());
+   const s=state(),advising=advisorReady(s)&&!s.pending&&!s.responseWindow&&!U()?.isPresentationBusy?.();
+   if(!context&&active&&t>=activeUntil){active=null;lessonBreakUntil=t;}
+   if(!context&&!advising&&!active&&queue.length&&t>=lessonBreakUntil){active=queue.shift();activeUntil=t+lessonDuration(active.text);}
+   const text=context?.text||(advising?idleText(s):active?.text||idleText(s));
    if(renderedText!==text){copy.textContent=text;renderedText=text;}
  }
  function ultimateTip(id){const r=review(id),printed=r.ultimate?.owner||'',owner=printed.match(/Only\s+(.+?)\s+can use/i)?.[1],color=printed.match(/\b(Red|White|Blue|Green|Yellow) Mana Shard/i)?.[1];
@@ -153,7 +176,6 @@
    if(s.responseWindow?.response_owner==='PLAYER'&&(s.responseWindow.options||[]).some(x=>x.hand_index===index))return `${c.name}: available as a Response. ${shortRule}`.trim();
    if(c.isUltimate&&s.phase==='Reform')return ultimateTip(id);
    if(m?.canPlay&&m?.canTribute)return `${c.name}: you can PLAY or TRIBUTE for ${c.isUltimate?'200':'100'} EXP. ${c.isUltimate?ultimateTip(id).split(': ')[1]:shortRule}`.trim();
-   if(m?.canPlay){const plan=currentAdvice(s,index);if(plan?.text)return strategicText(plan);}
    if(m?.canPlay){const lanes=[...new Set((E()?.getLegalActions?.('PLAYER')||[]).filter(a=>a.hand_index===index&&a.card_id===id&&a.type==='PLAY_CARD').map(a=>a.source_lane).filter(Boolean))];return `${c.name}: ${lanes.length?'play with '+lanes.map(l=>l.toLowerCase()).join(' or ')+' Hero.':'available to play.'} ${shortRule||printedSummary(id)}`.trim();}
    if(m?.canTribute)return c.isUltimate?ultimateTip(id):`${c.name}: Tribute for 100 EXP.`;
    const reason=(m?.playReasons||[]).find(r=>/not enough mana/i.test(r))?'Not enough Mana.':(m?.playReasons||[]).some(r=>/wrong phase/i.test(r))?'Not usable in this Phase.':(m?.playReasons||[]).some(r=>/no legal source/i.test(r))?'No eligible Hero is available.':c.isResponse?'Usable during an eligible Response Window.':s.turn!=='PLAYER'?'Wait for your turn or a valid Response.':'Check Class, Rank and current requirements.';
@@ -198,7 +220,7 @@
    if(Date.now()-hoverSince<160)return;
    const rev=key+'|'+strategySignature(s);if(hoverRevision===rev&&context?.hover)return;
    const d=describe(hit.target,s,hoverPoint);hoverRevision=rev;
-   if(d){if(!context){active=null;activeUntil=0;}context={key:d.key,text:d.text,hover:true};contextUntil=Infinity;}else{if(context)resumeIdle(s);else clearContext();}
+   if(d){context={key:d.key,text:d.text,hover:true};contextUntil=Infinity;}else{if(context)resumeIdle(s);else clearContext();}
  }
  function hover(e){if(e.pointerType==='touch'||touch()||!inMatch||!enabled)return;hoverPoint={x:e.clientX,y:e.clientY};if(popup)return;
    // Mouse interaction ends keyboard/click context even on blank padding.
@@ -361,27 +383,20 @@
  }
  function tick(){syncIntroductions();const s=state(),coin=qs('.gl-coin-overlay.open .gl-coin-touch-tip');if(touch()&&coin&&!coin.classList.contains('gl-tutorial-coin-tip')){coin.classList.add('gl-tutorial-coin-tip');coin.textContent='TIP: Tap a card to enlarge. Open the menu for the sidebar.';}
    if(!s||qs('.gl-lobby-overlay.open,.gl-coin-overlay.open')||s.preGame||s.gameOver){if(inMatch){reset();inMatch=false;}if(portal)portal.hidden=true;return;}
-   if(!inMatch){reset();inMatch=true;mount();portal.hidden=false;if(s.openingCoinFlip?.firstPlayer==='PLAYER')enqueue('first-turn',firstTurn,10);else enqueue('welcome','Defeat both opposing Heroes. Play and explore at your own pace.',4);if(touch())enqueue('mobile-controls','Tap cards to enlarge them; use the menu for the sidebar.',2);}
+   if(!inMatch){reset();inMatch=true;mount();portal.hidden=false;enqueue('welcome','Defeat both opposing Heroes. Your two Heroes use cards from Hand, and Mana Shards pay their costs. Explore at your own pace.',13);if(s.openingCoinFlip?.firstPlayer==='PLAYER')enqueue('first-turn',firstTurn,12);if(touch())enqueue('mobile-controls','Tap cards to enlarge them; use the menu for the sidebar.',2);}
+   syncPhaseLearning(s);
    const previousPopup=popup;popup=detectPopup(s);
    const phaseKey=[s.round,s.turn,s.phase].join('|'),decision=!!(popup&&(s.pending||s.responseWindow||['response','ability-confirm','touch-action'].includes(popup.kind)))||!!(actionDock&&actionDockPhase===phaseKey&&(s.pending||s.responseWindow));
    if(decision){actionDockPhase=phaseKey;actionDockUntil=Date.now()+900;}
    else if(actionDockPhase===phaseKey&&actionDockUntil&&U()?.isPresentationBusy?.())actionDockUntil=Date.now()+900;
    else if(actionDockPhase!==phaseKey||popup){actionDockUntil=0;actionDockPhase='';}
    const prevActionDock=actionDock;actionDock=decision||(!popup&&actionDockUntil>Date.now()&&actionDockPhase===phaseKey);
-   if((popup?.kind||'')!==(previousPopup?.kind||'')||prevActionDock!==actionDock){clearHover();layoutKey='';if(!(prevActionDock&&actionDock))dockMemo=null;if(active&&popup)activeUntil=Date.now()+Math.max(2200,Math.min(4500,active.text.length*30));}
+   if((popup?.kind||'')!==(previousPopup?.kind||'')||prevActionDock!==actionDock){clearHover();layoutKey='';if(!(prevActionDock&&actionDock))dockMemo=null;if(active&&popup)activeUntil=Date.now()+lessonDuration(active.text);}
 
    if(!enabled||popup){updateDisplay();layout();return;}
-   const phase=s.turn+'|'+s.phase;
    syncHover(s);
    if(!context)refreshStrategy(s);
    if(s.turn!=='PLAYER')strategy=null;
-   if(s.turn==='PLAYER'&&phase!==lastPhase){lastPhase=phase;
-     // Don't leave old phase copy queued while the player changes phase.
-     queue=queue.filter(x=>!x.key.startsWith('phase:'));
-     if(active?.key?.startsWith('phase:')){active=null;activeUntil=0;}
-     
-     if(s.phase==='Reform'&&touch())enqueue('mobile-tribute','Drag a Skill Card onto an eligible Hero to Tribute.',6);
-   }
    // Scan newly visible own cards, not hidden incoming cards or the opponent's Hand/Deck.
    qa('.hand.bottom .hand-card[data-gl-card-id]:not(.gl-presentation-hidden):not(.gl-draw-reservation-slot)').forEach(el=>{const i=Number(el.dataset.handIndex);if(s.playerHand?.[i]===el.dataset.glCardId)encounterCard(el.dataset.glCardId,s.round===1&&s.turn==='PLAYER'&&s.phase==='Deploy'&&[...observedCards].filter(k=>k.startsWith('own:')).length<5?4:8,true);});
    const rw=s.responseWindow;if(rw?.card_id&&rw.response_owner==='PLAYER')encounterCard(rw.card_id,7);
@@ -392,7 +407,7 @@
    if(Number(s.manaDebt||0)>0)enqueue('debt','Mana Debt reduces your Mana gain in future Draw Phases.',5);
    
    // A new urgent first encounter should not wait behind old phase/type lessons.
-   if(!context&&active&&queue[0]?.priority>active.priority&&(queue[0].priority>=8&&active.priority<=3||Date.now()>activeUntil-1200)){if(Date.now()<activeUntil&&active.priority<=3)queue.push(active);activeUntil=0;}
+   if(!context&&active&&queue[0]?.priority>active.priority&&active.priority<=3&&queue[0].priority>=8){if(Date.now()<activeUntil)queue.push(active);activeUntil=0;}
    updateDisplay();layout();
  }
  setInterval(tick,140);
