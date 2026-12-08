@@ -3700,7 +3700,7 @@ html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen
 body.gl-center-choice-active .gl-center-choice-stage.open{grid-template-columns:minmax(0,1fr);}
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions{
   box-sizing:border-box;flex-direction:row!important;flex-wrap:nowrap!important;
-  width:max-content;max-width:100%!important;min-width:0;align-items:center;
+  width:max-content;max-width:100%!important;min-width:0;align-items:center;justify-self:center;
 }
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>button,
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>.gl-center-surge-wrap{

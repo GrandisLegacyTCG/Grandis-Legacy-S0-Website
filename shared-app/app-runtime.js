@@ -96,7 +96,7 @@ const counterBanner=document.createElement('div');counterBanner.className='gl-co
 // This is NOT Card Played / Full Card History; it is battlefield feedback only.
 const counterChainBanner=document.createElement('div');counterChainBanner.className='gl-counter-chain-banner';counterChainBanner.setAttribute('role','status');counterChainBanner.setAttribute('aria-live','polite');counterChainBanner.setAttribute('aria-atomic','true');document.body.appendChild(counterChainBanner);
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
-const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false;
+const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false,currentPresentationNotice=null;
 const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head gl-site-app-header"><a class="gl-lobby-home gl-site-brand" href="/" aria-label="Grandis Legacy Home"><img class="gl-lobby-logo gl-site-brand-img" src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></a><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
@@ -1564,7 +1564,7 @@ function resetPresentationState(){
   glPresentationEpoch++;
   for(const batch of [...glTrialReturnBatches])batch.cancel();
   glTrialReturnBatches.clear();animationLayer.querySelectorAll('.gl-trial-exp-flight').forEach(x=>x.remove());
-  if(expInspectorLocation)closeExpInspector();glPresentationActive=0;glPresentationBusyUntil=0;glRankPresentationRunning=0;if(openingAiDecisionTimer!==null){clearTimeout(openingAiDecisionTimer);openingAiDecisionTimer=null;}openingCoinWinner=null;openingChosenOrder=null;cancelCompletedMatchRefresh();seenCounterMessages.clear();seenRacialMessages.clear();seenManaLossMessages.clear();seenDiscardMessages.clear();shownCompletedCounterChains.clear();currentCounterChainId='';counterChainRenderedSig='';clearTimeout(counterChainHoldTimer);counterChainHoldTimer=null;counterChainBanner.classList.remove('show');counterChainBanner.replaceChildren();presentationNoticeQueue.length=0;presentationNoticeActive=false;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana','is-discard','is-card-art');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;glDeferredTrialRankTransitions.length=0;glTrialHandFlightKeys.clear();glManualTrialReturnEventIds.clear();glPresentedTrialReturnEventIds.clear();seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
+  if(expInspectorLocation)closeExpInspector();glPresentationActive=0;glPresentationBusyUntil=0;glRankPresentationRunning=0;if(openingAiDecisionTimer!==null){clearTimeout(openingAiDecisionTimer);openingAiDecisionTimer=null;}openingCoinWinner=null;openingChosenOrder=null;cancelCompletedMatchRefresh();seenCounterMessages.clear();seenRacialMessages.clear();seenManaLossMessages.clear();seenDiscardMessages.clear();shownCompletedCounterChains.clear();currentCounterChainId='';counterChainRenderedSig='';clearTimeout(counterChainHoldTimer);counterChainHoldTimer=null;counterChainBanner.classList.remove('show');counterChainBanner.replaceChildren();presentationNoticeQueue.length=0;presentationNoticeActive=false;currentPresentationNotice=null;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana','is-discard','is-card-art');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;glDeferredTrialRankTransitions.length=0;glTrialHandFlightKeys.clear();glManualTrialReturnEventIds.clear();glPresentedTrialReturnEventIds.clear();seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
 let glStartingLobby=false;
 function requestPhoneMatchFullscreen(){
   if(!phonePrototype()||document.fullscreenElement||document.webkitFullscreenElement)return;
@@ -1890,8 +1890,8 @@ function glPublicCardArtwork(cardId){
   return img;
 }
 function showNextPresentationNotice(){
-  if(presentationNoticeActive||!presentationNoticeQueue.length)return;
-  const item=presentationNoticeQueue.shift();presentationNoticeActive=true;
+  if(presentationNoticeActive||counterChainBanner.classList.contains('show')||!presentationNoticeQueue.length)return;
+  const item=presentationNoticeQueue.shift();presentationNoticeActive=true;currentPresentationNotice=item;
   counterBanner.replaceChildren();
   counterBanner.style.setProperty('--gl-notice-card-count',String(Math.max(1,item.cardIds?.length||1)));
   const header=document.createElement('strong');header.textContent=item.title;
@@ -1913,7 +1913,7 @@ function showNextPresentationNotice(){
   counterBanner.classList.remove('show');void counterBanner.offsetWidth;counterBanner.classList.add('show');
   clearTimeout(counterBannerTimer);
   counterBannerTimer=setTimeout(()=>{
-    counterBanner.classList.remove('show');presentationNoticeActive=false;
+    counterBanner.classList.remove('show');presentationNoticeActive=false;currentPresentationNotice=null;
     showNextPresentationNotice();
   },duration);
 }
@@ -1953,6 +1953,7 @@ function renderCounterChainNotification(state){
       box.appendChild(glPublicCardArtwork(step.card_id));row.appendChild(box);
     });
     const title=document.createElement('div');title.className='gl-counter-chain-title';title.textContent='Chain Result';
+    if(presentationNoticeActive){clearTimeout(counterBannerTimer);counterBanner.classList.remove('show');if(currentPresentationNotice)presentationNoticeQueue.unshift(currentPresentationNotice);currentPresentationNotice=null;presentationNoticeActive=false;}
     counterChainBanner.replaceChildren(title,row);counterChainBanner.classList.add('show');
     requestAnimationFrame(()=>{row.scrollLeft=row.scrollWidth;});
   }
@@ -1966,7 +1967,7 @@ function renderCounterChainNotification(state){
     const lastChainSide=trace.steps[trace.steps.length-1]?.side;
     const resultHoldMs=lastChainSide==='PLAYER'?1000:2000;
     counterChainHoldTimer=setTimeout(()=>{
-      if(currentCounterChainId===trace.id){counterChainBanner.classList.remove('show');currentCounterChainId='';counterChainRenderedSig='';}
+      if(currentCounterChainId===trace.id){counterChainBanner.classList.remove('show');currentCounterChainId='';counterChainRenderedSig='';showNextPresentationNotice();}
     },resultHoldMs);
   }else if(!trace.complete){clearTimeout(counterChainHoldTimer);counterChainHoldTimer=null;}
 }
@@ -3011,7 +3012,7 @@ function renderCenterChoiceStage(s){
     helperText=scouting?'Select 1 normal Skill EXP Card from opponent '+String(p.target_lane||'')+'. Ultimate EXP cannot be discarded.':
       expReturn?'Select exactly '+required+' normal EXP Skill Card'+(required===1?'':'s')+' to return to Hand. Confirm unlocks only after all required cards are selected. Remaining EXP goes to Discard. Return is NOT Draw.':
       cleanup?'Discard exactly '+required+' card(s) to meet the Hand limit.':
-      legacy?'Discard '+(legacyMin===required?String(required):(legacyMin+'–'+required))+' eligible '+String(p.ability?.cost?.discard_from_hand?.filter?.class_family||'')+' Skill'+(required===1?'':'s')+'.':
+      legacy?(rawCardDef(p.card_id)?.ability?.text||p.ability?.text||'Choose the required Skill Card to discard.'):
       response?'Select '+required+' other Hand card(s) as the Response cost. No cost is spent before confirmation.':
       'Choose the required Hand card to discard.';
     statusText=legacy?selected.size+' SELECTED':selected.size+' / '+required+' SELECTED';
@@ -3490,7 +3491,7 @@ function renderHero(side,lane,h,s){
     if(e.target.closest('.hero-card,.attachment-card,.gl-legacy-under-hero,.gl-hero-actions,button,a,[role="button"]'))return;
     e.preventDefault();e.stopPropagation();panelClickAction();
   }:null;
-  hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
+  hc.dataset.glReviewId=id;hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
   img.draggable=false;
   // Physical orientation is always authoritative, even while combat presentation is held.
   const exhaustedVisual=!!h?.exhausted;
@@ -4173,7 +4174,7 @@ function renderHand(s){
     if(actionCount)card.classList.add('gl-has-action');
     card.appendChild(actions);card.dataset.glCardId=id;
     const im=document.createElement('img');im.className='hand-art';im.decoding='async';im.loading='eager';setCardArtwork(im,art(id));im.alt=v?.name||'Card';im.draggable=false;
-    card.appendChild(im);bindBattlefieldPreview(im,'hand',card);bindBattlefieldHandHover(card);card.ondblclick=e=>{e.preventDefault();e.stopPropagation();if(!choiceOverlay.classList.contains('gl-choice-to-hand'))openCardReview(id)};
+    card.appendChild(im);bindBattlefieldPreview(im,'hand',card);bindBattlefieldHandHover(card);card.dataset.glReviewId=id;card.ondblclick=e=>{e.preventDefault();e.stopPropagation();if(!choiceOverlay.classList.contains('gl-choice-to-hand'))openCardReview(id)};
     playerHandTrack.appendChild(card);
   });
   pendingDraws.forEach((r,i)=>{
@@ -5245,12 +5246,29 @@ function queueBattlefieldAttachmentDiscard({side,lane,slot,card_id:id}={}){
 
 window.GL_GAME_PRESENTATION={queueReservedMainDeckDraw:queueBattlefieldReservedDraw,queueReservedManaDraw:queueBattlefieldReservedManaDraw,queueReviveLegacyReturn,queueAttachmentDiscard:queueBattlefieldAttachmentDiscard,isBusy:battlefieldPresentationBusy};
 
+function initTouchCardReview(){
+  let start=null,last=null,blockedUntil=0;
+  const selector='.hero-card[data-gl-review-id],.hand-card[data-gl-review-id],.attachment-card[data-gl-card-id]';
+  function face(target){
+    if(!target||target.closest('button,a,[role="button"],.card-actions,[inert],.gl-presentation-hidden'))return null;
+    const el=target.closest(selector);if(!el||!BF.contains(el))return null;
+    const state=st();if(!state||state.pending||state.responseWindow||cardReviewOverlay.classList.contains('open')||document.querySelector('.gl-touch-action-popup.open'))return null;
+    const id=el.dataset.glReviewId||el.dataset.glCardId;if(!id)return null;
+    const lane=el.closest('.hero-lane'),key=[el.classList.contains('hand-card')?'hand':'field',lane?.dataset.side||'',lane?.dataset.lane||'',el.dataset.handIndex||'',el.dataset.glAttachmentSlot||'',id].join('|');return {el,id,key};
+  }
+  function down(target,x,y,pointer){const f=face(target);start=f?{...f,x,y,pointer,at:Date.now()}:null;}
+  function move(x,y){if(start&&Math.hypot(x-start.x,y-start.y)>12){start=null;last=null;}}
+  function up(target,x,y,pointer,event){const a=start;start=null;if(!a||a.pointer!==pointer||Date.now()-a.at>350||Math.hypot(x-a.x,y-a.y)>12)return;const f=face(target);if(!f||f.key!==a.key){last=null;return;}const now=Date.now();if(last&&last.key===a.key&&now-last.at<=450&&Math.hypot(x-last.x,y-last.y)<=30){last=null;blockedUntil=now+550;event.preventDefault();event.stopImmediatePropagation();clearTimeout(f.el._glSingleClickTimer);hideBattlefieldHoverPreview();openCardReview(f.id);return;}last={key:a.key,at:now,x,y};}
+  if(window.PointerEvent){document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')down(e.target,e.clientX,e.clientY,e.pointerId);},true);document.addEventListener('pointermove',e=>{if(start?.pointer===e.pointerId)move(e.clientX,e.clientY);},true);document.addEventListener('pointerup',e=>up(e.target,e.clientX,e.clientY,e.pointerId,e),true);document.addEventListener('pointercancel',()=>{start=null;last=null;},true);}
+  else {document.addEventListener('touchstart',e=>{if(e.touches.length===1){const t=e.changedTouches[0];down(e.target,t.clientX,t.clientY,t.identifier);}else{start=null;last=null;}},true);document.addEventListener('touchmove',e=>{const t=e.changedTouches[0];if(t)move(t.clientX,t.clientY);},true);document.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(t)up(e.target,t.clientX,t.clientY,t.identifier,e);},{capture:true,passive:false});document.addEventListener('touchcancel',()=>{start=null;last=null;},true);}
+  for(const event of ['click','dblclick'])document.addEventListener(event,e=>{if(Date.now()<blockedUntil&&e.target?.closest?.(selector)){e.preventDefault();e.stopImmediatePropagation();}},true);
+}
 function initStableBattlefieldReviewGestures(){
   if(!BF||BF.dataset.glStableReviewBound==='1')return;BF.dataset.glStableReviewBound='1';
   // Attachment nodes are recreated by the polling renderer, so native dblclick can miss them.
   // Count stable delegated pointer-downs while Hero/combat cards keep their normal dblclick handler.
   BF.addEventListener('pointerdown',e=>{
-    if(e.button!=null&&e.button!==0)return;
+    if(e.pointerType==='touch'||e.pointerType==='pen'||(e.button!=null&&e.button!==0))return;
     const card=e.target?.closest?.('.attachment-card[data-gl-card-id]');
     if(!card||!BF.contains(card)){glAttachmentLastPress={key:'',at:0};return}
     const id=card.dataset.glCardId;if(!id)return;
@@ -5289,6 +5307,6 @@ sidebar.addEventListener('click',e=>{
   e.preventDefault();e.stopImmediatePropagation();closeSidebarInfo();
 },true);
 function initSidebarControls(){document.getElementById('fullHistoryBtn').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.add('history-open');sidebar.classList.remove('battlelog-open')};document.getElementById('historyClose').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.remove('history-open')};document.getElementById('battleLogBtn').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.add('battlelog-open');sidebar.classList.remove('history-open');requestAnimationFrame(()=>{battleLogPanel.scrollTop=battleLogPanel.scrollHeight})};document.getElementById('battleLogClose').onclick=()=>{hideSidebarHoverPreview();sidebar.classList.remove('battlelog-open')};initSoundSettings();matchActionBtn.onclick=()=>{const s=st();if(s?.gameOver){openGameResult();return}if(!lobbyIsOpen&&confirm('Surrender this match?'))intent('executeConfirmedSurrender',[])};syncMatchActionButton(st());syncSoundButton();}
-function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initSidebarControls();initPhoneOverlayControls();lockPrimaryActionWidth();renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:renderNow,state:st,intent,openLobby:()=>{lobbyIsOpen=true;syncS0MusicForGameState();renderLobby()},closeInspect:closeInspectModal};}
+function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initTouchCardReview();initSidebarControls();initPhoneOverlayControls();lockPrimaryActionWidth();renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:renderNow,state:st,intent,openLobby:()=>{lobbyIsOpen=true;syncS0MusicForGameState();renderLobby()},closeInspect:closeInspectModal};}
 boot();
 })();

@@ -683,8 +683,8 @@ function labeledRowName(label='',prefix=''){
 function romanRank(value){return ({1:'I',2:'II',3:'III'})[Number(value||1)]||String(value||'-')}
 function rankUpBonusText(rank){
   const value=Number(rank||1);
-  if(value===2)return 'After Rank Up, return 2 EXP cards to your hand and gain +1 Mana Regen.';
-  if(value===3)return 'After Rank Up, return 3 EXP cards to your hand and gain +1 Mana Regen.';
+  if(value===2)return 'After Rank Up, return 2 EXP cards to your hand, +1 Mana Regen.';
+  if(value===3)return 'After Rank Up, return 3 EXP cards to your hand, +1 Mana Regen.';
   return '';
 }
 function heroExpValue(rank){return ({1:'—',2:'300',3:'700'})[Number(rank||1)]||'—'}
@@ -1043,7 +1043,7 @@ function s0Validation(){
 function s0Export(style){
  const deck=s0Draft(),validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'R4.0-MainDeck_R4.0-LegacyDeck-PlayerRulebook-v3.4',rulebook:'v3.4',season:'S0',builder_version:'1.71',style,
+  source_authority:'R4.0-MainDeck_R4.1-LegacyDeck-PlayerRulebook-v3.4',rulebook:'v3.4',season:'S0',builder_version:'1.72',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
   main_deck:deck.main_deck,shard_deck:deck.shard_deck,

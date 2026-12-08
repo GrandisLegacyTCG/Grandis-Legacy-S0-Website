@@ -1,17 +1,28 @@
 # GRANDIS LEGACY - SEASON 0 WEBSITE
 
-Release: 6 December 2026 | Full Website repository, NO PVP | Owner review candidate
+Release: 9 December 2026 | Full Website repository, NO PVP | Owner review candidate
 
 ## Current components
 
-- Homepage & Rulebook UI: RC44 R9 (Tutorial entry added to Homepage navigation and Play section).
-- VS AI: RC46 v7 (through F55 and F53.7, including Challenge difficulty and four weighted Challenge decks), integrated into the Website root with the prior Website coin thumbnail-first behavior, tab titles, shared gold header, and stale Response drag guard preserved.
-- Tutorial: Season 0 v0.10, at `/tutorial/`. Independent two-Hero Tutorial engine/runtime; no link to Tutorial on any other page. The Tutorial uses shared root card artwork, embedded card thumbnails, engine media, UI images, fonts, keyword icons and byte-identical Card Review support assets. Its dedicated Guide, UI, game logic and nonidentical Card Review renderer remain isolated. The logo links back to Homepage.
-- Deck Builder: v1.71, both editing styles; shared Full Deck View, stack counts and Export PNG. Existing Website artwork mapping, gold navigation, tablet pane-scroll fixes and thumbnail-first loader retained. Mana cards use shared root artwork.
-- Player Rulebook: v3.7 EN (5 December 2026), updated HTML rules, 14-chapter search data and original PDF. Hand limit 10, Racial Token cap 3, two Tributes, Legacy Exhaust, Ready Reposition and Mana Debt are included.
-- Match Tracker v0.2: unchanged gameplay/UI; only shared analytics loader cache key updated.
-- Shared Google Analytics: canonical G-FVQCYF8PKQ on all non-PvP pages; Deck Builder retains G-TG5921Z2EL; Tutorial additionally uses the Season 1 VS AI/Tutorial property G-4C2Z5T0EWR. One library load and one initialization per document. No change to Season 1 or PvP.
-- Main Deck R4.0, Legacy Deck R4.0, Mana Deck R2; 250 shared card-art WebP files unchanged.
+- Homepage & Rulebook UI: RC44 R9. Homepage-only Tutorial navigation, Match Tracker touch/mobile menu, and existing design retained. The initial Hero preview and Hero artwork cache revision are synchronized with shared R4.1 assets.
+- VS AI: RC47 (9 December 2026), including F54.1 and F57-F63 from the supplied RC47 source. Retains the website gold header, navigation, lobby/match tab titles, thumbnail-first coin and stale Response drag protection. RC47 consolidated registry replaces the two obsolete root print overlays. The RC47-specific review CSS and keyword explanations are separate from the older Tutorial versions; the existing shared renderer remains in use.
+- Deck Builder: v1.72 (9 December 2026), both styles; 45 Hero faces and R4.1 Card Review/catalog synchronized. Existing site routes, shared artwork, tablet scroll and Full Deck View/PNG export retained. Blue Mana uses the shared R3 artwork from RC47.
+- Match Tracker: v0.2.1 iOS compatibility patch (9 December 2026), copied exactly into match-tracker/index.html. Existing match storage key and analytics retained. Native iPhone fullscreen and older Safari wake-lock limitations remain.
+- Tutorial: v0.10 unchanged engine, guide and local review data; uses updated shared artwork and thumbnails. Its thumbnail script cache key is refreshed. No new Tutorial release was supplied; its old local card definitions/review wording may differ from the new artwork. The RC47 logic is not copied into Tutorial.
+- Player Rulebook: v3.7 EN (5 December 2026), HTML, PDF and search files unchanged.
+- Shared Google Analytics: canonical G-FVQCYF8PKQ; Deck Builder also G-TG5921Z2EL; Tutorial also G-4C2Z5T0EWR. Existing configuration retained; live delivery not tested.
+- Main Deck R4.0, Legacy Deck R4.1, Mana Deck R3 (45 Hero faces and Blue Mana artwork updated). All 250 shared card-art files match the supplied RC47 source exactly. No duplicate card-art folders added.
+
+## 9 December 2026 integration QA
+
+- VS AI: supplied F54.1/F57-F63 engine regression executed against the integrated runtime: 43/43 passed. Controlled Chromium fixtures using the integrated VS AI page, styles, runtime, review resources and a simulated URL for the website route adapter: 38/38 passed across desktop, narrow desktop, phone landscape, phone portrait and tablet. These include touch double tap, Hero/Skill review geometry, restored Choose Action structure, notice queue arbitration and runtime errors.
+- Deck Builder: both style data pipelines evaluated in Node VM at their respective website URLs. 488 card-route checks (244 per style), artwork hashes, catalog text and data alignment, thumbnail availability, package cover references, 74-card showcase and all six Mana image paths passed. These are data/contract checks, not interactive browser or PNG export verification.
+- Match Tracker: exact website patch bytes verified; 114 checks passed in controlled Chromium fixtures with mobile viewport and missing iOS API simulation (including layout/rotation, toolbar resize, Damage, Status, Casting, Change Player, automatic Poison, Swap, Undo, storage/recovery and unsupported feature fallback). Actual iPhone/Safari not tested.
+- Static QA: 265 local HTML resource references, 69 JavaScript files and 11 inline scripts checked with no missing references or syntax errors. Rulebook files unchanged. All 250 shared artwork faces match RC47; the 244 non-Mana faces also match Deck Builder v1.72. 46 shared artworks changed, no duplicated faces added.
+- Deployment archive: 583 files; 512 byte-identical, 69 changed (including this README), 2 added and 2 obsolete root runtime overlays removed compared with the 6 December SharedAssets snapshot. Tutorial retains its own overlays. No PVP subtree included; preserve deployed /pvp/ and repository settings. PvP may display the updated shared artwork if it references root assets, but its engine is outside scope.
+- Limitations: native browser navigation blocked by ERR_BLOCKED_BY_ADMINISTRATOR. Browser tests are controlled fixtures, not real Safari/physical-device, complete match, live website, or production GA testing. Deck Builder interactive PNG export and Tutorial/PvP complete regression not rerun. No GitHub upload, commit or push performed. Owner handles deployment manually.
+
+## Historical release notes (previous snapshots, not current QA)
 
 ## RC46 v7 / Tutorial v0.10 website update — 6 December 2026
 

@@ -19,7 +19,7 @@
   const menu=document.createElement('div');menu.className='gl-touch-action-popup';
   menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Choose card action');
   menu.setAttribute('aria-hidden','true');
-  menu.innerHTML='<strong>CHOOSE ACTION</strong><div class="gl-touch-action-buttons"><button type="button" class="gl-touch-action-play">PLAY</button><button type="button" class="gl-touch-action-tribute">TRIBUTE</button><button type="button" class="gl-touch-action-cancel" aria-label="Cancel drag action">CANCEL</button></div>';
+  menu.innerHTML='<strong>CHOOSE ACTION</strong><div class="gl-touch-action-buttons"><button type="button" class="gl-touch-action-play">PLAY</button><button type="button" class="gl-touch-action-tribute">TRIBUTE</button></div><button type="button" class="gl-touch-action-cancel" aria-label="Cancel drag action">CANCEL</button>';
   document.body.appendChild(menu);
   const responseKey=()=>{const s=bridge.getSnapshot();return s?.responseWindow?JSON.stringify([s.round,s.phase,s.responseWindow]):'';};
   const playButton=menu.querySelector('.gl-touch-action-play');
