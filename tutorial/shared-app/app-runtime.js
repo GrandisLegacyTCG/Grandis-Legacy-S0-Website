@@ -66,7 +66,7 @@ const focusDimmer=document.createElement('div');focusDimmer.className='gl-focus-
 // visibility, timing and actions; pre-mount its original notification node.
 const tutorialNoticeRail=document.createElement('div');tutorialNoticeRail.className='gl-tutorial-notice-rail';
 const conditionalAttackNotice=document.createElement('div');conditionalAttackNotice.id='glRc36ConditionalAttack';conditionalAttackNotice.className='gl-conditional-attack';conditionalAttackNotice.setAttribute('role','status');conditionalAttackNotice.setAttribute('aria-live','polite');conditionalAttackNotice.innerHTML='<div class="gl-conditional-attack-name"></div><div class="gl-conditional-attack-summary"></div>';
-const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');tutorialNoticeRail.append(conditionalAttackNotice,responseRouteGuide);BF.appendChild(tutorialNoticeRail);
+const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');tutorialNoticeRail.append(conditionalAttackNotice,responseRouteGuide);appRoot.appendChild(tutorialNoticeRail);
 const centerFocusBackdrop=document.createElement('div');centerFocusBackdrop.className='gl-center-focus-backdrop';centerFocusBackdrop.setAttribute('aria-hidden','true');document.body.appendChild(centerFocusBackdrop);
 const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><section class="gl-outgoing-notice" hidden aria-live="polite"><h2></h2><p class="gl-outgoing-damage"></p><p class="gl-outgoing-modifier"></p><p class="gl-outgoing-effect"></p></section><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);
 centerChoiceStage.insertAdjacentHTML('beforeend',abilityConfirmationMarkup('glStonebloodAbilityTitle','gl-stoneblood-panel'));
@@ -81,7 +81,7 @@ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='g
   marker.appendChild(arrow);defs.appendChild(marker);svg.appendChild(defs);
 }
 document.body.appendChild(svg);
-const feedback=document.createElement('div');feedback.className='gl-feedback';BF.appendChild(feedback);
+const feedback=document.createElement('div');feedback.className='gl-feedback';appRoot.appendChild(feedback);
 const choiceOverlay=document.createElement('div');choiceOverlay.className='overlay choice-overlay gl-vsai-choice-overlay';choiceOverlay.innerHTML='<section class="choice-panel"><header class="choice-head"><h2 class="gl-choice-title">Choice</h2></header><div class="choice-body gl-choice-body"></div><footer class="choice-foot"><button type="button" class="gl-choice-cancel" hidden>CANCEL</button><button type="button" class="gl-choice-confirm">CONFIRM</button></footer></section>';document.body.appendChild(choiceOverlay);
 // Card-return choices dim the scene except for the real Hand artwork.
 const handMaskNS='http://www.w3.org/2000/svg';
@@ -477,8 +477,7 @@ function renderTouchResponse(s){
   const band=Math.max(0,phase.top-field.top-inset-8);
   const screenW=touch?uiLayoutRect(appRoot).width:uiViewportSize().width;
   const w=Math.max(1,Math.min(screenW*.50,screenW-16));
-  const x=(screenW-w)/2;
-  touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
+  // F80.5: the panel centers in the full screen / logical app overlay.
   touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
@@ -2500,7 +2499,22 @@ function layoutBattlefieldHand(track,side){
 }
 function syncPlayerHandToHeroCenter(){layoutBattlefieldHand(playerHandTrack,'PLAYER')}
 function syncOpponentHand(){layoutBattlefieldHand(oppHandTrack,'AI')}
-function syncPlayerManaPoolToHeroLeft(){const field=document.querySelector('.player-field'),lane=uiLaneElement('PLAYER','LEFT'),pool=document.querySelector('.player-mana-pool');if(!field||!lane||!pool)return;const scale=currentUiScale(),fr=uiLayoutRect(field),lr=uiLayoutRect(lane),left=parseFloat(getComputedStyle(pool).left)||4,right=(lr.right-fr.left)/scale,w=Math.max(120,right-left);pool.style.setProperty('--player-mana-pool-w',w+'px');pool.style.width=w+'px';const op=document.querySelector('.opponent-mana-pool'),lockOpponent=centerChoiceModeFor(st())==='opponent-shard';if(op&&!lockOpponent)op.style.width=w+'px';renderMana();requestAnimationFrame(()=>{syncPlayerHandToHeroCenter();syncOpponentHand()})}
+// F78 Tutorial: use the original three-track grid geometry, NOT the shifted
+// left lane. The virtual first track ends where the old LEFT lane ended.
+function syncTutorialManaPoolWidth(){
+  const field=document.querySelector('.player-field'),grid=field?.querySelector('.hero-grid'),pool=field?.querySelector('.player-mana-pool');
+  if(!field||!grid||!pool)return false;
+  const scale=currentUiScale(),fr=uiLayoutRect(field),gr=uiLayoutRect(grid);
+  if(!fr?.width||!gr?.width)return false;
+  const gap=parseFloat(getComputedStyle(grid).columnGap)||0,left=parseFloat(getComputedStyle(pool).left)||4;
+  const originalTrack=Math.max(0,(gr.width/scale-2*gap)/3);
+  const w=Math.max(120,(gr.left-fr.left)/scale+originalTrack-left);
+  if(Math.abs((parseFloat(pool.style.width)||0)-w)>.1){pool.style.setProperty('--player-mana-pool-w',w+'px');pool.style.width=w+'px';}
+  const op=document.querySelector('.opponent-mana-pool');
+  if(op&&centerChoiceModeFor(st())!=='opponent-shard'&&Math.abs((parseFloat(op.style.width)||0)-w)>.1)op.style.width=w+'px';
+  return true;
+}
+function syncPlayerManaPoolToHeroLeft(){if(!syncTutorialManaPoolWidth())return;renderMana();requestAnimationFrame(()=>{syncPlayerHandToHeroCenter();syncOpponentHand()})}
 window.syncPlayerHandToHeroCenter=syncPlayerHandToHeroCenter;window.syncOpponentHand=syncOpponentHand;window.syncPlayerManaPoolToHeroLeft=syncPlayerManaPoolToHeroLeft;
 function sortedShardPoolForDisplay(pool,side){
   // v6.90.4: preserve canonical Pool order exactly. New draws are appended by the
@@ -2603,16 +2617,7 @@ function refreshManaPoolGeometry(){
   glManaPoolResizeQueued=true;
   requestAnimationFrame(()=>{
     glManaPoolResizeQueued=false;
-    const field=document.querySelector('.player-field'),lane=uiLaneElement('PLAYER','LEFT'),pool=document.querySelector('.player-mana-pool');
-    if(field&&lane&&pool){
-      const scale=currentUiScale(),fr=uiLayoutRect(field),lr=uiLayoutRect(lane),left=parseFloat(getComputedStyle(pool).left)||4;
-      const w=Math.max(120,(lr.right-fr.left)/scale-left);
-      if(Math.abs((parseFloat(pool.style.width)||0)-w)>0.75){
-        pool.style.width=w+'px';pool.style.setProperty('--player-mana-pool-w',w+'px');
-        const op=document.querySelector('.opponent-mana-pool');
-        if(op&&centerChoiceModeFor(st())!=='opponent-shard')op.style.width=w+'px';
-      }
-    }
+    syncTutorialManaPoolWidth();
     layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);
   });
 }

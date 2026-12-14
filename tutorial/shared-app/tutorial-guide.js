@@ -21,7 +21,7 @@
    portrait=document.createElement('img');portrait.className='gl-tutorial-portrait';portrait.src='assets/tutorial/draxen-warrior.webp';portrait.alt='Draxen Blacksand';portrait.draggable=false;
    guide=document.createElement('aside');guide.className='gl-tutorial-guide';guide.setAttribute('aria-label','Optional tutorial guide');
    const bubble=document.createElement('div');bubble.className='gl-tutorial-speech';bubble.setAttribute('role','status');bubble.setAttribute('aria-live','polite');
-   const title=document.createElement('strong');title.textContent='DRAXEN · FIELD GUIDE';copy=document.createElement('p');copy.className='gl-tutorial-copy';bubble.append(title,copy);
+   const title=document.createElement('strong');title.textContent='DRAXEN';copy=document.createElement('p');copy.className='gl-tutorial-copy';bubble.append(title,copy);
    toggle=document.createElement('button');toggle.type='button';toggle.className='gl-tutorial-toggle';toggle.textContent='HIDE';toggle.setAttribute('aria-label','Hide tutorial guide');toggle.addEventListener('click',()=>{enabled=!enabled;clearHover();hoverPoint=null;guide.classList.toggle('is-off',!enabled);toggle.textContent=enabled?'HIDE':'GUIDE';toggle.setAttribute('aria-label',enabled?'Hide tutorial guide':'Show tutorial guide');if(enabled&&!active)active={text:phaseTips[state()?.phase]||'Defeat both opposing Heroes at your own pace.',priority:0};updateDisplay();layout();});
    guide.append(bubble,toggle);portal.append(portrait,guide);document.body.append(portal);return true;
  }
@@ -382,7 +382,7 @@
  const welcome='Welcome to Grandis Legacy! This tutorial uses a shorter 2v2 match. Explore freely and play at your own pace.';
  const coinIntro='The coin flip determines who chooses the first turn.';
  const coinWin='The first player skips their first Draw and cannot Attack. Mana Regen still applies.';
- function introPanel(host,kind,text){let panel=qs('.gl-tutorial-intro--'+kind,host);if(!panel){panel=document.createElement('aside');panel.className='gl-tutorial-intro gl-tutorial-intro--'+kind;panel.setAttribute('aria-label','Draxen Blacksand tutorial introduction');const im=document.createElement('img');im.src='assets/tutorial/draxen-warrior.webp';im.alt='Draxen Blacksand';im.draggable=false;const speech=document.createElement('div'),name=document.createElement('strong'),p=document.createElement('p');name.textContent='DRAXEN · FIELD GUIDE';p.className='gl-tutorial-intro-copy';speech.append(name,p);panel.append(im,speech);if(kind==='lobby')host.prepend(panel);else host.append(panel);}
+ function introPanel(host,kind,text){let panel=qs('.gl-tutorial-intro--'+kind,host);if(!panel){panel=document.createElement('aside');panel.className='gl-tutorial-intro gl-tutorial-intro--'+kind;panel.setAttribute('aria-label','Draxen Blacksand tutorial introduction');const im=document.createElement('img');im.src='assets/tutorial/draxen-warrior.webp';im.alt='Draxen Blacksand';im.draggable=false;const speech=document.createElement('div'),name=document.createElement('strong'),p=document.createElement('p');name.textContent='DRAXEN';p.className='gl-tutorial-intro-copy';speech.append(name,p);panel.append(im,speech);if(kind==='lobby')host.prepend(panel);else host.append(panel);}
    const p=qs('.gl-tutorial-intro-copy',panel);if(p.textContent!==text)p.textContent=text;return panel;
  }
  // Choose a free rectangle beside or above/below the existing centered

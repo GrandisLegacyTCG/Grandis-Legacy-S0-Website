@@ -61,7 +61,7 @@ const sfxSwitch=document.getElementById('glSfxSwitch');
 const matchActionBtn=document.getElementById('matchActionButton');
 const payBtn=document.createElement('button');payBtn.className='gl-pay-button';payBtn.type='button';payBtn.textContent='PAY';BF.appendChild(payBtn);
 const focusDimmer=document.createElement('div');focusDimmer.className='gl-focus-dimmer';focusDimmer.setAttribute('aria-hidden','true');appRoot.appendChild(focusDimmer);
-const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');BF.appendChild(responseRouteGuide);
+const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');appRoot.appendChild(responseRouteGuide);
 const centerFocusBackdrop=document.createElement('div');centerFocusBackdrop.className='gl-center-focus-backdrop';centerFocusBackdrop.setAttribute('aria-hidden','true');document.body.appendChild(centerFocusBackdrop);
 const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><section class="gl-outgoing-notice" hidden aria-live="polite"><h2></h2><p class="gl-outgoing-damage"></p><p class="gl-outgoing-modifier"></p><p class="gl-outgoing-effect"></p></section><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);
 centerChoiceStage.insertAdjacentHTML('beforeend',abilityConfirmationMarkup('glStonebloodAbilityTitle','gl-stoneblood-panel'));
@@ -76,7 +76,7 @@ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='g
   marker.appendChild(arrow);defs.appendChild(marker);svg.appendChild(defs);
 }
 document.body.appendChild(svg);
-const feedback=document.createElement('div');feedback.className='gl-feedback';BF.appendChild(feedback);
+const feedback=document.createElement('div');feedback.className='gl-feedback';appRoot.appendChild(feedback);
 const choiceOverlay=document.createElement('div');choiceOverlay.className='overlay choice-overlay gl-vsai-choice-overlay';choiceOverlay.innerHTML='<section class="choice-panel"><header class="choice-head"><h2 class="gl-choice-title">Choice</h2></header><div class="choice-body gl-choice-body"></div><footer class="choice-foot"><button type="button" class="gl-choice-cancel" hidden>CANCEL</button><button type="button" class="gl-choice-confirm">CONFIRM</button></footer></section>';document.body.appendChild(choiceOverlay);
 // Card-return choices dim the scene except for the real Hand artwork.
 const handMaskNS='http://www.w3.org/2000/svg';
@@ -362,7 +362,7 @@ function closePhoneAbilityConfirmation(restoreFocus=false){
 }
 function phoneAbilityStillCurrent(s=st()){
   const c=phoneAbilityConfirmation;
-  if(c?.releaseInfo){const info=E().runeforgedReleaseInfo(c.lane,c.releaseInfo.slot);return !!(info&&info.token===c.releaseInfo.token&&info.time===c.releaseInfo.time&&c.button.isConnected&&!lobbyIsOpen&&!phoneBlockingOverlay(true));}
+  if(c?.releaseInfo){const info=E().castingReleaseInfo(c.lane,c.releaseInfo.slot);return !!(info&&info.token===c.releaseInfo.token&&info.time===c.releaseInfo.time&&c.button.isConnected&&!lobbyIsOpen&&!phoneBlockingOverlay(true));}
   return !!(c&&s&&!s.gameOver&&!lobbyIsOpen&&c.button.isConnected&&!c.button.disabled&&
     phoneAbilityContext(s,c.lane)===c.context&&!phoneBlockingOverlay(true));
 }
@@ -388,20 +388,22 @@ function openPhoneAbilityConfirmation(button,action,hero,lane){
   phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
 }
 function openRuneforgedRelease(button,lane,slot){
-  const info=E().runeforgedReleaseInfo(lane,slot);if(!info||phoneBlockingOverlay()||phoneAbilityConfirmation)return;
+  const info=E().castingReleaseInfo(lane,slot);if(!info||phoneBlockingOverlay()||phoneAbilityConfirmation)return;
   hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
+  // F84: a mandatory Casting releases directly; optional Casting retains confirmation.
+  if(info.mandatory){intent('commitCastingRelease',[lane,info.slot,info.token,info.time]);return;}
   phoneAbilityConfirmation={button,lane,releaseInfo:info};
-  phoneAbilityOverlay.querySelector('h2').textContent='RELEASE RUNEFORGED BURST?';
-  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent='Casting Time '+info.time;
-  const image=phoneAbilityOverlay.querySelector('img');setCardArtwork(image,art(info.card_id));image.alt='Runeforged Burst';
-  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=info.base+' × '+info.time+(info.modifier?' '+(info.modifier>0?'+ ':'− ')+Math.abs(info.modifier):'')+' = '+info.damage+' Magical Damage (before Response).';
+  phoneAbilityOverlay.querySelector('h2').textContent='RELEASE '+info.name.toUpperCase()+'?';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent=info.time+' '+info.unit+(info.time===1?'':'s');
+  const image=phoneAbilityOverlay.querySelector('img');setCardArtwork(image,art(info.card_id));image.alt=info.name;
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=(info.multiplier!==1?info.base+' × '+info.multiplier:String(info.base))+(info.modifier?' '+(info.modifier>0?'+ ':'− ')+Math.abs(info.modifier):'')+' = '+info.damage+' '+info.damage_type+' Damage (before Response).';
   phoneAbilityOverlay.querySelector('.gl-phone-ability-question').textContent='Release now?';
   phoneAbilityOverlay.classList.add('open');phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
 }
 function confirmPhoneAbility(){
   if(!phoneAbilityStillCurrent()){closePhoneAbilityConfirmation();return;}
   const c=phoneAbilityConfirmation,s=st();
-  if(c.releaseInfo){const i=c.releaseInfo;closePhoneAbilityConfirmation();intent('commitRuneforgedRelease',[c.lane,i.slot,i.token,i.time]);return;}
+  if(c.releaseInfo){const i=c.releaseInfo;closePhoneAbilityConfirmation();intent('commitCastingRelease',[c.lane,i.slot,i.token,i.time]);return;}
   // Refresh the legal action list before using the original intent. A removed
   // or changed button cannot commit a stale choice or response index.
   const laneEl=uiLaneElement('PLAYER',c.lane);
@@ -472,8 +474,7 @@ function renderTouchResponse(s){
   const band=Math.max(0,phase.top-field.top-inset-8);
   const screenW=touch?uiLayoutRect(appRoot).width:uiViewportSize().width;
   const w=Math.max(1,Math.min(screenW*.50,screenW-16));
-  const x=(screenW-w)/2;
-  touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
+  // F81: panel centers itself within the full-screen/logical-stage overlay.
   touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
@@ -3600,13 +3601,37 @@ function attachmentCounterValue(h,id,side,lane,slot,s){
     const cap=Number(activeTimed.initial_count??activeTimed.original_count??activeTimed.duration_total??0);
     if(cap>0)return Math.max(0,Math.min(6,cap-Number(activeTimed.remaining_count)));
   }
-  let v=first(attached,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],true);if(v!=null)return Math.min(6,v);
+  let v;
   const casting=(s?.pendingCastings||[]).find(x=>x&&x.card_id===id&&x.side===side&&Number(x.attachmentSlot)===Number(slot)&&((x.original_source_lane||x.source_lane)===lane||x.source_hero_card_id===h?.card_id||x.source_instance_id===h?.instance_id));
-  v=first(casting,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],true);if(v!=null)return Math.min(6,v);
+  v=first(casting,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],true);if(v!=null)return v;
+  v=first(attached,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],true);if(v!=null)return Math.min(6,v);
   const active=(s?.activeAttachments||[]).find(a=>a&&a.card_id===id&&a.side===side&&Number(a.slot)===Number(slot)&&(a.lane===lane||!a.lane));
   v=first(active,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],true);if(v!=null)return Math.min(6,v);
   const status=(h?.statuses||[]).find(x=>x&&(x.card_id===id||x.source_card_id===id||x.source===id||(Array.isArray(x.sources)&&x.sources.includes(id))));
   v=first(status,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],false);return v==null?0:Math.min(6,v);
+}
+// F79: keep RELEASE anchored above its own Attachment. Only offset the
+// small action when the rotated Hero occupies the original button rectangle.
+// Work in logical stage coordinates so scaled/rotated touch layouts agree.
+function fitRuneforgedReleaseButton(actions,laneEl,slot){
+  if(!actions)return;
+  const button=actions.firstElementChild,hero=laneEl.querySelector('.hero-card');
+  if(!button||!hero)return;
+  actions.style.removeProperty('--gl-release-x');actions.style.removeProperty('--gl-release-y');
+  const b=uiLayoutRect(button),h=uiLayoutRect(hero),l=uiLayoutRect(laneEl),scale=currentUiScale();
+  if(!b?.width||!h?.width||!l?.width)return;
+  const gap=3*scale;
+  const overlap=(r,q)=>r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top;
+  if(!overlap(b,h))return;
+  const sideX=slot===0?h.left-b.right-gap:h.right-b.left+gap;
+  const candidates=[{x:sideX,y:0},{x:0,y:h.top-b.bottom-gap},{x:0,y:h.bottom-b.top+gap}];
+  function score(c){
+    const r={left:b.left+c.x,right:b.right+c.x,top:b.top+c.y,bottom:b.bottom+c.y};
+    const overflow=Math.max(0,l.left-r.left)+Math.max(0,r.right-l.right)+Math.max(0,l.top-r.top)+Math.max(0,r.bottom-l.bottom);
+    return overflow*8+Math.hypot(c.x,c.y)+(overlap(r,h)?100000:0);
+  }
+  candidates.sort((a,b)=>score(a)-score(b));
+  const c=candidates[0];actions.style.setProperty('--gl-release-x',(c.x/scale)+'px');actions.style.setProperty('--gl-release-y',(c.y/scale)+'px');
 }
 function renderAttachments(laneEl,h,side,lane,s){
   const rows=(h?.attachments||[]).slice(0,2).map((entry,slot)=>{
@@ -3628,10 +3653,12 @@ function renderAttachments(laneEl,h,side,lane,s){
     if(show){if(!c){c=document.createElement('span');c.className='attachment-turn';d.appendChild(c);}c.textContent=counter;c.setAttribute('aria-label',(v?.name||'Attachment')+' counter '+counter);
       bindPhoneHeroInfoHold(c,()=>({title:v?.name||'Attachment',description:(casting?'Casting counter: ':'Attachment counter: ')+counter+'. '+(rawCardDef(id)?.effect_text||(rawCardDef(id)?.printed?.rows||[]).map(row=>row?.text||'').filter(Boolean).join(' ')||'Tap the attached card to read its effect.')}));
     }else c?.remove();
-    const release=side==='PLAYER'&&id==='S0-MAG-027'&&E().runeforgedReleaseInfo(lane,slot);
+    const info=side==='PLAYER'&&E().castingReleaseInfo(lane,slot);
+    const release=info&&info.card_id===id?info:null;
     let releaseActions=d.querySelector(':scope > .gl-runeforged-actions');
     if(release&&!releaseActions){releaseActions=document.createElement('div');releaseActions.className='card-actions gl-runeforged-actions';const button=document.createElement('button');button.type='button';button.className='play';button.textContent='RELEASE';button.addEventListener('click',e=>{e.stopPropagation();openRuneforgedRelease(button,lane,slot);});releaseActions.appendChild(button);d.appendChild(releaseActions);}
     else if(!release)releaseActions?.remove();
+    if(release)fitRuneforgedReleaseButton(releaseActions,laneEl,slot);
   });
   prior.forEach(d=>{if(battlefieldHoverSource&&d.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();d.remove();});
 }
@@ -4452,7 +4479,15 @@ function renderPhase(s){
     else if(mode==='cancel'){intent('cancelPendingAction',[])}
     else if(mode==='reposition')intent('openManualRepositionChoice',[]);
   };
-  const blocked=s.turn!=='PLAYER'||!!s.pending||!!s.responseWindow||!!uiResponseSourceChoice||s.gameOver||s.phase==='Draw';nextBtn.disabled=blocked;nextBtn.textContent=s.phase==='End'?'END TURN':'NEXT PHASE';nextBtn.onclick=()=>intent('advancePhase',[]);renderSwap(s);
+  const releaseReason=E().castingReleaseRequiredMessage?.()||'';
+  const mustRelease=!!releaseReason;
+  const blocked=s.turn!=='PLAYER'||!!s.pending||!!s.responseWindow||!!uiResponseSourceChoice||s.gameOver||s.phase==='Draw'||mustRelease;
+  nextBtn.disabled=blocked;nextBtn.textContent=s.phase==='End'?'END TURN':'NEXT PHASE';
+  if(mustRelease){
+    const reason=releaseReason;
+    nextBtn.dataset.releaseRequired=reason;nextBtn.setAttribute('aria-description',reason);
+  }else{delete nextBtn.dataset.releaseRequired;nextBtn.removeAttribute('aria-description');}
+  nextBtn.onclick=()=>intent('advancePhase',[]);renderSwap(s);
 }
 function renderSwap(s){
   const p=s.pending,descriptors=[];
@@ -5346,6 +5381,8 @@ function initStableBattlefieldReviewGestures(){
   // Count stable delegated pointer-downs while Hero/combat cards keep their normal dblclick handler.
   BF.addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch'||e.pointerType==='pen'||(e.button!=null&&e.button!==0))return;
+    // F79/F80: RELEASE is an action, never an attachment-art review press.
+    if(e.target?.closest?.('.gl-runeforged-actions')){glAttachmentLastPress={key:'',at:0};return;}
     const card=e.target?.closest?.('.attachment-card[data-gl-card-id]');
     if(!card||!BF.contains(card)){glAttachmentLastPress={key:'',at:0};return}
     const id=card.dataset.glCardId;if(!id)return;

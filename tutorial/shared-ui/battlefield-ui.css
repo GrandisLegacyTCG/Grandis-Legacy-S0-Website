@@ -2145,8 +2145,8 @@ body.gl-center-purify .gl-center-choice-card.is-selected{border-color:#fce383;bo
 
 
 /* RC39: info notices share TOP CENTER, never the center-screen COUNTERED! position. */
-/* The battlefield fills 85% of the app width; these notices align to its center, not the sidebar-inclusive viewport. */
-.gl-counter-banner.is-mana,.gl-counter-banner.is-discard{left:42.5%;top:11%;max-width:min(calc(72 * var(--gl-layout-vw, 1vw)),540px)}
+/* F80.5: all notice anchors use the full app width. */
+.gl-counter-banner.is-mana,.gl-counter-banner.is-discard{left:50%;top:11%;max-width:min(calc(72 * var(--gl-layout-vw, 1vw)),540px)}
 .gl-counter-banner.is-discard{background:rgba(13,25,39,.97);border-color:#e0b86a;box-shadow:0 8px 38px #000a,0 0 18px #b6905655}
 .gl-counter-banner.is-discard strong{color:#ffe1a2;text-shadow:none}
 .gl-counter-banner.is-discard small{color:#f2f6fb}
@@ -3727,3 +3727,7 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-s
 .hero-lane>.gl-runeforged-actions[data-release-slot="1"]{left:calc(100% - var(--gl-release-inset) - var(--attach-w)/2)}
 html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane>.gl-runeforged-actions{--gl-release-inset:3%}
 .hero-lane>.gl-runeforged-actions>button{height:auto;min-height:16px;padding:3px 6px;font-size:clamp(7px,calc(.72 * var(--gl-layout-vw,1vw)),12px);pointer-events:auto}
+
+/* F80.5: position generic action feedback and the tutorial notice rail relative to the full app. */
+.app{position:relative;}
+.app > .gl-feedback{left:50%;}

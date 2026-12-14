@@ -1504,7 +1504,7 @@ body.gl-center-choice-active .gl-modal-hover-preview.open{z-index:2147483000!imp
 
 /* Staged allied Defense route: choice of casting Hero, then protected Hero.
    The second click is limited to the current Response target. */
-.gl-response-route-guide{position:fixed;left:50%;top:clamp(56px,calc(11 * var(--gl-layout-vh, 1vh)),115px);transform:translateX(-50%);max-width:min(calc(78 * var(--gl-layout-vw, 1vw)),810px);display:none;pointer-events:none;z-index:1400;padding:10px 18px;border:1px solid #e1b848;border-radius:10px;background:rgba(7,18,30,.96);color:#ffdf75;text-align:center;font-weight:800;font-size:clamp(12px,calc(1.3 * var(--gl-layout-vw, 1vw)),17px);box-shadow:0 7px 26px #000b;letter-spacing:.02em}
+.gl-response-route-guide{position:absolute;left:50%;top:clamp(56px,calc(11 * var(--gl-layout-vh, 1vh)),115px);transform:translateX(-50%);max-width:min(calc(78 * var(--gl-layout-vw, 1vw)),810px);display:none;pointer-events:none;z-index:1400;padding:10px 18px;border:1px solid #e1b848;border-radius:10px;background:rgba(7,18,30,.96);color:#ffdf75;text-align:center;font-weight:800;font-size:clamp(12px,calc(1.3 * var(--gl-layout-vw, 1vw)),17px);box-shadow:0 7px 26px #000b;letter-spacing:.02em}
 .gl-response-route-guide.open{display:block}
 .battlefield.gl-focus-response .hero-lane.gl-selectable{position:relative!important;z-index:1010!important}
 .battlefield.gl-focus-response .hero-lane.gl-selected{position:relative!important;z-index:1020!important}
@@ -1967,7 +1967,7 @@ html.gl-mobile-landscape-lobby .gl-lobby-difficulty{height:48px;min-width:172px;
 .gl-coin-result.gl-coin-single-result>img{width:142px!important;height:142px!important;max-width:calc(42 * var(--gl-layout-vw, 1vw))!important;max-height:calc(32 * var(--gl-layout-vh, 1vh))!important;object-fit:contain!important;}
 
 /* RC36 conditional Attack disclosure: two lines only; native Noto Sans.
-   Anchored to the actual battlefield so locked-rotation mobile remains aligned. */
+   F81: anchored to the full logical app, including the sidebar. */
 .gl-conditional-attack{
  position:absolute;top:11%;left:50%;transform:translate(-50%,-50%);
  z-index:11858;display:flex;flex-direction:column;align-items:center;gap:3px;
@@ -2145,8 +2145,8 @@ body.gl-center-purify .gl-center-choice-card.is-selected{border-color:#fce383;bo
 
 
 /* RC39: info notices share TOP CENTER, never the center-screen COUNTERED! position. */
-/* The battlefield fills 85% of the app width; these notices align to its center, not the sidebar-inclusive viewport. */
-.gl-counter-banner.is-mana,.gl-counter-banner.is-discard{left:42.5%;top:11%;max-width:min(calc(72 * var(--gl-layout-vw, 1vw)),540px)}
+/* F81: all notice anchors use the full app width. */
+.gl-counter-banner.is-mana,.gl-counter-banner.is-discard{left:50%;top:11%;max-width:min(calc(72 * var(--gl-layout-vw, 1vw)),540px)}
 .gl-counter-banner.is-discard{background:rgba(13,25,39,.97);border-color:#e0b86a;box-shadow:0 8px 38px #000a,0 0 18px #b6905655}
 .gl-counter-banner.is-discard strong{color:#ffe1a2;text-shadow:none}
 .gl-counter-banner.is-discard small{color:#f2f6fb}
@@ -3722,5 +3722,18 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-s
 .gl-center-flight-layer *{pointer-events:none!important;}
 
 /* RC48: attachment release uses existing card action visual language. */
-.attachment-card>.gl-runeforged-actions{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 4px);display:flex;opacity:1;pointer-events:auto;z-index:301;white-space:nowrap}
-.attachment-card>.gl-runeforged-actions>button{height:auto;min-height:16px;padding:3px 6px;font-size:clamp(7px,calc(.72 * var(--gl-layout-vw,1vw)),12px);pointer-events:auto}
+.attachment-card>.gl-runeforged-actions{position:absolute;left:calc(50% + var(--gl-release-x,0px));transform:translateX(-50%);bottom:calc(100% + 4px - var(--gl-release-y,0px));display:flex;opacity:1;pointer-events:auto;z-index:301;white-space:nowrap;transition:none}
+.attachment-card>.gl-runeforged-actions>button{height:auto;min-height:14px;min-width:39px;padding:2px 4px;font-size:clamp(6px,calc(.61 * var(--gl-layout-vw,1vw)),10.2px);pointer-events:auto}
+/* F80: CSS hover works even when the native button is disabled. The hint
+   belongs to NEXT PHASE only; no popup or new game state is introduced. */
+.phase-action.next[data-release-required]{position:relative;pointer-events:auto;cursor:not-allowed;}
+.phase-action.next[data-release-required]:hover{opacity:1;filter:none;background:#5f5631;border-color:#76683c;color:#b0a78a;}
+.phase-action.next[data-release-required]::after{content:attr(data-release-required);position:absolute;right:0;bottom:calc(100% + 7px);z-index:12000;width:max-content;max-width:290px;padding:7px 10px;border:1px solid #9b8030;border-radius:6px;background:#0b1824;color:#ffe47a;font-size:11px;font-weight:700;line-height:1.35;white-space:normal;text-align:center;box-shadow:0 4px 12px #0008;pointer-events:none;visibility:hidden;opacity:0;}
+.phase-action.next[data-release-required]:hover::after{visibility:visible;opacity:1;}
+
+/* F81: common full-app containing block, also under mobile stage rotation. */
+.app{position:relative;}
+.app > :is(.gl-conditional-attack,.gl-response-route-guide,.gl-feedback){left:50%;}
+/* Keep a source-selection instruction below the existing two-line attack
+   disclosure; no overlap when both are visible during Response routing. */
+.app:has(>#glRc36ConditionalAttack.show)>.gl-response-route-guide.open{top:max(clamp(56px,calc(11 * var(--gl-layout-vh,1vh)),115px),calc(11% + 36px));}

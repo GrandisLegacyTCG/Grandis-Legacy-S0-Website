@@ -68,5 +68,5 @@ html.gl-mobile-landscape-lobby .gl-lobby-panel .gl-lobby-picker .gl-lobby-deck-t
    tracks and their single swap control. The battlefield tracks are defined in index.html. */
 .gl-lobby-formation{grid-template-columns:minmax(0,calc((100% - 112px) / 3)) 32px minmax(0,calc((100% - 112px) / 3))!important;justify-content:center;}
 html.gl-mobile-landscape-lobby .gl-lobby-formation{grid-template-columns:minmax(0,calc((100% - 100px) / 3)) 36px minmax(0,calc((100% - 100px) / 3))!important;}
-/* Rail centers in the whole logical viewport instead of the battlefield. */
-.gl-tutorial-notice-rail{left:calc(50 * var(--gl-layout-vw,1vw));max-width:calc(100 * var(--gl-layout-vw,1vw) - 24px);}
+/* F80.5: the rail is a child of the full logical app, including sidebar. */
+.gl-tutorial-notice-rail{left:50%;max-width:calc(100% - 24px);}

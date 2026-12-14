@@ -218,7 +218,7 @@ html[data-gl-platform="mobile"].gl-mobile-gameplay-stage.gl-adaptive-stage:not(.
   transform:var(--gl-stage-transform);transform-origin:0 0;
   --gl-response-font:calc(var(--gl-phone-ability-copy,22px) * .87);
 }
-.gl-touch-response-panel{position:absolute;left:var(--gl-touch-response-x,0px);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 12px;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
+.gl-touch-response-panel{position:absolute;left:50%;transform:translateX(-50%);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 12px;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
 .gl-touch-response-body{display:flex;align-items:center;justify-content:center;gap:clamp(10px,calc(1.2 * var(--gl-layout-vw, 1vw)),24px);width:100%;min-height:0;flex:1 1 auto;}
 .gl-touch-response-copy{flex:0 1 auto;min-width:0;max-width:78%;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;pointer-events:auto;font-size:var(--gl-response-font);line-height:1.28;overflow-wrap:anywhere;scrollbar-width:thin;}
 .gl-touch-response-copy h2{font-size:calc(var(--gl-response-font)*1.19);line-height:1.15;margin:0 0 4px;color:#f4d77c;}
