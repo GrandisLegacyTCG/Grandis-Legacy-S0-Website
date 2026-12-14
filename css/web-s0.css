@@ -815,18 +815,21 @@ html { scroll-padding-top:var(--header-height); }
   pointer-events: none;
 }
 .hero-card-back { object-fit: contain; transform: rotateY(180deg); }
-/* RC44 R6: smooth full-face iridescence, no glitter or particles.
-   The front face keeps its own clipped surface; the back is unchanged. */
+/* Rank III: restrained diagonal foil reflection. Transparent outside the
+   reflection band; do not wash out card artwork or text. Front face only. */
 .hero-card-view[data-rank="3"] .hero-card-front::after {
   content: "";
   position: absolute; inset: 0; pointer-events: none;
   background-image: linear-gradient(45deg,
-    #31dbe9 0%, #547dff 13%, #c353ed 26%, #f36ca5 39%,
-    #f8d269 52%, #55dbad 65%, #36c9ec 82%, #a16bf5 100%);
-  background-size: 160% 160%;
+    transparent 0%, transparent 30%,
+    rgba(112,211,255,.28) 37%, rgba(164,132,255,.48) 43%,
+    rgba(255,234,195,.75) 49%, rgba(255,255,255,.88) 51%,
+    rgba(122,236,210,.48) 57%, rgba(126,183,255,.20) 63%,
+    transparent 70%, transparent 100%);
+  background-size: 185% 185%;
   background-position: var(--foil-x, 50%) var(--foil-y, 50%);
   mix-blend-mode: screen;
-  opacity: var(--foil-opacity, .17);
+  opacity: var(--foil-opacity, .035);
   transition: opacity 180ms ease, background-position 150ms ease-out;
 }
 .hero-card-view[data-rank="3"]:not(.is-hovering):not(.is-touching):not(.is-device-tilting):not(.is-dragging):not(.is-settling) .hero-card-front::after {

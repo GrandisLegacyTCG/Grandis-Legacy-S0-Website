@@ -3688,13 +3688,19 @@ html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen
 .zone[data-zone-type="Shard Deck"] > .gl-mana-debt{position:absolute;z-index:36;bottom:calc(4 * var(--gl-field-unit));left:calc(4 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) calc(4 * var(--gl-field-unit));border:1px solid #e0a96a;border-radius:3px;background:#291b19;color:#ffcf92;font-size:calc(11 * var(--gl-field-unit));font-weight:800;line-height:1.1;pointer-events:none;}
 .zone[data-zone-side="AI"][data-zone-type="Shard Deck"] > .gl-mana-debt{bottom:auto;left:auto;top:calc(4 * var(--gl-field-unit));right:calc(4 * var(--gl-field-unit));}
 
+/* F53.1: the regular AI Deck formation, with no opponent deck/position/rank controls. */
+.gl-challenge-mystery .gl-lobby-picker>.gl-lobby-deck-select{grid-column:1/-1;}
+.gl-challenge-mystery .gl-lobby-hero>button:disabled,.gl-challenge-mystery .gl-lobby-deck-trigger:disabled{opacity:1!important;cursor:default!important;pointer-events:none!important;}
+.gl-challenge-mystery .gl-challenge-rank-spacer{visibility:hidden!important;pointer-events:none!important;}
+.gl-lobby-difficulties:has([data-gl-ai-diff="challenge"]){display:flex;flex-wrap:wrap;gap:6px;}
+
 /* F54: action rows must never wrap onto a second row. The central grid's
  * single track must offer the full stage width, even with only one card.
  * Keep existing button heights, colors, fonts, order and handlers. */
 body.gl-center-choice-active .gl-center-choice-stage.open{grid-template-columns:minmax(0,1fr);}
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions{
   box-sizing:border-box;flex-direction:row!important;flex-wrap:nowrap!important;
-  width:max-content;max-width:100%!important;min-width:0;align-items:center;
+  width:max-content;max-width:100%!important;min-width:0;align-items:center;justify-self:center;
 }
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>button,
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>.gl-center-surge-wrap{
@@ -3707,3 +3713,17 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-s
 .gl-result-buttons>button,.gl-phone-ability-actions>button{min-width:0;flex-shrink:1;}
 /* Countdown text may still reflow below the intact Match Result button group. */
 .gl-result-buttons{max-width:100%;}
+
+/* F65: motion is isolated from popup layout. The viewport clips only the
+ * decorative flight layer, never the real popup content or its scrollport. */
+.gl-center-flight-layer{position:fixed;inset:0;z-index:24501;overflow:hidden;contain:strict;pointer-events:none!important;}
+.gl-center-flight-plane{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none!important;}
+.gl-center-flight-motion{position:absolute;transform-origin:center center;pointer-events:none!important;}
+.gl-center-flight-layer *{pointer-events:none!important;}
+
+/* RC48: attachment release uses existing card action visual language. */
+/* Keep RELEASE above its attachment, independently of the Hero stacking context. */
+.hero-lane>.gl-runeforged-actions{position:absolute;--gl-release-inset:5%;left:calc(var(--gl-release-inset) + var(--attach-w)/2);top:calc(min(100% - var(--attach-h) - 8 * var(--gl-field-unit),var(--hero-layout-h) * .50 + 6 * var(--gl-field-unit)) - 4px);bottom:auto;transform:translate(-50%,-100%);display:flex;opacity:1;pointer-events:auto;z-index:301;white-space:nowrap}
+.hero-lane>.gl-runeforged-actions[data-release-slot="1"]{left:calc(100% - var(--gl-release-inset) - var(--attach-w)/2)}
+html.gl-mobile-gameplay-stage.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane>.gl-runeforged-actions{--gl-release-inset:3%}
+.hero-lane>.gl-runeforged-actions>button{height:auto;min-height:16px;padding:3px 6px;font-size:clamp(7px,calc(.72 * var(--gl-layout-vw,1vw)),12px);pointer-events:auto}

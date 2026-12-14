@@ -97,7 +97,7 @@ const counterBanner=document.createElement('div');counterBanner.className='gl-co
 const counterChainBanner=document.createElement('div');counterChainBanner.className='gl-counter-chain-banner';counterChainBanner.setAttribute('role','status');counterChainBanner.setAttribute('aria-live','polite');counterChainBanner.setAttribute('aria-atomic','true');document.body.appendChild(counterChainBanner);
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
 const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false,currentPresentationNotice=null;
-const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head gl-site-app-header"><a class="gl-lobby-home gl-site-brand" href="/" aria-label="Grandis Legacy Home"><img class="gl-lobby-logo gl-site-brand-img" src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></a><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
+const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
@@ -362,6 +362,7 @@ function closePhoneAbilityConfirmation(restoreFocus=false){
 }
 function phoneAbilityStillCurrent(s=st()){
   const c=phoneAbilityConfirmation;
+  if(c?.releaseInfo){const info=E().runeforgedReleaseInfo(c.lane,c.releaseInfo.slot);return !!(info&&info.token===c.releaseInfo.token&&info.time===c.releaseInfo.time&&c.button.isConnected&&!lobbyIsOpen&&!phoneBlockingOverlay(true));}
   return !!(c&&s&&!s.gameOver&&!lobbyIsOpen&&c.button.isConnected&&!c.button.disabled&&
     phoneAbilityContext(s,c.lane)===c.context&&!phoneBlockingOverlay(true));
 }
@@ -386,9 +387,21 @@ function openPhoneAbilityConfirmation(button,action,hero,lane){
   phoneAbilityOverlay.classList.add('open');
   phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
 }
+function openRuneforgedRelease(button,lane,slot){
+  const info=E().runeforgedReleaseInfo(lane,slot);if(!info||phoneBlockingOverlay()||phoneAbilityConfirmation)return;
+  hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
+  phoneAbilityConfirmation={button,lane,releaseInfo:info};
+  phoneAbilityOverlay.querySelector('h2').textContent='RELEASE RUNEFORGED BURST?';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent='Casting Time '+info.time;
+  const image=phoneAbilityOverlay.querySelector('img');setCardArtwork(image,art(info.card_id));image.alt='Runeforged Burst';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=info.base+' × '+info.time+(info.modifier?' '+(info.modifier>0?'+ ':'− ')+Math.abs(info.modifier):'')+' = '+info.damage+' Magical Damage (before Response).';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-question').textContent='Release now?';
+  phoneAbilityOverlay.classList.add('open');phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
+}
 function confirmPhoneAbility(){
   if(!phoneAbilityStillCurrent()){closePhoneAbilityConfirmation();return;}
   const c=phoneAbilityConfirmation,s=st();
+  if(c.releaseInfo){const i=c.releaseInfo;closePhoneAbilityConfirmation();intent('commitRuneforgedRelease',[c.lane,i.slot,i.token,i.time]);return;}
   // Refresh the legal action list before using the original intent. A removed
   // or changed button cannot commit a stale choice or response index.
   const laneEl=uiLaneElement('PLAYER',c.lane);
@@ -705,8 +718,8 @@ function writeFlightPose(el,pose,extra=''){
   el.style.left=pose.left+'px';el.style.top=pose.top+'px';el.style.width=pose.width+'px';el.style.height=pose.height+'px';
   el.style.transform='rotate('+pose.angle+'deg)'+(extra?' '+extra:'');
 }
-// The center choice animations are inside the transformed popup, not the
-// fixed flight layer. Convert both endpoints to that local coordinate system.
+// Center choice animations use the popup logical coordinate system, including
+// the same stage transform on touch layouts. Convert both endpoints to it.
 function choiceMotionRect(el){return adaptiveStageActive()?mobilePopupLogicalRect(el):uiRect(el);}
 function choiceMotionPose(el){
   const p=flightPose(el);if(!p)return null;
@@ -1388,7 +1401,7 @@ function closeLobbyDeckMenus(restoreFocus=false){
 }
 lobbyOverlay.addEventListener('click',e=>{if(!e.target.closest('.gl-lobby-deck-select'))closeLobbyDeckMenus()});
 lobbyOverlay.addEventListener('keydown',e=>{if(e.key==='Escape')closeLobbyDeckMenus(true)});
-function syncBrowserTabTitle(){document.title=lobbyIsOpen?'VS AI Lobby · Grandis Legacy':'VS AI Match · Grandis Legacy';}
+function syncBrowserTabTitle(){document.title=lobbyIsOpen?"VS AI Lobby · Grandis Legacy":"VS AI Match · Grandis Legacy";}
 function renderLobby(){
   syncBrowserTabTitle();
   if(lobbyIsOpen)closeTouchResponse();
@@ -1531,7 +1544,7 @@ function chooseCoinTurnOrder(order){
   return beginOpeningPresentation();
 }
 // Result-only auto-return; never starts during gameplay or an unresolved action.
-const GL_RESULT_AUTO_LOBBY_DELAY_MS=15000;
+const GL_RESULT_AUTO_LOBBY_DELAY_MS=window.GL_RESULT_CLEANUP_MS;
 let glCompletedMatchRefreshTimer=null;
 let glCompletedMatchCountdownTimer=null;
 let glCompletedMatchRefreshDeadline=0;
@@ -2731,6 +2744,62 @@ function centerChoiceCardHtml({key,front,back,faceUp=false,selected=false,clicka
   const frontHtml=concealed?'':'<span class="gl-center-choice-face gl-center-choice-front"><img src="'+esc(cardArtwork.first(front||back||'assets/ui/back-main.webp'))+'" alt="'+esc(label||'Card')+'"></span>';
   return '<button type="button" class="gl-center-choice-card'+(faceUp?' is-face-up':'')+(selected?' is-selected':'')+(clickable?' is-clickable':'')+(concealed?' is-concealed':'')+'" data-choice-key="'+esc(key)+'" data-choice-index="'+idx+'" data-choice-uid="'+esc(uid)+'" '+(clickable?'':'tabindex="-1"')+' aria-label="'+esc(label||'Card')+'"><span class="gl-center-choice-flip"><span class="gl-center-choice-face gl-center-choice-back"><img src="'+esc(back||'assets/ui/back-main.webp')+'" alt=""></span>'+frontHtml+'</span></button>';
 }
+// F65: animated transforms must never contribute to a popup's scrollable
+// overflow. Animate visual copies in a screen-space sibling of the scrollport;
+// original cards stay in their measured slots (and retain their handlers).
+const centerChoiceFlights=new Map();
+let centerChoiceFlightLayer=null;
+function releaseCenterChoiceFlight(card,record=centerChoiceFlights.get(card)){
+  if(!record||centerChoiceFlights.get(card)!==record)return;
+  centerChoiceFlights.delete(card);
+  record.animation?.cancel();record.plane.remove();
+  if(record.opacity)card.style.setProperty('opacity',record.opacity,record.priority);
+  else card.style.removeProperty('opacity');
+  if(!centerChoiceFlights.size){centerChoiceFlightLayer?.remove();centerChoiceFlightLayer=null;}
+}
+function clearCenterChoiceFlights(){
+  for(const [card,record] of centerChoiceFlights)releaseCenterChoiceFlight(card,record);
+}
+function animateCenterChoiceFlight(card,frames,options,{hold=false}={}){
+  // A new flight can supersede an entrance animation. Never leave an invisible
+  // original or a stale copy on selection, cancellation, or a new popup.
+  releaseCenterChoiceFlight(card);
+  if(!card?.isConnected||!card.animate)return Promise.resolve();
+  let record=null;
+  try{
+    const css=getComputedStyle(card),stageCss=getComputedStyle(centerChoiceStage),rect=uiRect(card);
+    if(!rect||!rect.width||!rect.height)return Promise.resolve();
+    const stageTransform=stageCss.transform==='none'?new DOMMatrixReadOnly():new DOMMatrixReadOnly(stageCss.transform);
+    const cardTransform=css.transform==='none'?new DOMMatrixReadOnly():new DOMMatrixReadOnly(css.transform);
+    // Stage transform is already applied once on rotated/scaled touch layouts.
+    // Convert its actual rendered center back to logical units, then remove
+    // the existing selection/hover translation before applying the keyframes.
+    const center=new DOMPoint(rect.left+rect.width/2,rect.top+rect.height/2).matrixTransform(stageTransform.inverse());
+    const w=card.offsetWidth,h=card.offsetHeight;
+    if(!w||!h)return Promise.resolve();
+    const plane=document.createElement('div'),motion=document.createElement('div'),copy=card.cloneNode(true);
+    plane.className='gl-center-flight-plane';plane.style.transform=stageTransform.toString();
+    motion.className='gl-center-flight-motion';
+    Object.assign(motion.style,{left:(center.x-cardTransform.e-w/2)+'px',top:(center.y-cardTransform.f-h/2)+'px',width:w+'px',height:h+'px'});
+    // Preserve the actual face, selected outline, shadow, and size. Only the
+    // wrapper moves; selected CSS !important transforms cannot override WAAPI.
+    copy.removeAttribute('id');copy.removeAttribute('data-choice-key');copy.removeAttribute('data-choice-index');copy.removeAttribute('data-choice-uid');
+    copy.tabIndex=-1;copy.setAttribute('aria-hidden','true');copy.inert=true;
+    for(const prop of ['filter','border-radius','background','border','padding','box-sizing'])copy.style.setProperty(prop,css.getPropertyValue(prop),'important');
+    for(const [prop,value] of Object.entries({position:'absolute',inset:'0',margin:'0',width:w+'px',height:h+'px','min-width':'0','max-width':'none','min-height':'0','max-height':'none',transform:'none',transition:'none',opacity:'1','pointer-events':'none'}))copy.style.setProperty(prop,value,'important');
+    // Use the current flip pose so a copy never reveals a concealed front or
+    // restarts a flip from the wrong face. Caption children are retained.
+    const flip=card.querySelector('.gl-center-choice-flip'),copyFlip=copy.querySelector('.gl-center-choice-flip');
+    if(flip&&copyFlip){copyFlip.style.transition='none';copyFlip.style.transform=getComputedStyle(flip).transform;}
+    motion.appendChild(copy);plane.appendChild(motion);
+    if(!centerChoiceFlightLayer){centerChoiceFlightLayer=document.createElement('div');centerChoiceFlightLayer.className='gl-center-flight-layer';centerChoiceFlightLayer.setAttribute('aria-hidden','true');centerChoiceFlightLayer.inert=true;document.body.appendChild(centerChoiceFlightLayer);}
+    centerChoiceFlightLayer.appendChild(plane);
+    record={plane,animation:null,opacity:card.style.getPropertyValue('opacity'),priority:card.style.getPropertyPriority('opacity')};
+    centerChoiceFlights.set(card,record);card.style.setProperty('opacity','0','important');
+    record.animation=motion.animate(frames,options);
+    return record.animation.finished.then(()=>{if(!hold)releaseCenterChoiceFlight(card,record);},()=>{releaseCenterChoiceFlight(card,record);});
+  }catch(_){if(record)releaseCenterChoiceFlight(card,record);return Promise.resolve();}
+}
 function animateCenterChoiceEntrance(origin,mode='',p=null){
   if(!origin)return;
   // Mana center modes are clone-only. Each center clone starts from the real card's
@@ -2748,7 +2817,7 @@ function animateCenterChoiceEntrance(origin,mode='',p=null){
     const angle=(sr?.angle||0)-(cr?.angle||0);
     // Selected cards retain their existing CSS raised position throughout.
     const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
-    try{card.animate([{transform:`translate(${sx-cx}px,${sy-cy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.2},{transform:rest,opacity:1}],{duration:360+i*18,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}).finished.catch(()=>{});}catch{}
+    animateCenterChoiceFlight(card,[{transform:`translate(${sx-cx}px,${sy-cy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.2},{transform:rest,opacity:1}],{duration:360+i*18,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
   });
 }
 function animateCenterChoiceFlip(cards,faceUp=true){
@@ -2762,7 +2831,7 @@ function animateCenterChoiceTo(card,target,duration=430){
   if(!r||!tr)return Promise.resolve();
   const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
   const dx=tr.x-r.x,dy=tr.y-r.y,scale=tr.width/Math.max(1,r.width),angle=tr.angle-r.angle;
-  try{return card.animate([{transform:rest,opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.12}],{duration,easing:'cubic-bezier(.25,.7,.2,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
+  return animateCenterChoiceFlight(card,[{transform:rest,opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.12}],{duration,easing:'cubic-bezier(.25,.7,.2,1)',fill:'both'},{hold:true});
 }
 function animateCenterChoiceIntoDeck(card,target,duration=520){
   if(!card||!target)return Promise.resolve();
@@ -2773,7 +2842,7 @@ function animateCenterChoiceIntoDeck(card,target,duration=520){
   const at=(t,scale)=>`translate(${dx*t}px,${dy*t}px) rotate(${angle*t}deg) scale(${scale}) ${rest}`;
   // Keep the Mana artwork visible until it actually reaches its deck card.
   const frames=[{offset:0,transform:rest,opacity:1},{offset:.78,transform:at(.82,1+(endScale-1)*.82),opacity:1},{offset:.94,transform:at(1,endScale),opacity:1},{offset:1,transform:at(1,endScale*.96),opacity:0}];
-  try{return card.animate(frames,{duration,easing:'cubic-bezier(.2,.72,.18,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
+  return animateCenterChoiceFlight(card,frames,{duration,easing:'cubic-bezier(.2,.72,.18,1)',fill:'both'},{hold:true});
 }
 function centerPoolCardTarget(side,uid){
   const host=side==='PLAYER'?playerManaHost:aiManaHost;
@@ -2782,12 +2851,12 @@ function centerPoolCardTarget(side,uid){
 function animateCenterChoiceShuffle(cards){
   const list=[...cards];if(list.length<2)return Promise.resolve();
   const mid=(list.length-1)/2;
-  try{return Promise.all(list.map((c,i)=>c.animate([
+  return Promise.all(list.map((c,i)=>animateCenterChoiceFlight(c,[
     {transform:'translateX(0) rotate(0deg)'},
     {transform:`translateX(${Math.round((mid-i)*18)}px) rotate(${i%2?3:-3}deg)`},
     {transform:`translateX(${Math.round((i-mid)*10)}px) rotate(${i%2?-2:2}deg)`},
     {transform:'translateX(0) rotate(0deg)'}
-  ],{duration:360,easing:'ease-in-out'}).finished.catch(()=>{}))).then(()=>{})}catch{return Promise.resolve()}
+  ],{duration:360,easing:'ease-in-out',fill:'both'}))).then(()=>{});
 }
 async function animateCenterChoiceExit(selectedKeys,selectedTarget,otherTarget,{revealSelected=false,returnSide=''}={}){
   if(centerChoiceBusy)return false;centerChoiceBusy=true;centerChoiceStage.classList.add('is-busy');
@@ -2868,6 +2937,7 @@ if(typeof ResizeObserver!=='undefined'){
 }
 if(document.fonts?.ready)document.fonts.ready.then(fitOpenDirectActionCards);
 function resetCenterChoiceVisualState(){
+  clearCenterChoiceFlights();
   centerChoiceBusy=false;centerChoiceStage.classList.remove('is-busy');
   const copy=centerChoiceStage.querySelector('.gl-center-choice-copy'),actions=centerChoiceStage.querySelector('.gl-center-choice-actions');
   copy?.classList.remove('is-fading');actions?.classList.remove('is-fading');
@@ -3026,7 +3096,7 @@ function renderCenterChoiceStage(s){
     identity='draw-replacement|'+String(p.source_lane||'')+'|'+String(p.abilityId||'')+'|'+id+'|'+String(p.hand_index);
     sig=identity;
     titleText=String(p.abilityName||'DRAW REVIEW').toUpperCase();
-    helperText='Review the card you just drew. Choose to keep it or shuffle it back and redraw.';
+    helperText='Review the card you just drew. Choose to keep it or put it at the bottom of the deck and redraw.';
     statusText='1 CARD DRAWN';
     cards=id?[{key:id,front:art(id),back:'assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
@@ -3076,6 +3146,7 @@ function renderCenterChoiceStage(s){
   if(heroActionTipOwner&&actions.contains(heroActionTipOwner))closeHeroActionTip();
   const restorePreviewSide=modalPreviewSide;
   const restorePreviewKey=phonePrototype()&&!newSession&&modalHoverPreview.classList.contains('open')&&classChoiceHoverOwner?.isConnected&&cardsHost.contains(classChoiceHoverOwner)?classChoiceHoverOwner.dataset.choiceKey:null;
+  clearCenterChoiceFlights();
   cardsHost.innerHTML='';actions.innerHTML='';
   cardsHost.style.setProperty('--gl-choice-count',String(Math.max(1,cards.length)));
   cardsHost.innerHTML=cards.map(centerChoiceCardHtml).join('');
@@ -3263,6 +3334,8 @@ function renderCenterChoiceStage(s){
   }
   if(newSession){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(centerChoiceKey!==identity||centerChoiceBusy||!centerChoiceStage.classList.contains('open'))return;
+      fitCenterActionCards();
       animateCenterChoiceEntrance(centerChoiceOrigin(mode,p),mode,p);
       if(mode==='magic-scope')setTimeout(()=>{if(centerChoiceKey!==identity||centerChoiceBusy)return;centerChoiceMagicRevealed=true;[...cardsHost.querySelectorAll('.gl-center-choice-card')].forEach(c=>c.classList.add('is-face-up'));centerChoiceRenderSig=identity+'|true'},420);
     }));
@@ -3555,6 +3628,10 @@ function renderAttachments(laneEl,h,side,lane,s){
     if(show){if(!c){c=document.createElement('span');c.className='attachment-turn';d.appendChild(c);}c.textContent=counter;c.setAttribute('aria-label',(v?.name||'Attachment')+' counter '+counter);
       bindPhoneHeroInfoHold(c,()=>({title:v?.name||'Attachment',description:(casting?'Casting counter: ':'Attachment counter: ')+counter+'. '+(rawCardDef(id)?.effect_text||(rawCardDef(id)?.printed?.rows||[]).map(row=>row?.text||'').filter(Boolean).join(' ')||'Tap the attached card to read its effect.')}));
     }else c?.remove();
+    const release=side==='PLAYER'&&id==='S0-MAG-027'&&E().runeforgedReleaseInfo(lane,slot);
+    let releaseActions=d.querySelector(':scope > .gl-runeforged-actions');
+    if(release&&!releaseActions){releaseActions=document.createElement('div');releaseActions.className='card-actions gl-runeforged-actions';const button=document.createElement('button');button.type='button';button.className='play';button.textContent='RELEASE';button.addEventListener('click',e=>{e.stopPropagation();openRuneforgedRelease(button,lane,slot);});releaseActions.appendChild(button);d.appendChild(releaseActions);}
+    else if(!release)releaseActions?.remove();
   });
   prior.forEach(d=>{if(battlefieldHoverSource&&d.contains(battlefieldHoverSource))hideBattlefieldHoverPreview();d.remove();});
 }
@@ -4526,7 +4603,7 @@ function isReturnToHandSearch(p){
   if(!p||p.type!=='card_search_choice'||pendingOwner(p)!=='PLAYER')return false;
   const zone=candidateSourceZone(p);
   return (zone==='deck'||zone==='discard')&&
-    !['replenish_to_deck','s0_condition_precommit','s0_response_condition_precommit'].includes(String(p.resolve_to||''));
+    !['replenish_to_deck','restock_to_deck','s0_condition_precommit','s0_response_condition_precommit'].includes(String(p.resolve_to||''));
 }
 // F24: the game bridge clones each snapshot, including `pending`. Never use
 // pending OBJECT IDENTITY to decide whether a player is still in the same
@@ -5087,7 +5164,7 @@ function showGameResult(s){
   const phase=phaseName(s.phase)||'Unknown';
   const body=resultOverlay.querySelector('.gl-result-body');
   resultOverlay.querySelector('#glResultTitle').textContent='Game Result';
-  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?(s.aiIdentity||'Local AI'):String(s.turn||''))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small class="gl-result-countdown">Returning to Lobby in 15s</small></div>';
+  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?(s.aiIdentity||'Local AI'):String(s.turn||''))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small class="gl-result-countdown">Returning to Lobby in '+Math.ceil(GL_RESULT_AUTO_LOBBY_DELAY_MS/1000)+'s</small></div>';
   updateCompletedMatchCountdown();
   body.querySelector('.gl-result-close').onclick=()=>resultOverlay.classList.remove('open');
   body.querySelector('.gl-result-back').onclick=returnToLobbyAfterResult;

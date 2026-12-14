@@ -155,3 +155,8 @@ table{table-layout:fixed}table.columns-2 th,table.columns-2 td{width:50%}th,td{t
 @media (max-width: 360px) {
   #overview .actions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
 }
+
+/* Shared definition for the two official Mana Cost keyword badges. */
+.mana-cost-card{grid-column:1/-1}
+.mana-cost-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.mana-cost-badges .keyword-badge{max-width:100%;flex:0 1 auto}

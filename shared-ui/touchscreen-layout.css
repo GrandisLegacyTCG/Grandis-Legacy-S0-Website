@@ -330,8 +330,9 @@ html[data-gl-platform="mobile"] .gl-touch-response-body:has(img:not([hidden])){
   transform:none;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden])){
-  gap:var(--gl-notice-gap);max-width:100%;
+  display:grid;grid-template-columns:var(--gl-notice-art-w) minmax(0,auto) var(--gl-notice-art-w);gap:var(--gl-notice-gap);max-width:100%;
 }
+html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden]))::after{content:"";width:var(--gl-notice-art-w);height:1px;}
 html[data-gl-platform="mobile"] .gl-touch-response-content>img:not([hidden]){
   display:block;position:static;flex:0 0 var(--gl-notice-art-w);width:var(--gl-notice-art-w);height:auto;
   aspect-ratio:5/7;object-fit:contain;border-radius:5px;pointer-events:none;

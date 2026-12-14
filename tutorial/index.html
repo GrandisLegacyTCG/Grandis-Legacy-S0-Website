@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>Tutorial Lobby · Grandis Legacy</title>
-<link rel="icon" type="image/png" sizes="120x120" href="/assets/site/web-s0/favicon.png?v=20261124-shared-v1">
+<link rel="icon" type="image/png" sizes="120x120" href="/assets/site/web-s0/favicon.png?v=home-v30-20261214-web">
 <style>
 @font-face{font-family:Noto;src:url('/assets/fonts/NotoSans-Variable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 :root{
@@ -145,7 +145,8 @@ button{font:inherit}
 .zone.empty:before{content:"";width:var(--gl-deck-face-w);height:var(--gl-deck-face-h);flex:0 0 auto;border:1px dashed rgba(118,149,177,.48);border-radius:5px}
 .zone-label{position:absolute;left:2px;right:2px;bottom:1px;z-index:4;padding:0 2px;border-radius:0;background:transparent;font-size:6.6px;line-height:.90;font-weight:950;text-align:center;white-space:normal;overflow:visible;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
 .count{position:absolute;right:-4px;top:-4px;z-index:5;min-width:20px;height:20px;padding:0 4px;border-radius:999px;display:grid;place-items:center;background:#07131f;border:1px solid var(--gold);color:#ffe16b;font-size:9px;font-weight:900}
-.hero-grid{min-width:0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(7 * var(--gl-field-unit));align-items:center}
+/* F75: retain the standard three-slot track width, render only two centered tracks. */
+.hero-grid{min-width:0;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,calc((100% - 14 * var(--gl-field-unit)) / 3)));justify-content:center;gap:calc(7 * var(--gl-field-unit));align-items:center}
 .opponent-field .hero-grid{align-items:end}.opponent-field>.rail-pair{justify-content:flex-end}
 .player-field .hero-grid{align-items:start}.player-field>.rail-pair{justify-content:flex-start}
 /* v20 opponent-only geometry fix: on short viewports the opponent rail content used
@@ -314,10 +315,10 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 .opponent-field .zone>.count,.opponent-field .opponent-mana-pool>.count{left:-4px;right:auto;top:auto;bottom:-4px}
 </style>
 
-<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=tutorial-s0-v010-shared-assets-20261206">
-<link rel="stylesheet" href="shared-ui/touchscreen-layout.css?v=tutorial-s0-v010-shared-assets-20261206">
-<link rel="stylesheet" href="shared-ui/combat-feedback.css?v=tutorial-s0-v010-shared-assets-20261206">
-<link rel="stylesheet" href="shared-ui/tutorial-guide.css?v=tutorial-s0-v010-shared-assets-20261206">
+<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=tutorial-s0-v012-20261214-centered">
+<link rel="stylesheet" href="shared-ui/touchscreen-layout.css?v=tutorial-s0-v012-20261214-centered">
+<link rel="stylesheet" href="shared-ui/combat-feedback.css?v=tutorial-s0-v012-20261214-centered">
+<link rel="stylesheet" href="shared-ui/tutorial-guide.css?v=tutorial-s0-v012-20261214-dual-guide">
 <script defer src="/assets/js/gl-site-analytics.js?v=20261206-v2"></script>
 </head>
 <body>
@@ -337,7 +338,6 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
         <div class="zone"><img alt=""><span class="count">0</span><span class="zone-label">DISCARD<br>PILE</span></div>
       </div>
       <div class="hero-grid">
-        <div class="hero-lane"><div class="hero-card"></div></div>
         <div class="hero-lane"><div class="hero-card"></div></div>
         <div class="hero-lane"><div class="hero-card"></div></div>
       </div>
@@ -377,7 +377,6 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
       <div class="hero-grid">
         <div class="hero-lane"><div class="hero-card"></div></div>
         <div class="hero-lane"><div class="hero-card"></div></div>
-        <div class="hero-lane"><div class="hero-card"></div></div>
       </div>
       <div class="rail-pair player-right-rail">
         <div class="zone"><img alt=""><span class="count">0</span><span class="zone-label">DISCARD<br>PILE</span></div>
@@ -411,7 +410,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     <section class="history-panel" id="historyPanel" aria-hidden="true"><div class="history-head"><h3>Full Card History</h3><button class="history-close" id="historyClose" type="button">Close</button></div><div class="history-grid"></div></section>
   </aside>
 </div>
-<script src="shared-ui/platform.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
+<script src="shared-ui/platform.js?v=tutorial-s0-v012-20261214-centered"></script>
 <script id="gl-responsive-stage-js">
 (() => {
   const REF_W=1600, REF_H=747;
@@ -567,27 +566,25 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     <div id="glAnimationLayer"></div>
   </div>
   <script>window.GL_APP_MODE="LOCAL_AI";window.GL_SITE_CONTEXT="website";</script>
-  <script src="engine/shared-ui/battlefield-ui.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="engine/js/static-data.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="engine/js/runtime-authority.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="engine/shared-app/active-starters.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
+  <script src="engine/shared-ui/battlefield-ui.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="engine/js/static-data.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="engine/js/runtime-authority.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="engine/shared-app/active-starters.js?v=tutorial-s0-v012-20261214-centered"></script>
   
   
-  <script src="/shared-app/rc45-card-thumbnails.js?v=rc47-20261209-web"></script>
-  <script src="shared-app/rc45-card-art-loader.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="shared-app/db158-card-review.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="runtime/season0-generated/rc44-card-review-current.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
+  <script src="/shared-app/rc45-card-thumbnails.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-app/rc45-card-art-loader.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-app/db158-card-review.js?v=tutorial-s0-v012-20261214-centered"></script>
   
-  <script src="engine/shared-app/app.bundle.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="runtime/adapters/authority-adapter.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="runtime/adapters/local-ai-adapter.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="shared-ui/mobile-preview-hold.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="shared-app/app-runtime.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="shared-ui/touch-hand-drag.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="shared-ui/mobile-card-list-scroll.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
-  <script src="shared-ui/mobile-landscape-lobby.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
+  <script src="engine/shared-app/app.bundle.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="runtime/adapters/authority-adapter.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="runtime/adapters/local-ai-adapter.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-ui/mobile-preview-hold.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-app/app-runtime.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-ui/touch-hand-drag.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-ui/mobile-card-list-scroll.js?v=tutorial-s0-v012-20261214-centered"></script>
+  <script src="shared-ui/mobile-landscape-lobby.js?v=tutorial-s0-v012-20261214-centered"></script>
 
-<script src="shared-app/tutorial-guide.js?v=tutorial-s0-v010-shared-assets-20261206"></script>
+<script src="shared-app/tutorial-guide.js?v=tutorial-s0-v012-20261214-dual-guide"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Grandis Legacy Season 0 — Card Review: keyword/status explanations from
-   official Player Rulebook v3.3 EN (2026-11-14), pages 13–14.
+   official Player Rulebook v3.8 EN (2026-12-14), pages 10, 16–17.
    Printed card RULES footer descriptions remain sourced from approved artwork.
-   MANA COST +1/+2 are printed card-specific labels, not Rulebook keywords.
+   MANA COST +1/+2 are Rulebook keywords.
    For Mana terminology: Mana cards = physical cards taken/drawn/moved;
    Mana Shards = those cards when spent/removed as resources; Mana = value.
    Printed card text is not automatically rewritten to match these explanations.
@@ -16,40 +16,22 @@
   'DODGE':'The Hero avoids the Attack.',
   'BUFF':"Using this Skill or Event does not change the Hero's Ready or Exhausted state.",
   'CONDITION':'The card can only be used when the condition stated on the card is met.',
-  'REACTION':'May be used as a Response outside the Battle Phase when its stated trigger occurs.',
+  'REACTION':'May be used as a Response when its trigger occurs, in any Phase.',
   'HEAL':'Restores HP as stated on the card.',
   'REVIVE':'Return the Legacy Card to the Legacy Deck. The Hero regains HP as stated on the Revive Card.',
   'INVINCIBLE':'The Hero cannot take damage from an opponent or receive new Status from an opponent. Existing Status remains active.',
   'ALL OPPONENTS':'Affects all opposing active Heroes, ignoring normal Area of Attack.',
   'REFLECT':'When this Hero is hit by an Attack, deal damage to the attacker as stated on the card.',
-  'MANA BURN':"Remove as many Mana Shards as possible from your opponent's Mana Pool, up to the number stated on the card.",
-  'MANA STEAL':"Remove as many Mana Shards as possible from your opponent's Mana Pool, up to the number stated on the card. Then take as many Mana cards as possible from your Mana Deck into your Mana Pool, up to the number removed.",
+  'MANA BURN':"Your opponent discards the stated number of Mana Shards. Any missing Shards become Mana Debt, reducing their future Draw Phase Mana Regen until paid.",
+  'MANA STEAL':"Your opponent discards the stated number of Mana Shards, and you gain that number of Mana Shards from your Mana Deck, up to available shards. Missing removals become Mana Debt.",
   'MANA COST +1':'The required Mana is 1 higher than the printed Mana Cost.',
   'MANA COST +2':'The required Mana is 2 higher than the printed Mana Cost.'
  });
  // These 18 RULES bands are present on the printed Main Deck artwork,
  // separate from card effects and from the Legacy artwork RULES already in data-s0.
  // Explicitly transcribed, not synthesized from class names or old Shard terminology.
- const PRINTED_FOOTER_RULES=Object.freeze({
-  'S0-ARC-018':'Only Fenrir can use this card or tribute it with a Green Mana Shard for EXP.',
-  'S0-ARC-019':'Only Sylvan can use this card or tribute it with a Green Mana Shard for EXP.',
-  'S0-ARC-025':'Only Alden can use this card or tribute it with a Green Mana Shard for EXP.',
-  'S0-CLE-018':'Only Elara can use this card or tribute it with a White Mana Shard for EXP.',
-  'S0-CLE-019':'Only Thrain can use this card or tribute it with a White Mana Shard for EXP.',
-  'S0-CLE-025':'Only Aurex can use this card or tribute it with a White Mana Shard for EXP.',
-  'S0-MAG-018':'Only Vaelis can use this card or tribute it with a Blue Mana Shard for EXP.',
-  'S0-MAG-019':'Only Aldric can use this card or tribute it with a Blue Mana Shard for EXP.',
-  'S0-MAG-025':'Only Lucien can use this card or tribute it with a Blue Mana Shard for EXP.',
-  'S0-THF-018':'Only Finnian can use this card or tribute it with a Yellow Mana Shard for EXP.',
-  'S0-THF-019':'Only Akra can use this card or tribute it with a Yellow Mana Shard for EXP.',
-  'S0-WAR-018':'Only Draxen can use this card or tribute it with a Red Mana Shard for EXP.',
-  'S0-WAR-019':'Only Garrick can use this card or tribute it with a Red Mana Shard for EXP.',
-  'S0-CLE-031':'Only Melody can use this card or tribute it with a White Mana Shard for EXP.',
-  'S0-MAG-031':'Only Bromir can use this card or tribute it with a Blue Mana Shard for EXP.',
-  'S0-EVT-001':'You can only have 1 of this card in your deck.',
-  'S0-EVT-003':'You can only have 1 of this card in your deck.',
-  'S0-EVT-008':'You can only have 1 of this card in your deck.'
- });
+ // Printed rules are read directly from the active card registry.
+ const PRINTED_FOOTER_RULES=Object.freeze({});
 // The four Item cards with a *separate printed numeric badge* on R3.6 artwork.
 // Display magnitudes as Skill BLOCK/HEALING DONE do (card art retains +/- signs).
 // Do not turn effect-text numbers (duration, draw, temporary buffs) into metrics.
@@ -85,7 +67,7 @@ function applyItemPrintedMetric(card,rootNode){
   'Freeze':'Prevents the affected Hero from using DODGE or swapping positions.',
   'Poison':"Deals 10 damage to the affected Hero during that Hero's owner's End Phase.",
   'Sleep':'Prevents the affected Hero from using Skill or Event Cards, except Skills with DODGE. Ends when the affected Hero is hit by another Attack.',
-  'Stun':'Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits, using BLOCK or DODGE, or swapping positions. Also prevents it from initiating other active effects.'
+  'Stun':'Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits or Class Abilities, using BLOCK or DODGE, or swapping positions.'
  });
  const STATUS_COLORS=Object.freeze({Bleed:'#e46b6b',Burn:'#f6a24b',Freeze:'#79d7f6',Poison:'#a5d65a',Sleep:'#b895ee',Stun:'#f2d72e'});
  const STATUS_NAME_PATTERN=/\b(Bleed|Burn|Freeze|Poison|Sleep|Stun)\b/g;
@@ -233,7 +215,7 @@ function applyItemPrintedMetric(card,rootNode){
   if(allKeywords.size)rootNode.append(renderExplanation([...allKeywords]));
  }
  function syncPrintedFooterRules(card,rootNode){
-  const rule=PRINTED_FOOTER_RULES[card?.id];
+  const rule=card?.printedRules;
   if(!rule)return;
   if(card.family==='Skill'&&card.ultimate?.isUltimate){
    let panel=rootNode.querySelector('.review-ultimate-rules');

@@ -9,7 +9,7 @@
   function available(card, progressions, catalog) {
     if (!card || !Array.isArray(progressions) || progressions.length === 0) return false;
     if (!['Skill', 'Item', 'Event'].includes(card.family)) return false;
-    const bases = new Set(progressions.map(p => norm(p.baseClass)));
+    const bases = new Set(progressions.flatMap(p => [p.baseClass,...(p.classLineage || [])]).map(norm));
     if (Array.isArray(card.requiredBaseClasses) && card.requiredBaseClasses.length &&
         !card.requiredBaseClasses.some(name => bases.has(norm(name)))) return false;
     // Neutral Event/Item cards are available unless they carry an explicit restriction.
@@ -18,10 +18,10 @@
     if (!record?.eligible_rows?.length) return false; // No verified skill access: do not guess.
     const heroesById = new Map((catalog.cards || []).filter(c => c.family === 'Hero').map(c => [c.card_id, c]));
     const ownerRule = card.ultimate?.isUltimate ?
-      /^Only\s+([^ ]+)\s+can\s+use\b/i.exec(card.ultimate.owner || record.ultimate_restriction || '') : null;
+      (card.ultimate.ownerName || record.ultimate_owner || card.ultimate.owner) : null;
     if (card.ultimate?.isUltimate && !ownerRule) return false;
     return progressions.some(progression => {
-      if (ownerRule && norm(progression.name).split(/\s+/)[0] !== norm(ownerRule[1])) return false;
+      if (ownerRule && norm(progression.name).split(/\s+/)[0] !== norm(ownerRule)) return false;
       return (progression.cardIds || []).some(id => {
         const hero = heroesById.get(id);
         if (!hero) return false;

@@ -1,6 +1,6 @@
 /* Mirrors OSA season0-legality.cjs; deck-construction only. */
 'use strict';
-/* Player Rulebook v3.4 deck-construction validator for S0 draft decks.
+/* Player Rulebook v3.8 deck-construction validator for S0 draft decks.
    Separates explicitly codified deck rules from voluntary 'starter_safe' usability policy. */
 const build=()=>window.GL_S0_CATALOG;
 const classes={WAR:'Warrior',CLE:'Cleric',MAG:'Mage',THF:'Thief',ARC:'Archer'};
@@ -32,11 +32,11 @@ function validateDeck(deck,catalog=build(),options={}){
   if(qty>cap)err(`${id} exceeds ${cap}-copy limit (${qty})`);
   if(c.is_ultimate){
    ultimateCount+=qty;
-   const owner=/^Only\s+([^ ]+)\s+can\s+use\b/i.exec(c.ultimate_restriction||'')?.[1]?.toLowerCase();
-   if(owner)ultimateOwners.set(owner,(ultimateOwners.get(owner)||0)+qty);
+   const owner=norm(c.ultimate_owner);
+   if(owner)ultimateOwners.set(owner,(ultimateOwners.get(owner)||0)+qty);else err(`${id} has no Ultimate owner metadata`);
   }
  }
- // Rulebook v3.4 p.5: no more than one Ultimate per Hero or three Ultimates total.
+ // Rulebook v3.8 p.5: no more than one Ultimate per Hero or three Ultimates total.
  if(ultimateCount>3)err(`Main Deck may contain at most 3 Ultimate Cards, got ${ultimateCount}`);
  for(const [owner,qty] of ultimateOwners){
   if(qty>1)err(`Main Deck may contain at most 1 Ultimate for Hero ${owner}, got ${qty}`);
@@ -73,7 +73,7 @@ function validateDeck(deck,catalog=build(),options={}){
   }else err(`Invalid Shard kind: ${kind}`);
  }
  if(shTotal!==12)err(`Mana Deck must have exactly 12 Mana Shards, got ${shTotal}`);
- // Rulebook v3.4, p.6: a Mana Deck can contain any color, at most
+ // Rulebook v3.8, p.5: a Mana Deck can contain any color, at most
  // one Shard of each color, with Regular Mana Shards filling the other slots.
  // Do not force colors from selected Ultimate Skills or selected Heroes here.
  // Hero-derived colors are the Deck Builder's automatic composition policy.
@@ -88,10 +88,10 @@ function validateDeck(deck,catalog=build(),options={}){
  for(const [id,qty] of qmap){const c=all.get(id);if(!c||c.family!=='Skill')continue;
   const candidates=chosenHeroes.filter(h=>usableBy(h)(c));
   if(!candidates.length){const message=`${id} has no eligible Hero user in selected progressions`;if(strict)err(message);else warn(message);}
-  if(c.is_ultimate){const required=/^Only\s+([^ ]+)\s+can\s+use\b/i.exec(c.ultimate_restriction||'');
+  if(c.is_ultimate){const required=c.ultimate_owner;
    if(!required){warn(`${id} owner text needs manual verification: ${c.ultimate_restriction}`);continue;}
-   const matching=candidates.some(h=>norm(h.name).startsWith(norm(required[1])+' '));
-   if(!matching){const message=`${id} requires Ultimate owner ${required[1]} among selected Hero progressions`;
+   const matching=candidates.some(h=>norm(h.name).startsWith(norm(required)+' '));
+   if(!matching){const message=`${id} requires Ultimate owner ${required} among selected Hero progressions`;
     if(strict)err(message);else warn(message);}
   }
  }

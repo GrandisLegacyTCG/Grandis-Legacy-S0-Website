@@ -55,7 +55,7 @@ function readyToShow(image){
   image.draggable=false;image.decoding='async';
   image.fetchPriority=i===0&&r===0?'high':'low';
   image.alt=`${c.hero} — ${rankNames[i][r]}, Rank ${['I','II','III'][r]}`;
-  image.src=i===0&&r===0?card.dataset.fullSrc:`card-art/S0-${c.group}-H${String(c.start+r).padStart(3,'0')}.webp?v=gl-s0-r40-r41-r3-20261209`;
+  image.src=i===0&&r===0?card.dataset.fullSrc:`card-art/S0-${c.group}-H${String(c.start+r).padStart(3,'0')}.webp?v=artwork-v2-20261214`;
   return image;
  }
  const images=classes.map((c,i)=>rankNames[i].map((_,r)=>{
@@ -332,7 +332,7 @@ function initHeroRotation(front) {
     const frontFacing = Math.abs(tilt) <= 90;
     const oblique = Math.min(90, Math.hypot(horizontal, vertical));
     const reflected = Math.max(0, Math.sin(2 * oblique * Math.PI / 180));
-    const strength = frontFacing ? .17 + .22 * reflected + (pose ? .08 : 0) : 0;
+    const strength = frontFacing ? .035 + .13 * reflected + (pose ? .025 : 0) : 0;
     const x = pose ? 50 + pose.nx * (poseKind === 'mouse' ? 43 : 35) +
       (poseKind === 'mouse' ? 0 : clamp(tilt, -90, 90) * .15) : 50 + clamp(tilt, -90, 90) * .48;
     const y = pose ? 50 + pose.ny * 43 : 100 - x;

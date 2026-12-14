@@ -15,7 +15,7 @@
       const id=MANA_IDS[color];
       return {id,name:color==='Regular'?'Regular Mana Shard':`${color} Mana Shard`,
         short:color==='Regular'?'REGULAR MANA':`${entry.class_name.toUpperCase()} · SPECIAL`,
-        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=gl-s0-r40-r41-r3-20261209`,color};
+        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=gl-s0-v20-20261214`,color};
     }).filter(Boolean);
   }
   function stack(card,qty,opts={}){

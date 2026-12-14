@@ -1,4 +1,4 @@
-/* Tutorial v0.10. F56 Instructor-first, delayed Strategic Advisor. Observes public presentation and the player's own Hand.
+/* Tutorial v0.12. F56 Instructor-first, delayed Strategic Advisor. Observes public presentation and the player's own Hand.
  * No action synthesis, event cancellation, lesson gate, AI pause or state mutation. */
 (()=>{'use strict';
  const E=()=>window.GL_GAME_ENGINE,U=()=>window.GL_GAME_UI,touch=()=>window.GL_PLATFORM?.isTouch?.()===true;
@@ -9,6 +9,7 @@
  const lessonDuration=text=>Math.max(6500,Math.min(16000,1800+String(text||'').length*65));
  const firstTurn='You go first! You skip your first Draw and cannot Attack this turn. Mana Regen still applies.';
  const keywordTips={MELEE:'MELEE can only target the directly opposite Active Hero.',RANGE:'RANGE allows attacks outside normal Area of Attack. MELEE takes priority.',PIERCING:'PIERCING attacks cannot be Blocked.','SURE HIT':'SURE HIT attacks cannot be Dodged.',BLOCK:'BLOCK reduces incoming Attack damage by the stated amount.',DODGE:'DODGE avoids an Attack.',BUFF:'BUFF Skills and Events do not change their user’s Ready or Exhausted state.',CONDITION:'CONDITION requirements must be met before activation.',REACTION:'REACTION can be used when its trigger occurs, in any Phase.',HEAL:'HEAL restores HP up to Max HP. Bleed prevents Healing.',REVIVE:'REVIVE restores a defeated Hero as stated on the card.',INVINCIBLE:'INVINCIBLE prevents opposing damage and new opposing Status. Existing Status remains active.','ALL OPPONENTS':'ALL OPPONENTS affects all opposing Active Heroes, regardless of Area of Attack.',REFLECT:'REFLECT deals the stated damage back to the attacker when this Hero is hit.','MANA BURN':'MANA BURN removes opposing Mana Shards. Missing shards become Mana Debt.','MANA STEAL':'MANA STEAL removes opposing Mana Shards and gains the printed number from your Mana Deck. Missing opposing shards become Mana Debt.'};
+ keywordTips['MANA COST +1']='Increase the card Mana Cost by 1.';keywordTips['MANA COST +2']='Increase the card Mana Cost by 2.';
  const typeTips={Skill:'Skills require a Hero with the matching Class and Rank. They can also be Tributed during Reform.',Item:'Items provide recovery, protection or utility and do not Exhaust their user by default.',Event:'Events affect the battle; a normal Event needs an eligible Active Hero.'};
  const subtypeTips={'Physical Attack':'Physical Attack Skills deal Physical damage in Battle.','Magical Attack':'Magical Attack Skills deal Magical damage in Battle.','Area Attack':'Area Attacks automatically target all opposing Active Heroes in the user’s Area of Attack.','Casting Attack':'Casting locks a position, not a Hero, and releases later. Moving or Stun cancels it.',Defense:'Defense Skills can be used during Response and do not Exhaust their user.',Tactical:'Tactical Skills are normally used during Deploy.',Support:'Support Skills are normally used during Deploy or Reform.',Consumable:'Consumable Items resolve once, such as Healing or resource gain.',Utility:'Utility Items perform special effects as printed on the card.',Protection:'Protection Items are normally used during Response.',Buff:'Buff Items are Deploy-only and may remain as Attachments.','Normal Event':'Normal Events normally Exhaust an eligible Hero after costs.','Special Event':'Special Events have a one-copy limit and follow their printed requirements.'};
  const statusTips={Bleed:'Bleed prevents Healing and deals no damage.',Burn:'Burn increases incoming damage from Attacks, Cards or Abilities by 10.',Freeze:'Freeze prevents DODGE and position swaps.',Poison:'Poison deals 10 damage during the Hero owner’s End Phase.',Sleep:'Sleep prevents Skills and Events except Skills with DODGE; another Attack that hits wakes the Hero.',Stun:'Stun prevents Skills, Events, Racial Traits, Class Abilities, BLOCK, DODGE and swaps.'};
@@ -17,10 +18,10 @@
  let touchStart=null,layoutKey='',dockMemo=null,hoverSince=0,hoverRevision='',actionDockUntil=0,actionDockPhase='',actionDock=false;const observedCards=new Set(),observedEvents=new Set();
  function reset(){phaseClockKey='';phaseEnteredAt=0;actionDockUntil=0;actionDockPhase='';actionDock=false;hoverSince=0;hoverRevision='';popup=null;adviceCache.clear();adviceSignature='';strategy=null;lessonBreakUntil=0;defenseKey='';defenseText='';seen.clear();observedCards.clear();observedEvents.clear();queue=[];active=null;activeUntil=0;context=null;contextUntil=0;lastPhase='';lastResponse='';hoverKey='';hoverPoint=null;clearTimeout(hoverTimer);renderedText='';layoutKey='';dockMemo=null;}
  function mount(){if(portal?.isConnected)return true;portal=document.createElement('div');portal.className='gl-tutorial-portal';portal.hidden=true;
-   portrait=document.createElement('img');portrait.className='gl-tutorial-portrait';portrait.src='assets/tutorial/general-arvon.webp';portrait.alt='General Arvon';portrait.draggable=false;
+   portrait=document.createElement('img');portrait.className='gl-tutorial-portrait';portrait.src='assets/tutorial/draxen-warrior.webp';portrait.alt='Draxen Blacksand';portrait.draggable=false;
    guide=document.createElement('aside');guide.className='gl-tutorial-guide';guide.setAttribute('aria-label','Optional tutorial guide');
    const bubble=document.createElement('div');bubble.className='gl-tutorial-speech';bubble.setAttribute('role','status');bubble.setAttribute('aria-live','polite');
-   const title=document.createElement('strong');title.textContent='General Arvon';copy=document.createElement('p');copy.className='gl-tutorial-copy';bubble.append(title,copy);
+   const title=document.createElement('strong');title.textContent='DRAXEN · FIELD GUIDE';copy=document.createElement('p');copy.className='gl-tutorial-copy';bubble.append(title,copy);
    toggle=document.createElement('button');toggle.type='button';toggle.className='gl-tutorial-toggle';toggle.textContent='HIDE';toggle.setAttribute('aria-label','Hide tutorial guide');toggle.addEventListener('click',()=>{enabled=!enabled;clearHover();hoverPoint=null;guide.classList.toggle('is-off',!enabled);toggle.textContent=enabled?'HIDE':'GUIDE';toggle.setAttribute('aria-label',enabled?'Hide tutorial guide':'Show tutorial guide');if(enabled&&!active)active={text:phaseTips[state()?.phase]||'Defeat both opposing Heroes at your own pace.',priority:0};updateDisplay();layout();});
    guide.append(bubble,toggle);portal.append(portrait,guide);document.body.append(portal);return true;
  }
@@ -54,7 +55,7 @@
      case 'legacy_card_choice':return 'Choose the card(s) for the Legacy Ability. Consider what your remaining Hero can use.';
      case 'scouting_exp_selection':return 'Choose a normal opposing EXP Skill to discard. Ultimate EXP cannot be selected.';
      case 'saint_purify_choice':case 'status_removal_choice':return 'Choose which negative Status to remove. Consider which effect is most dangerous now.';
-     case 'draw_replacement_choice':return 'Keep the drawn card or shuffle it back and redraw. Think about your current Hand and upcoming actions.';
+     case 'draw_replacement_choice':return 'Keep the drawn card or put it at the bottom of the Main Deck and redraw. Think about your current Hand and upcoming actions.';
      case 's0_bard_draw_choice':return 'You may replace cards in Hand by discarding and drawing. Keep cards that fit your next moves.';
      case 'racial_stoneblood':return 'You may spend a Racial Token to prevent this Hero’s Defeat. Consider whether to save the Hero now.';
      case 'racial_target_selection':case 'hero_ability_target_selection':return 'Choose a legal target for this Ability. Consider its effect before confirming.';
@@ -77,7 +78,7 @@
    const center=qs('.gl-center-choice-stage.open'),framed=qs('.gl-vsai-choice-overlay.open');
    let text='',kind='';
    if(own&&p.type!=='response_window'){kind=p.type;text=pendingTip(p,s);}
-   if(!text&&qs('.gl-phone-ability-overlay.open')){kind='ability-confirm';text='Review this Ability and its cost. Activate it only if it helps your current plan.';}
+   if(!text&&qs('.gl-phone-ability-overlay.open')){kind='ability-confirm';text=/RELEASE RUNEFORGED BURST/i.test(qs('.gl-phone-ability-overlay.open h2')?.textContent||'')?'Release Runeforged Burst now for the displayed damage, or keep Casting. No extra Mana payment is needed.':'Review this Ability and its cost. Activate it only if it helps your current plan.';}
    if(!text&&framed){const title=qs('.gl-choice-title',framed)?.textContent||'';kind='inspect:'+title;
      if(/legacy deck/i.test(title))text='Your Legacy Deck contains Hero progression and Legacy Cards. Tribute Skills to gain EXP and Rank Up your Heroes.';
      else if(/discard/i.test(title))text='The Discard Pile contains used and discarded cards. Some effects can recover eligible cards from it.';
@@ -252,7 +253,7 @@
  function obstacles(g){
    const obs=[];const add=(r,pad=5)=>{const a={left:Math.max(0,r.left-pad),top:Math.max(0,r.top-pad),right:Math.min(g.w,r.right+pad),bottom:Math.min(g.h,r.bottom+pad)};if(width(a)>1&&height(a)>1)obs.push(a);};
    // Only the history (Card Played) portion of the visible Sidebar is available.
-   qa('.active-card-pane,.sidebar > .sidebox:first-child,.sidebar .bottom-actions,.sidebar #battleLogBtn').filter(visible).forEach(e=>add(g.local(e),7));
+   qa('.active-card-pane,.sidebar > .sidebox:first-child,.sidebar .bottom-actions,.sidebar #battleLogBtn,.sidebar #fullHistoryBtn').filter(visible).forEach(e=>add(g.local(e),7));
    qa(framedContent).filter(visible).forEach(e=>add(g.local(e),7));
    qa(framelessContent).filter(visible).forEach(e=>{
      if(e.matches('.gl-center-choice-title,.gl-center-choice-helper')){const range=document.createRange();range.selectNodeContents(e);[...range.getClientRects()].forEach(r=>add(rectIn(g,r),6));}
@@ -279,71 +280,100 @@
      for(const r of sorted){if(regions.some(a=>r.left>=a.left-.1&&r.top>=a.top-.1&&r.right<=a.right+.1&&r.bottom<=a.bottom+.1))continue;regions.push(r);if(regions.length>=96)break;}
    }return regions;
  }
- function layout(){if(!inMatch||!portal||portal.hidden)return;const g=geometry(),lane=qs('.opponent-field .gl-tutorial-guide-slot');if(!g||!lane)return;
-   const a=g.local(lane),w=width(a),h=height(a);if(w<=0||h<=0)return;
-   const sidebarOpen=!!qs('.app.gl-phone-sidebar-open'),obs=popup||actionDock||sidebarOpen?obstacles(g):[],dockContext=[actionDock?'action':popup?.kind||'battlefield',sidebarOpen,g.w,g.h,Math.round(a.left),Math.round(a.top),Math.round(a.right),Math.round(a.bottom),enabled].join('|');
-   if(dockMemo?.context!==dockContext)dockMemo=null;
-   const key=[...Object.values(a).map(n=>Math.round(n*10)),g.w,g.h,g.matrix.toString(),enabled,renderedText,document.documentElement.dataset.glFormFactor,popup?.kind||'',...obs.flatMap(r=>Object.values(r).map(n=>Math.round(n)))].join('|');
-   if(layoutKey===key)return;layoutKey=key;
+ // F74 correction: Story v0.42 presentation only. Actual Hero speech on the
+ // field, transparent portrait + gold heading outside it. No story logic.
+ function layout(){
+   if(!inMatch||!portal||portal.hidden)return;
+   const g=geometry();if(!g)return;
+   const s=state(),heroId=h=>String(h?.legacy_mode?(h?.defeated_hero_snapshot?.card_id||h?.original_hero_card_id||''):(h?.card_id||''));
+   const entry=Object.entries(s?.playerHeroes||{}).find(([l,h])=>/^S0-WAR-H00[123]$/.test(heroId(h)));
+   const rank=entry?Number(String(heroId(entry[1])).slice(-1)):1;
+   // Story contains Warrior and Gladiator cutouts only. Use the latter for III.
+   const src='assets/tutorial/draxen-'+(rank>=2?'gladiator':'warrior')+'.webp';if(portrait.getAttribute('src')!==src)portrait.src=src;
+   const lane=entry&&qs('.player-field .hero-lane[data-lane="'+entry[0]+'"]');
+   const hero=lane&&qs('.hero-card',lane),anchor=hero&&visible(hero)?g.local(hero):null;
+   const sidebarOpen=!!qs('.app.gl-phone-sidebar-open'),outside=sidebarOpen||qa(modalSelector).some(visible)||!anchor;
+   const obs=obstacles(g),add=(el,pad=4)=>{if(!visible(el))return;const r=g.local(el);obs.push({left:r.left-pad,right:r.right+pad,top:r.top-pad,bottom:r.bottom+pad});};
+   qa('.gl-turn-banner.show,.gl-counter-banner.show,.gl-counter-chain-banner.show,.gl-turn-announcement').forEach(e=>add(e,7));
+   if(!outside){
+     qa('.hero-card,.attachment-card,.gl-hp-overlay,.gl-exp-overlay,.gl-hero-exp-indicator,.gl-status-stack,.gl-hero-actions,.hero-actions,.hero-lane button,.hand-card,.phase,.zone,.mana-pool,.opponent-mana-pool,.gl-active-card-stage,.gl-touch-response-panel,.gl-combat-card,.gl-notification-banner,.gl-legacy-under-hero').forEach(e=>add(e,4));
+   }
+   const contextKey=[outside?'popup':'field',popup?.kind||'',sidebarOpen,entry?.[0]||'',g.w,g.h,rank,enabled].join('|');
+   if(dockMemo?.context!==contextKey)dockMemo=null;
+   const key=[contextKey,renderedText,g.matrix.toString(),...(anchor?Object.values(anchor):[]),...obs.flatMap(r=>Object.values(r).map(Math.round))].join('|');if(layoutKey===key)return;layoutKey=key;
    portal.style.width=g.w+'px';portal.style.height=g.h+'px';portal.style.transform=g.matrix.toString();
-   const phone=document.documentElement.dataset.glFormFactor==='phone',pad=Math.max(4,Math.min(8,w*.018)),gap=Math.max(3,pad*.6);
-   const prW=Math.min((w-pad*2)*(phone?.24:.32),(h-pad*2)*.78);
-   const normal={left:a.left+pad,top:a.top+pad,right:a.right-pad,bottom:a.bottom-pad};
-   portrait.hidden=!enabled;guide.hidden=false;guide.dataset.dock='arvon';portal.dataset.layout=popup||actionDock||sidebarOpen?'popup':'battlefield';
-   guide.style.removeProperty('height');guide.style.removeProperty('max-height');guide.style.removeProperty('--gl-guide-fit-font');guide.style.removeProperty('--gl-guide-fit-title');
-   const speech=qs('.gl-tutorial-speech',guide);
+   guide.hidden=false;portrait.hidden=true;guide.dataset.mode=outside?'portrait':'speech';guide.dataset.tail='none';portal.dataset.layout=outside?'popup':'field';
+   guide.style.removeProperty('height');guide.style.removeProperty('max-height');guide.style.removeProperty('--gl-guide-fit-font');
+   const speech=qs('.gl-tutorial-speech',guide),phone=document.documentElement.dataset.glFormFactor==='phone';
+   const base=phone?26:Math.max(15,Math.min(18,g.w/85)),minimum=phone?17:12;
+   const centerX=anchor?(anchor.left+anchor.right)/2:g.w*.25,centerY=anchor?(anchor.top+anchor.bottom)/2:g.h*.28;
+   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+   const regions=freeRegions(g,obs);
    if(!enabled){
-     if(!popup&&!actionDock){guide.style.height=h+'px';place(guide,a);return;}
-     const free=freeRegions(g,obs).filter(r=>width(r)>=toggle.offsetWidth+8&&height(r)>=toggle.offsetHeight+8);const r=free.find(r=>!obs.some(b=>intersects(a,b))&&width(r)>=w&&height(r)>=h)||free[0];
-     if(r){guide.style.height=Math.min(height(r),toggle.offsetHeight+8)+'px';place(guide,{left:r.left,top:r.top,right:r.left+toggle.offsetWidth+8,bottom:r.top+toggle.offsetHeight+8});}else guide.hidden=true;return;
+     const w=toggle.offsetWidth+6,h=toggle.offsetHeight+6;const free=regions.filter(r=>width(r)>=w&&height(r)>=h).sort((a,b)=>Math.hypot(a.left-centerX,a.top-centerY)-Math.hypot(b.left-centerX,b.top-centerY));
+     if(free[0]){const a=free[0];guide.style.height=h+'px';place(guide,{left:a.left,top:a.top,right:a.left+w,bottom:a.top+h});}else guide.hidden=true;return;
    }
-   function fit(area,portraitWidth,bodyWidth,minScale=1){
-     const aw=width(area),ah=height(area);if(aw<=0||ah<=0||bodyWidth<45)return false;
-     const gx=area.right-portraitWidth-gap-bodyWidth,gy=area.top,pr={left:area.right-portraitWidth,top:gy,right:area.right,bottom:gy+portraitWidth*499/502};
-     if(gx<area.left-.5||height(pr)>ah+.5)return false;
-     guide.style.width=bodyWidth+'px';guide.style.setProperty('--gl-guide-title-reserve',(toggle.offsetWidth+9)+'px');guide.style.removeProperty('--gl-guide-fit-font');guide.style.removeProperty('--gl-guide-fit-title');
-     const base=parseFloat(getComputedStyle(speech).fontSize)||15,titleBase=parseFloat(getComputedStyle(qs('strong',speech)).fontSize)||14;
-     if(guide.offsetHeight>ah||copy.scrollWidth>copy.clientWidth+1){for(let f=base-1;f>=Math.max(11,base*minScale);f--){guide.style.setProperty('--gl-guide-fit-font',f+'px');guide.style.setProperty('--gl-guide-fit-title',Math.max(11,titleBase-(base-f))+'px');if(guide.offsetHeight<=ah&&copy.scrollWidth<=copy.clientWidth+1)break;}}
-     const gh=guide.offsetHeight,gr={left:gx,top:gy,right:gx+bodyWidth,bottom:gy+gh};
-     if(gh>ah+.5||copy.scrollWidth>copy.clientWidth+1||obs.some(b=>intersects(gr,b)||intersects(pr,b)))return false;
-     place(portrait,pr);place(guide,gr);dockMemo={context:dockContext,area:{...area},pw:portraitWidth,bw:bodyWidth,minScale};return true;
+   function measure(w,f){guide.style.width=w+'px';guide.style.setProperty('--gl-guide-fit-font',f+'px');return guide.offsetHeight;}
+   function valid(r){return r.left>=0&&r.top>=0&&r.right<=g.w+.5&&r.bottom<=g.h+.5&&!obs.some(o=>intersects(r,o));}
+   if(!outside){
+     const grid=lane.closest('.hero-grid'),gr=g.local(grid),lanes=qa('.hero-lane',grid).filter(visible).map(e=>g.local(e)).sort((a,b)=>a.left-b.left),lr=g.local(lane);
+     const prefer=centerX<(gr.left+gr.right)/2?'left':'right';
+     const maxW=phone?420:350,tail=14;
+     const strictObs=obs.concat(qa('.hero-lane').filter(visible).map(e=>g.local(e)));
+     // Start with the actual empty side margin of the speaker's own row.
+     const margins={left:{left:gr.left+3,right:lanes[0].left-5,top:lr.top,bottom:lr.bottom},right:{left:lanes.at(-1).right+5,right:gr.right-3,top:lr.top,bottom:lr.bottom}};
+     const ordered=[prefer,prefer==='left'?'right':'left'];
+     function fitField(area,side,limit){
+       const horizontal=side==='left'||side==='right';
+       const aw=width(area),ah=height(area),w=Math.min(maxW,aw-(horizontal?tail:0));if(w<(phone?150:105)||ah<40)return false;
+       guide.dataset.tail=side==='left'?'right':side==='right'?'left':side==='above'?'down':'up';
+       for(let f=base;f>=minimum;f-=1){
+         const h=measure(w,f);if(h>ah-(horizontal?0:tail))continue;
+         let x,y;
+         if(horizontal){x=side==='left'?area.right-tail-w:area.left+tail;y=clamp(centerY-h/2,area.top,area.bottom-h);}
+         else{x=clamp(centerX-w/2,area.left,area.right-w);y=side==='above'?area.bottom-tail-h:area.top+tail;}
+         // The tail must be on the actual card's axis, not pointing to a different Hero.
+         const speechH=speech.offsetHeight;
+         const offset=horizontal?clamp(centerY-y,12,Math.max(12,speechH-12)):clamp(centerX-x,14,w-14);
+         const aim=horizontal?y+offset:x+offset;
+         if(horizontal?(aim<anchor.top||aim>anchor.bottom):(aim<anchor.left||aim>anchor.right))continue;
+         const r={left:x,top:y,right:x+w,bottom:y+h};if(!valid(r)||limit?.some(o=>intersects(r,o)))continue;
+         guide.style.setProperty('--gl-guide-tail-offset',offset+'px');place(guide,r);portal.dataset.layout='field-'+side;return true;
+       }return false;
+     }
+     // Opposite margin only if the speaker is actually adjacent to it; never
+     // point across the other Hero. If tight, use vacant space closer to card.
+     if(fitField(margins[prefer],prefer,strictObs))return;
+     const near=regions.filter(r=>r.top<anchor.bottom&&r.bottom>anchor.top).map(r=>({...r,left:Math.max(r.left,gr.left+3),right:Math.min(r.right,gr.right-3),top:Math.max(r.top,lr.top-6),bottom:Math.min(r.bottom,lr.bottom+6)}));
+     for(const side of ordered){
+       const candidates=near.map(r=>side==='left'?{...r,right:Math.min(r.right,anchor.left-5)}:{...r,left:Math.max(r.left,anchor.right+5)}).filter(r=>width(r)>0&&height(r)>0).sort((a,b)=>width(b)*height(b)-width(a)*height(a));
+       for(const r of candidates){if(side!==prefer&&(side==='left'?anchor.left-r.right:r.left-anchor.right)>width(anchor)*.75)continue;if(fitField(r,side))return;}
+     }
+     // Safe Story-style vertical fallback. This is still a Hero bubble, never a portrait.
+     for(const side of ['above','below']){
+       const candidates=regions.map(r=>side==='above'?{...r,bottom:Math.min(r.bottom,anchor.top-4)}:{...r,top:Math.max(r.top,anchor.bottom+4)}).filter(r=>r.left<anchor.right&&r.right>anchor.left&&height(r)>0).sort((a,b)=>side==='above'?b.bottom-a.bottom:a.top-b.top);
+       for(const r of candidates)if(fitField(r,side))return;
+     }
+   }else{
+     // Story-style fixed corner: left cutout, right gold heading and body.
+     // Use the same free rectangle across copy changes when it still fits.
+     const preferredW=Math.min(phone?510:420,g.w*.42),preferredPortrait=phone?112:104,gap=10;
+     function fitPortrait(area){
+       const aw=width(area),ah=height(area),total=Math.min(preferredW,aw);if(total<(phone?210:160)||ah<45)return false;
+       const pw=Math.min(preferredPortrait,total*.28,ah),w=total-pw-gap;if(w<(phone?150:110)||pw<35)return false;
+       for(let f=base;f>=minimum;f-=1){
+         const h=measure(w,f),th=Math.max(h,pw);if(th>ah)continue;
+         const x=area.left,y=area.top,pr={left:x,top:y,right:x+pw,bottom:y+pw},r={left:x+pw+gap,top:y,right:x+total,bottom:y+h};
+         if(!valid(pr)||!valid(r))continue;
+         portrait.hidden=false;place(portrait,pr);place(guide,r);dockMemo={context:contextKey,area:{...area}};return true;
+       }return false;
+     }
+     if(dockMemo&&fitPortrait(dockMemo.area))return;
+     const areas=regions.map(r=>({...r,left:Math.max(r.left,14),top:Math.max(r.top,14),right:Math.min(r.right,g.w-14),bottom:Math.min(r.bottom,g.h-14)})).filter(r=>width(r)>0&&height(r)>0);
+     areas.sort((a,b)=>Math.hypot(a.left-14,a.top-14)-Math.hypot(b.left-14,b.top-14));
+     for(const r of areas)if(fitPortrait(r))return;
    }
-   // Stay on the chosen anchor for the entire decision context. Re-evaluate
-   // actual collision against the current obstacles, but do not re-rank free
-   // rectangles just because copy/selection/animation changes. Font/height
-   // can fit within the anchored region before a relocation is considered.
-   if(dockMemo&&fit(dockMemo.area,dockMemo.pw,dockMemo.bw,Math.min(dockMemo.minScale,.78)))return;
-   if(!popup&&!actionDock&&!sidebarOpen){for(const compact of [1,.85,.65,.45]){const pw=prW*compact;if(fit(normal,pw,width(normal)-gap-pw,.68))return;}place(portrait,{left:normal.right-prW*.45,top:normal.top,right:normal.right,bottom:normal.top+prW*.45});place(guide,{left:normal.left,top:normal.top,right:normal.right-gap-prW*.45,bottom:normal.bottom});guide.style.maxHeight=height(normal)+'px';return;}
-   const normalBody=width(normal)-gap-prW;
-   // Keep the portrait close to the right screen edge (owner's reference X)
-   // in decision contexts. Move vertically first. Only if no readable fit
-   // exists on that edge is horizontal relocation considered.
-   const inset=Math.max(5,Math.min(9,g.w*.005)),right=g.w-inset;
-   const played=qs('.sidebar .played-box'),playedRect=played&&visible(played)?g.local(played):null;
-   const payment=/^(mana_shard_payment_choice|mana_spend_choice|response_payment_choice)$/.test(popup?.kind||'');
-   const desiredY=playedRect?playedRect.top+pad:Math.max(inset,g.h*.11);
-   const regions=freeRegions(g,obs).map(r=>({left:Math.max(r.left,inset),top:Math.max(r.top,inset),right:Math.min(r.right,right),bottom:Math.min(r.bottom,g.h-inset)})).filter(r=>width(r)>28&&height(r)>20);
-   const minBody=Math.max(phone?210:160,normalBody*.65),preferredY=dockMemo?.area?.top??desiredY;
-   const edge=regions.filter(r=>r.right>=right-1);
-   function score(r){return Math.min(width(r),w*1.6)*Math.min(height(r),h*1.25)-.25*(r.top-preferredY)**2-.8*(r.right-right)**2;}
-   function tryRegions(list){list.sort((x,y)=>score(y)-score(x));
-     for(const compact of [1,.85,.65,.48,.32])for(const r of list){
-       const pw=Math.min(prW*compact,height(r)*.9,width(r)*.27);if(pw<(phone?25:22)||width(r)<minBody+pw+gap)continue;
-       for(const cap of [w*1.05,w*1.45,width(r)]){
-         const bw=Math.min(width(r)-pw-gap,cap);if(bw<minBody)continue;
-         // Prefer reference Y but allow the same X to slide to safe space.
-         const top=Math.max(r.top,Math.min(preferredY,r.bottom-Math.max(pw,70)));
-         for(const y of [...new Set([top,r.top])])if(fit({...r,top:y},pw,bw,compact<=.48?.74:.9))return true;
-       }
-     }return false;
-   }
-   if(tryRegions(edge))return;
-   if(tryRegions(regions))return;
-   // Only use the normal slot as a fallback if popup content really clears it.
-   if(!payment){for(const compact of [1,.85,.65,.45]){const pw=prW*compact;if(fit(normal,pw,width(normal)-gap-pw,.75))return;}}
-   // Extreme viewport/full-screen inspection: no safe rectangle for readable
-   // advice. Preserve all game controls and automatically restore the Guide.
-   // Do not treat a temporary fit failure as the player's HIDE preference.
+   // Non-mandatory guidance must never cover required gameplay controls.
    portrait.hidden=true;guide.hidden=true;portal.dataset.layout='no-safe-space';
  }
 
@@ -352,7 +382,7 @@
  const welcome='Welcome to Grandis Legacy! This tutorial uses a shorter 2v2 match. Explore freely and play at your own pace.';
  const coinIntro='The coin flip determines who chooses the first turn.';
  const coinWin='The first player skips their first Draw and cannot Attack. Mana Regen still applies.';
- function introPanel(host,kind,text){let panel=qs('.gl-tutorial-intro--'+kind,host);if(!panel){panel=document.createElement('aside');panel.className='gl-tutorial-intro gl-tutorial-intro--'+kind;panel.setAttribute('aria-label','General Arvon tutorial introduction');const im=document.createElement('img');im.src='assets/tutorial/general-arvon.webp';im.alt='General Arvon';im.draggable=false;const speech=document.createElement('div'),name=document.createElement('strong'),p=document.createElement('p');name.textContent='General Arvon';p.className='gl-tutorial-intro-copy';speech.append(name,p);panel.append(im,speech);if(kind==='lobby')host.prepend(panel);else host.append(panel);}
+ function introPanel(host,kind,text){let panel=qs('.gl-tutorial-intro--'+kind,host);if(!panel){panel=document.createElement('aside');panel.className='gl-tutorial-intro gl-tutorial-intro--'+kind;panel.setAttribute('aria-label','Draxen Blacksand tutorial introduction');const im=document.createElement('img');im.src='assets/tutorial/draxen-warrior.webp';im.alt='Draxen Blacksand';im.draggable=false;const speech=document.createElement('div'),name=document.createElement('strong'),p=document.createElement('p');name.textContent='DRAXEN · FIELD GUIDE';p.className='gl-tutorial-intro-copy';speech.append(name,p);panel.append(im,speech);if(kind==='lobby')host.prepend(panel);else host.append(panel);}
    const p=qs('.gl-tutorial-intro-copy',panel);if(p.textContent!==text)p.textContent=text;return panel;
  }
  // Choose a free rectangle beside or above/below the existing centered
@@ -362,16 +392,16 @@
    const r=g.local(card),gap=12,key=[g.w,g.h,...Object.values(r).map(n=>Math.round(n*10)),qs('.gl-tutorial-intro-copy',panel).textContent].join('|');
    if(key===coinLayoutKey&&panel.dataset.placed==='yes')return;
    const regions=[
-     {left:r.right+gap,top:gap,right:g.w-gap,bottom:g.h-gap,mode:'column'},
-     {left:gap,top:gap,right:r.left-gap,bottom:g.h-gap,mode:'column'},
-     {left:gap,top:gap,right:g.w-gap,bottom:r.top-gap,mode:'row'},
-     {left:gap,top:r.bottom+gap,right:g.w-gap,bottom:g.h-gap,mode:'row'}];
-   panel.hidden=false;panel.dataset.placed='no';
-   for(const area of regions){const aw=width(area),ah=height(area),col=area.mode==='column';if(aw<(col?145:210)||ah<42)continue;
-     panel.dataset.layout=area.mode;const pw=Math.min(aw,col?310:500);panel.style.width=pw+'px';
-     for(const size of col?[108,78,52,36]:[65,48,32]){panel.style.setProperty('--gl-coin-portrait-size',size+'px');
+     {left:gap,top:gap,right:r.left-gap,bottom:g.h-gap},
+     {left:gap,top:gap,right:g.w-gap,bottom:r.top-gap},
+     {left:r.right+gap,top:gap,right:g.w-gap,bottom:g.h-gap},
+     {left:gap,top:r.bottom+gap,right:g.w-gap,bottom:g.h-gap}];
+   panel.hidden=false;panel.dataset.placed='no';panel.dataset.layout='row';
+   for(const area of regions){const aw=width(area),ah=height(area);if(aw<160||ah<42)continue;
+     panel.style.width=Math.min(aw,440)+'px';
+     for(const size of [104,90,65,48,36]){panel.style.setProperty('--gl-coin-portrait-size',size+'px');
        const ph=panel.offsetHeight;if(ph>ah+.5)continue;
-       panel.style.left=Math.round(area.left+(aw-pw)/2)+'px';panel.style.top=Math.round(area.top+(ah-ph)/2)+'px';panel.dataset.placed='yes';coinLayoutKey=key;return;
+       panel.style.left=Math.round(area.left)+'px';panel.style.top=Math.round(area.top)+'px';panel.dataset.placed='yes';coinLayoutKey=key;return;
      }
    }
    // At an unusually tiny viewport, do not cover coin controls. The original

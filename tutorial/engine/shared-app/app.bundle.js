@@ -8,7 +8,7 @@
   var GL_APP_MODE=String((typeof window!=='undefined'&&window.GL_APP_MODE)||'LOCAL_AI').toUpperCase();
   var IS_PVP_APP=GL_APP_MODE==='PVP';
   var IS_TUTORIAL_APP=GL_APP_MODE==='TUTORIAL';
-  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.10 · VS AI RC46 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy Tutorial Season 0 v0.10 · Tutorial Rules v1.0 · RC46 base');
+  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.12 · VS AI RC46 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy Tutorial Season 0 v0.12 · Tutorial Rules v1.0 · RC48 Card Database v2.0');
   var PHASES=['Draw','Deploy','Battle','Reform','End'];
   var LANE_ORDER=TUTORIAL_PROFILE.lanes.slice();
   var EXP_MAX_TOTAL=700;
@@ -19,7 +19,7 @@
   var GL_LAB_MANA_ASSET={Generic:'/card-art/S0-MAN-001.webp',Warrior:'/card-art/S0-MAN-002.webp',Mage:'/card-art/S0-MAN-003.webp',Cleric:'/card-art/S0-MAN-004.webp',Thief:'/card-art/S0-MAN-005.webp',Archer:'/card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v07-20261206':'gl-tutorial-s0-v07-20261206';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v012-20261214':'gl-tutorial-s0-v012-20261214';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -1485,35 +1485,16 @@
     return out;
   }
   function assertCanonicalCardMirror(defs){
-    var root=(defs&&Array.isArray(defs.cards))?defs.cards:[], fam=[];
-    Object.keys((defs&&defs.families)||{}).forEach(function(k){ (((defs.families[k]||{}).cards)||[]).forEach(function(c){fam.push(c);}); });
-    if(root.length!==242 || fam.length!==242) throw new Error('Canonical card source requires 242 root cards and 242 family mirrors.');
-    var byId={}; fam.forEach(function(c){byId[c.card_id]=c;});
-    root.forEach(function(c){ if(!byId[c.card_id] || JSON.stringify(c)!==JSON.stringify(byId[c.card_id])) throw new Error('Card mirror divergence: '+c.card_id); });
-    return true;
+    var root=defs.cards||[], mirrors=Object.values(defs.families||{}).flatMap(x=>x.cards||[]);
+    if(root.length!==245||mirrors.length!==245||new Set(root.map(c=>c.card_id)).size!==245||root.some(c=>!mirrors.includes(c)))throw Error('Current card registry integrity mismatch');return true;
   }
   var CARDS=[], CARD_BY_ID={};
-
-  
   function assertActiveRuntimeSourceStack(){
-    var stack=window.GL_SOURCE_STACK||{}, defs=window.GL_CARD_DEFINITIONS||{}, recipes=window.GL_EFFECT_RECIPES||{}, gate=window.GRANDIS_LEGACY_ONE_SOURCE_READY||{};
-    var cardCount=(defs.cards||[]).length, effectCount=(recipes.effect_recipes||[]).length;
-    var hash=stack.canonical_registry_hash;
-    if(stack.source_authority_stack_bundle!=='DEV45'||stack.runtime_data!=='s0-dev44-stage3'||defs.version!=='s0-dev44-stage3'||cardCount!==242)
-      throw new Error('S0 DEV45 runtime consumer guard failed (242 non-Mana cards required).');
-    if(stack.effect_recipe!=='s0-dev44-stage3'||recipes.version!=='s0-dev44-stage3'||effectCount!==242||recipes.source_branch_count!==426)
-      throw new Error('S0 DEV45 effect recipe consumer guard failed.');
-    if(stack.shared_runtime!=='v1.94.2'||stack.runtime_foundation!=='v1.94.2')
-      throw new Error('Original v6.91.9 runtime foundation mismatch.');
-    if(!window.GL_RUNTIME_AUTHORITY||window.GL_RUNTIME_AUTHORITY.version!=='v1.94-browser')
-      throw new Error('Original browser runtime authority not loaded.');
-    if(!hash||gate.canonical_registry_hash!==hash||defs.canonical_registry_hash!==hash||recipes.canonical_registry_hash!==hash)
-      throw new Error('S0 DEV45 derived registry/hash mismatch.');
-    if(stack.source_pointer_sha256!=='bfa05bf43c22da4bd29906a7b1948f96900f0ce9851ce74c55b4924d3830ee9d')
-      throw new Error('S0 DEV45 current consumer source pointer mismatch.');
-    assertCanonicalCardMirror(defs);return true;
+    var stack=window.GL_SOURCE_STACK||{},defs=window.GL_CARD_DEFINITIONS||{},manifest=window.GL_ASSET_MANIFEST||{},review=window.GL_DB166_REVIEW_CARDS||{};
+    if(stack.source_authority_stack_bundle!=='RC48-CURRENT'||defs.canonical_registry_hash!==stack.canonical_registry_hash||window.GL_RUNTIME_AUTHORITY?.version!=='v1.94-browser')throw Error('Current runtime authority mismatch');
+    assertCanonicalCardMirror(defs);
+    if(Object.keys(review).length!==245||Object.keys(manifest.cards||{}).length!==251||defs.cards.some(c=>!review[c.card_id]||manifest.cards[c.card_id]?.sha256!==c.asset?.sha256))throw Error('Current card/review/artwork mismatch');return true;
   }
-
   function validateHeroComponentRuntimeData(){
     var registry=window.GL_HERO_COMPONENTS||window.GRANDIS_LEGACY_HERO_COMPONENTS||{}, racialIndex={},classIndex={};
     (registry.racial_traits||[]).forEach(function(x){racialIndex[x.racial_trait_id]=x.definition;});
@@ -1575,115 +1556,6 @@
     copy.identity=identity;
     return copy;
   }
-  function s0OfficialHeroEntries(){
-    return ((window.GL_CARD_DEFINITIONS||{}).cards||[]).filter(function(h){return h&&h.family==='Hero';}).map(function(h){
-      var id=h.identity||{},classes=Array.isArray(id.active_class_lineage)?id.active_class_lineage.slice():[];
-      var second=s0HybridSecondaryBase(h.card_id);if(second&&!classes.includes(second))classes.push(second);
-      return {current_class:String(id.display_class||id.class||''),rank:s0PrintedRank(id.rank),classes:classes.map(String)};
-    });
-  }
-  function s0MaterializeSkillLegality(c){
-    if(!c||c.family!=='Skill')return c;
-    var req=c.requirement||{},rows=req.printed_class_rank_requirements||[];
-    if(!rows.length)throw new Error('S0 Skill has no official Class/Rank rows: '+c.card_id);
-    var classes=[];
-    s0OfficialHeroEntries().forEach(function(h){
-      if(rows.some(function(row){return h.classes.indexOf(String(row.class||''))!==-1 && h.rank>=s0PrintedRank(row.rank);}) && classes.indexOf(h.current_class)===-1)classes.push(h.current_class);
-    });
-    if(!classes.length)throw new Error('S0 Skill has no eligible Hero lineage: '+c.card_id);
-    var minimum=Math.min.apply(Math,rows.map(function(row){return s0PrintedRank(row.rank);}));
-    // Modify only the application-owned card copy; the raw OSA export,
-    // published SHA hashes and card text are not changed.
-    c.requirement=Object.assign({},req,{legal_active_classes:classes.slice(),rank_gate:{min_active_rank:minimum,eligible_active_classes:classes.slice()}});
-    c.source_requirement=Object.assign({},c.source_requirement||{},{legal_active_classes:classes.slice()});
-    c.legal_active_classes=classes.join(';');
-    return c;
-  }
-  function materializeS0SimpleRuntimeEffects(source){
-    if(!source||!/^S0-/.test(String(source.card_id||''))||source.family==='Hero'||source.family==='Legacy')return source;
-    var c=s0MaterializeSkillLegality(Object.assign({},source,{effect:(source.effect||[]).slice()})),rows=(source.printed&&source.printed.rows)||[];
-    // S0 neutral cards may have a nonempty printed.rows array containing an
-    // EMPTY text string. Read the confirmed DRAW operand from the S0 recipe's
-    // extracted semantics, not a Season 1 card fallback or the blank row.
-    if(c.card_id==='S0-EVT-002'){
-      var branch=((source.s0_authority||{}).printed_branches||[])[0]||{},params=((branch.semantics||{}).sourceExtractedParameters||[]);
-      var draws=params.filter(function(p){return p.kind==='DRAW'&&Number(p.printedCount)>0;});
-      if(draws.length===1&&!c.effect.some(function(e){return e.kind==='draw_cards';}))
-        c.effect.push({kind:'draw_cards',count:Number(draws[0].printedCount),source_s0_recipe:true});
-    }
-    if(!rows.length)return c;
-    var statusByName={},healMap={},blockMap={},drawCandidates=[];
-    var allRowsSimple=rows.every(function(r){return !/\b(?:if|when|whenever|unless|after this attack|after it hits)\b/i.test(String(r.text||''));});
-    rows.forEach(function(r){
-      var label=String(r.label||''), cls=label.replace(/\s*\(Rank\s*[IVX]+\).*$/i,'').trim(),text=String(r.text||'');
-      var st=text.match(/\bInflict\s+(Stun|Sleep|Freeze|Poison|Bleed|Burn)(?:\s+and\s+(Stun|Sleep|Freeze|Poison|Bleed|Burn))?\s+(?:on\s+them\s+)?for\s+(\d+)\s+turn/i);
-      if(st&&cls){[st[1],st[2]].filter(Boolean).forEach(function(status){statusByName[status]=statusByName[status]||{};statusByName[status][cls]=Number(st[3]);});}
-      var he=text.match(/(?:^|\s)(\d+)\s+HEAL\b/i);
-      if(he&&cls)healMap[cls]=Number(he[1]);
-      var bl=text.match(/(-?\d+)\s+BLOCK\s+incoming\s+(Physical\s+or\s+Magical|Physical|Magical)?/i);
-      if(bl&&cls)blockMap[cls]=Math.abs(Number(bl[1]));
-      var dr=text.match(/\bdraw\s+(\d+)\s+cards?\b/i);if(dr)drawCandidates.push(Number(dr[1]));
-    });
-    if(allRowsSimple || /Attack/i.test(String(c.classification||''))){
-      Object.keys(statusByName).forEach(function(status){
-        var values=statusByName[status];
-        if(!c.effect.some(function(e){return e.kind==='inflict_status'&&e.status===status;}))
-          c.effect.push({kind:'inflict_status',status:status,duration_by_class:values,source_s0_printed_row:true});
-      });
-      if(allRowsSimple&&Object.keys(healMap).length&&!c.effect.some(function(e){return /^heal/.test(e.kind||'');})){
-        var all=/\bHEAL\s+all\s+(?:of\s+)?(?:your|allied)\s+Heroes/i.test(String(source.card_text||''));
-        c.effect.push({kind:all?'heal_allied_heroes':'heal_target_hero',amount_by_class:healMap,source_s0_printed_row:true});
-      }
-      if(allRowsSimple&&Object.keys(blockMap).length&&!c.effect.some(function(e){return e.kind==='block_damage';})){
-        c.effect.push({kind:'block_damage',amount_by_class:blockMap,damage_types:/incoming\s+Magical\s+damage/i.test(String(source.card_text||''))?['Magical']:/incoming\s+Physical\s+damage/i.test(String(source.card_text||''))?['Physical']:['Physical','Magical'],source_s0_printed_row:true});
-      }
-      if(allRowsSimple&&drawCandidates.length&&!/Attack$|Defense/i.test(String(c.classification||''))&&!c.effect.some(function(e){return e.kind==='draw_cards';})){
-        var count=drawCandidates[0];if(drawCandidates.every(function(x){return x===count;}))c.effect.push({kind:'draw_cards',count:count,source_s0_printed_row:true});
-      }
-    }
-    // CURRENT S0 card-front artwork (SHA-verified DEV45) visibly prints +30 and +50
-    // beside HEAL on Health Potion / Greater Health Potion. DEV44 text export omits
-    // those numbers. Keep canonical source untouched; use print-verified app adapter
-    // and report the consumer text discrepancy separately (NOT imported S1 data).
-    // The live R3.8 print and class restriction must already be canonical.
-    // Do not mask stale data in a runtime-only override: fail closed instead.
-    if(c.card_id==='S0-ITM-011'){
-      var validPoisonText=/When that Hero's Skill card deals Physical damage, inflict Poison for 2 turns\./i.test(s0RulesParseText(c.card_text));
-      var poisonAllowed=(c.requirement&&c.requirement.target_or_user_base_classes)||[];
-      if(!validPoisonText||['Archer','Thief','Warrior'].some(function(k){return poisonAllowed.indexOf(k)===-1;})||poisonAllowed.length!==3)
-        throw new Error('Main R3.8 Poison Vial print/class restriction mismatch');
-    }
-    if(c.card_id==='S0-ITM-001'||c.card_id==='S0-ITM-002'){
-      var printedHeal=c.card_id==='S0-ITM-001'?30:50;
-      if(!c.effect.some(function(e){return e.kind==='heal_target_hero';}))
-        c.effect.push({kind:'heal_target_hero',amount:printedHeal,source_s0_card_front_verified:true});
-    }
-    // The S0 current Item/Event export has empty `effect` arrays. Materialize only
-    // explicitly stated one-target Status text and duration (not S1 effect values).
-    if(c.card_id==='S0-EVT-006' || c.card_id==='S0-ITM-020' || c.card_id==='S0-ITM-021'){
-      var printedStatus=s0RulesParseText(source.card_text).match(/\bInflict\s+(Stun|Freeze|Burn)\s+on\s+one\s+of\s+your\s+opponent's\s+Heroes\s+for\s+(\d+)\s+turn/i);
-      if(printedStatus && !c.effect.some(function(e){return e.kind==='inflict_status'&&e.status===printedStatus[1];}))
-        c.effect.push({kind:'inflict_status',status:printedStatus[1],duration:Number(printedStatus[2]),source_s0_printed_row:true});
-    }
-    if(c.card_id==='S0-CLE-028'){
-      // BUFF one selected allied Hero with SURE HIT for this turn; select 1 Zol from deck to hand.
-      c.effect=c.effect.filter(function(e){return e.kind!=='attack_restriction';});
-      c.effect.push({kind:'buff',source_s0_printed_row:true,scope:'chosen_hero',key:'SURE_HIT_ATTACKS'});
-      c.effect=c.effect.filter(function(e){return e.kind!=='draw_cards';});
-    }
-    if(c.card_id==='S0-EVT-013')c.effect=c.effect.filter(function(e){return e.kind!=='draw_cards';});
-    if(c.card_id==='S0-CLE-018'){
-      c.effect.push({kind:'buff',source_s0_printed_row:true,scope:'allied_active_heroes',key:'ATTACK_DAMAGE_THIS_TURN'});
-    }
-    if(c.card_id==='S0-THF-019'&&!c.effect.some(function(e){return e.kind==='inflict_status'&&e.status==='Poison';})){
-      // Both source rows explicitly Inflict Poison 1; only the Renegade row adds an on-Hit defeat threshold.
-      c.effect.push({kind:'inflict_status',status:'Poison',duration_by_class:{Rogue:1,Renegade:1},source_s0_printed_row:true});
-    }
-    if(c.classification==='Defense' && /\bDODGE\b/i.test(String(source.card_text||''))&&!c.effect.some(function(e){return /^dodge/.test(e.kind||'');})){
-      c.effect.push({kind:'dodge_incoming_damage',damage_types:/incoming\s+Magical\s+damage/i.test(String(source.card_text||''))?['Magical']:/incoming\s+Physical\s+damage/i.test(String(source.card_text||''))?['Physical']:['Physical','Magical'],source_s0_printed_row:true});
-    }
-    return c;
-  }
   // S0 adapter only. OSA DEV45 prints the Ultimate tier and 200 EXP, while the
   // current DEV44 consumer export does not carry the S1-shaped owner/Tribute fields.
   // Owner names: existing S0 Skill printedUltimateRestriction; new Bard/Arcane
@@ -1696,179 +1568,11 @@
     'S0-THF-018':'Finnian Copperpot','S0-THF-019':'Akra Norixius',
     'S0-WAR-018':'Draxen Blacksand','S0-WAR-019':'Garrick Beastfang'
   };
-  // DEV45 Legacy export provides authoritative printed text but no S1-shaped
-  // `ability` runtime field. Convert CURRENT S0 text into the unchanged
-  // v6.91.9 Legacy executor contract; fail closed when print changes.
-  // RC41 Main R3.9 / Legacy R3.9 approved Legacy abilities; historical DEV45
-  // Legacy routes are not executed in VS AI. All choices use center selection.
-  var S0_LEGACY_RUNTIME_ROUTES={
-    'S0-ARC-L001':['golden_arrows','Archer',1,1,'DRAW_CARDS',null],
-    'S0-ARC-L002':['falconers_whistle','Archer',1,1,'RETURN_DISCARD_TO_HAND',{card_family:'Skill',exclude_ultimate:true}],
-    'S0-CLE-L001':['sun_god_church','Cleric',1,1,'DRAW_CARDS',null],
-    'S0-CLE-L002':['wand_of_first_light','Cleric',1,1,'SEARCH_DECK_TO_HAND',{card_family:'Skill'}],
-    'S0-MAG-L001':['ancestral_tome','Mage',1,1,'DRAW_CARDS',null],
-    'S0-MAG-L002':['arcane_wand','Mage',1,1,'SEARCH_DECK_TO_HAND',{card_family:'Skill'}],
-    'S0-THF-L001':['hidden_stash','Thief',1,1,'DRAW_CARDS',null],
-    'S0-THF-L002':['hidden_archives','Thief',1,1,'RETURN_DISCARD_TO_HAND',{card_family:'Item'}],
-    'S0-WAR-L001':['warriors_relic','Warrior',1,1,'DRAW_CARDS',null],
-    'S0-WAR-L002':['statue_of_the_lightbringer','Warrior',1,1,'RETURN_DISCARD_TO_HAND',{card_family:'Skill',exclude_ultimate:true}]
-  };
-  function materializeS0LegacyAbility(c){
-    if(!c || c.family!=='Legacy')return c;
-    var r=S0_LEGACY_RUNTIME_ROUTES[c.card_id],str=String(c.card_text||'');
-    if(!r)throw new Error('Unmapped official R3.9 Legacy ability '+c.card_id);
-    var costRx=r[3]===2?new RegExp('discard up to 2 '+r[1]+' Skill Cards? from your hand','i'):
-                            new RegExp('discard 1 '+r[1]+' Skill Cards? from your hand','i');
-    var effectRx=r[4]==='DRAW_CARDS'?/to draw 2 cards from your deck/i:
-                 r[4]==='DRAW_PER_DISCARD'?/Draw 1 card from your deck for each card discarded this way/i:
-                 r[4]==='SEARCH_DECK_TO_HAND'?/take 1 Skill Card from your deck to your hand/i:
-                 r[5]&&r[5].card_family==='Item'?/return 1 Item Card from your discard pile to your hand/i:
-                 /return 1 Skill Cards? from your discard pile to your hand/i;
-    if(!costRx.test(str)||!effectRx.test(str)||!/Once per turn/i.test(str))
-      throw new Error('Official R3.9 Legacy print changed: '+c.card_id);
-    if(r[5]&&r[5].exclude_ultimate&&!/cannot return Ultimate Skill Cards/i.test(str))
-      throw new Error('Legacy Ultimate exclusion print changed: '+c.card_id);
-    var e={type:r[4],count:r[4]==='DRAW_CARDS'?2:1};
-    if(r[5])e.filter=Object.assign({},r[5]);
-    if(r[4]==='SEARCH_DECK_TO_HAND')e.shuffle_after=true;
-    c=Object.assign({},c,{ability:{name:c.name,action_key:r[0],once_per_turn:true,timing:'Deploy Phase / Reform Phase',
-      allowed_phases:['Deploy Phase','Reform Phase'],text:str.split(/LEGACY_REPLACEMENT:/i)[0].replace(/^LEGACY_ABILITY:\s*/i,'').trim(),
-      cost:{discard_from_hand:{min_count:r[2],max_count:r[3],count:r[3],filter:{class_family:r[1],card_type:'Skill'},selection:r[2]===r[3]?'controller_selects_exact_count':'controller_selects_1_to_2_instances'}},effect:e}});
-    return c;
-  }
-  function materializeS0UltimateTributeContracts(){
-    var allHeroCards=CARDS.filter(function(c){return c.family==='Hero';});
-    var ultimateCards=CARDS.filter(isUltimateCard);
-    if(ultimateCards.length!==15)throw new Error('S0 Ultimate mapping mismatch: expected 15, got '+ultimateCards.length);
-    ultimateCards.forEach(function(c){
-      var owner=S0_ULTIMATE_OWNER_NAMES[c.card_id];
-      if(!owner)throw new Error('Missing S0 ultimate owner contract for '+c.card_id);
-      var ownerCards=allHeroCards.filter(function(h){return h.name===owner;});
-      if(ownerCards.length!==3)throw new Error('Invalid S0 ultimate Hero lineage for '+c.card_id+' / '+owner+' (found '+ownerCards.length+')');
-      var ids=ownerCards.map(function(h){return h.card_id;});
-      var baseManaClass=manaClassFromCardCode(c.card_id);
-      if(!baseManaClass)throw new Error('No S0 Color Mana match for '+c.card_id);
-      c.requirement=Object.assign({},c.requirement||{}, {
-        ultimate:{is_ultimate:true,owner:owner,owner_lineage_card_ids:ids.slice(),matching_class_shard:baseManaClass,matching_class_shard_count:1,printed_mana_cost_paid_for_tribute:false}
-      });
-      c.tribute=Object.assign({},c.tribute||{}, {
-        can_be_tributed:true,exp_value:200,owner_lineage_restricted:true,owner_lineage_card_ids:ids.slice(),
-        printed_mana_cost_ignored:true,additional_cost:{kind:'matching_color_mana_shard',count:1,class_name:baseManaClass}
-      });
-    });
-  }
-  // Official Season 0 R3.6 identity is Fenrir Ironfang in canonical runtime records.
-  // No live identity alias/compatibility rewrite is required.
-  // Official R3.8 art now prints the subtype: validate canonical classification,
-  // do not silently runtime-override out-of-date data.
-  function applyApprovedAreaAttackRuling(c){
-    if(c && (c.card_id==='S0-THF-018'||c.card_id==='S0-MAG-019') &&
-       (c.classification!=='Area Attack'||!c.attack||c.attack.damage_type!=='Magical'))
-      throw new Error('R3.8 Area Attack canonical mismatch: '+c.card_id);
-    return c;
-  }
-  // RC44 current release baseline: apply only verified live print corrections
-  // after original authority integrity checks, before R4.0 card-specific deltas.
-  function applyRC44VerifiedPrintBaseline(c){
-    var official=(window.GL_RC44_APPROVED_PRINT_BASELINE||{})[c&&c.card_id];
-    if(!official)return c;
-    var result=clone(c),rows=official.rows||[],text=String(official.text||'');
-    if(!text)throw new Error('RC44 empty verified printed card: '+c.card_id);
-    result.card_text=(result.family==='Legacy')?'LEGACY_ABILITY: '+text+'\nLEGACY_REPLACEMENT: '+String(official.replacement_rule||''):text;
-    result.effect_text=result.card_text;
-    result.printed=Object.assign({},result.printed||{}, {text:result.card_text,
-      rows:rows.map(function(x){return {label:x.label||'',damage:x.damage_text||null,effect:x.effect_text||null,text:x.text||''};}),
-      blocks:rows.map(function(x){return {label:x.label||'',damage:x.damage_text||null,effect:x.effect_text||null,text:x.text||''};}),
-      source:'RC44 verified current Main/Legacy printed artwork'});
-    result.active_print_authority='RC44-R4.0-PRINT-BASELINE';
-    if(result.family==='Hero'){
-      rows.forEach(function(x){var label=String(x.label||'');
-        if(/^Racial Trait/i.test(label)&&result.racial_ability)result.racial_ability=Object.assign({},result.racial_ability,{text:x.effect_text||x.text});
-        if(/^Class Ability/i.test(label)&&result.class_ability)result.class_ability=Object.assign({},result.class_ability,{text:x.effect_text||x.text});
-      });
-    }
-    if(c.card_id==='S0-WAR-020'){
-      var r=result.requirement||{},rankRows=(r.printed_class_rank_requirements||[]).map(function(x){return Object.assign({},x,{class:x.class==='Gladiator'?'Paladin':x.class});});
-      result.requirement=Object.assign({},r,{printed_class_rank_requirements:rankRows});
-      result.printed_class_rank_requirements=rankRows.slice();
-      result.attack=Object.assign({},result.attack||{},{damage_by_class:{Warrior:40,Paladin:50}});
-      result.effect_strings_by_class={Warrior:'40 MELEE Deal Physical damage.',Paladin:'50 MELEE Deal Physical damage.'};
-    }
-    return result;
-  }
-  function applyRC44MainDeckPrint(source){
-    // The 244 current artwork SHA-256 values are authoritative for ALL active
-    // cards, not only the 49 Main Deck deltas. Never retain old OSA asset hashes.
-    var liveAssets=window.GL_RC44_MAIN_CARD_ASSETS||{};
-    var hash=liveAssets[source&&source.card_id];
-    if(!hash)throw new Error('RC44 current artwork missing: '+String(source&&source.card_id));
-    var c=clone(source);
-    c.asset=Object.assign({},c.asset||{},{file:'/card-art/'+c.card_id+'.webp',sha256:hash,format:'webp'});
-    var active=(window.GL_RC44_MAINDECK_OVERLAY||{})[source&&source.card_id];
-    if(!active){
-      c.active_print_authority=(c.family==='Hero'||c.family==='Legacy')?'Legacy Deck R4.0':'Main Deck R4.0';
-      return c;
-    }
-    // R4.0 card-front metadata must override both active preview and runtime
-    // classifiers. The immutable DEV44/DEV45 source is kept for audit only.
-    if(active.name){c.name=active.name;c.printed=Object.assign({},c.printed||{},{name:active.name});}
-    if(active.subtype){
-      c.classification=active.subtype;c.action_category=active.subtype;
-      c.attack=Object.assign({},c.attack||{},{attack_label:active.subtype,attack_type:active.subtype});
-    }
-    // A removed earlier-rank printed row must not remain indirectly playable
-    // through the historical lineage union in the old normalized source.
-    if(active.legal_classes){
-      c.active_print_legal_classes=active.legal_classes.slice();
-      c.legal_active_classes=active.legal_classes.join(';');
-      var reqOld=c.requirement||{},gateOld=reqOld.rank_gate||{};
-      c.requirement=Object.assign({},reqOld,{legal_active_classes:active.legal_classes.slice(),
-        rank_gate:Object.assign({},gateOld,{min_active_rank:Number(active.min_rank||gateOld.min_active_rank||1),eligible_active_classes:active.legal_classes.slice()})});
-    }
-    if(active.text){
-      var rows=active.rows||[],mapped={},damageMap={},reqRows=[];
-      c.card_text=active.text;c.effect_text=active.text;
-      c.printed=Object.assign({},c.printed||{}, {text:active.text,rows:rows.map(function(x){return{label:x.label,damage:x.damage||null,effect:x.effect||null,text:x.text||''};}),blocks:rows.map(function(x){return{label:x.label,damage:x.damage||null,effect:x.effect||null,text:x.text||''};}),source:'Official active Main Deck printed artwork'});
-      rows.forEach(function(x){
-        var cls=String(x.label||'').replace(/\s*\(Rank\s*[IVX]+\).*$/i,'').trim();
-        var rank=(String(x.label||'').match(/Rank\s*([IVX]+)/i)||[])[1]||'I';
-        if(cls){mapped[cls]=String(x.text||'');reqRows.push({class:cls,rank:'Rank '+rank,effect_text:String(x.text||''),damage:Number(x.damage||0)});if(x.damage!=='')damageMap[cls]=Number(x.damage);}
-      });
-      if(Object.keys(mapped).length){
-        c.effect_strings_by_class=mapped;
-        c.requirement=Object.assign({},c.requirement||{},{printed_class_rank_requirements:reqRows});
-        c.printed_class_rank_requirements=reqRows.slice();
-      }
-      if(c.attack&&Object.keys(damageMap).length)c.attack=Object.assign({},c.attack,{damage_by_class:damageMap});
-      if(active.cost!==undefined){c.cost=Object.assign({},c.cost||{},{mana:Number(active.cost)});c.canonical_cost=Object.assign({},c.canonical_cost||{},{mana:Number(active.cost)});c.cost_mana=Number(active.cost);c.cost_display=Number(active.cost)?active.cost+' Mana':'No Mana cost';}
-      // Do not keep effects manufactured from the superseded printed wording.
-      if(c.card_id==='S0-CLE-024')c.effect=(c.effect||[]).filter(function(e){return e.kind!=='inflict_status';});
-      // Active R4.0 Deflection: superseded Thief/-70/REFLECT is forbidden.
-      // The new card-front contains only Spell Blade II's universal -60 BLOCK.
-      if(c.card_id==='S0-THF-022'){
-        c.effect=[{kind:'block_damage',amount_by_class:{'Spell Blade':60},
-          damage_types:['Physical','Magical'],source_s0_printed_row:true}];
-        if(Array.isArray(c.runtime_tags))c.runtime_tags=c.runtime_tags.filter(function(t){return !/REFLECT/i.test(String(t));});
-        else c.runtime_tags=String(c.runtime_tags||'').split(/[;,|]/).filter(function(t){return !/REFLECT/i.test(t);}).join(';');
-      }
-    }
-    c.active_print_authority='Main Deck R4.0 printed artwork';
-    return c;
-  }
   function initCards(){
     assertActiveRuntimeSourceStack();
-    if(!window.GL_RC44_APPROVED_PRINT_BASELINE||Object.keys(window.GL_RC44_APPROVED_PRINT_BASELINE).length!==38||
-       !window.GL_RC44_MAINDECK_OVERLAY||Object.keys(window.GL_RC44_MAINDECK_OVERLAY).length!==49||
-       !window.GL_RC44_NEW_MAIN_CARDS||Object.keys(window.GL_RC44_NEW_MAIN_CARDS).length!==2||
-       !window.GL_RC44_MAIN_CARD_ASSETS||Object.keys(window.GL_RC44_MAIN_CARD_ASSETS).length!==244)
-      throw new Error('RC44 R4.0 active card snapshot not loaded; refusing old-effect fallback.');
-    CARDS=flattenCards(window.GL_CARD_DEFINITIONS||{}).map(function(c){return c.card_id==='S0-ITM-011'?clone(c):c;}).map(s0MaterializeHybridHero);
+    CARDS=flattenCards(window.GL_CARD_DEFINITIONS).map(c=>clone(c));
     validateHeroComponentRuntimeData();
-    CARDS=CARDS.map(applyRC44VerifiedPrintBaseline).map(applyRC44MainDeckPrint);
-    var extra=window.GL_RC44_NEW_MAIN_CARDS||{};
-    CARDS=CARDS.concat(Object.keys(extra).map(function(id){return clone(extra[id]);}));
-    CARDS=CARDS.map(materializeS0SimpleRuntimeEffects).map(materializeS0LegacyAbility).map(applyApprovedAreaAttackRuling);
-    CARD_BY_ID={};CARDS.forEach(function(c){CARD_BY_ID[c.card_id]=c;});materializeS0UltimateTributeContracts();
+    CARD_BY_ID={};CARDS.forEach(c=>{CARD_BY_ID[c.card_id]=c;});
   }
   function card(id){ return CARD_BY_ID[id] || {card_id:id, name:id, family:'Unknown'}; }
   function getResolvedHeroComponents(heroOrCard){
@@ -1896,17 +1600,17 @@
         // S0-ARC-001 Bow Bash explicitly has MELEE, not eligible for RANGE conversion.
         range_exclusions:['S0-ARC-001'],range_conversion:{resulting_attack_profile:'Range Attack',excluded_card_ids:['S0-ARC-001'],eligible_attack_label:'Physical Attack'}};
       if(name==='Dead Eye'){
-        var amount=num(/increase this Hero's Physical Attack damage by\s*(\d+)/i);
+        var amount=num(/increase (?:this Hero's )?Physical Attack damage by\s*(\d+)/i);
         if(amount===null)return null;
         out.damage_modifier=damageModifier(amount,'Physical');
       }
       return out;
     }
     if(name==='Quick Reload'||name==='Rapid Chamber'){
-      if(!/shuffle the card you just drew into your deck and draw a new card/i.test(raw))return null;
-      var reload={action_key:name==='Quick Reload'?'quick_reload':'rapid_chamber',type:name==='Quick Reload'?'draw_replacement':'draw_replacement_and_passive_attack_modifier',trigger:'draw_phase_choice',effect:{draw_replacement_shuffle_redraw:true}};
+      if(!/put the card you drew at the bottom of your deck to draw a card/i.test(raw))return null;
+      var reload={action_key:name==='Quick Reload'?'quick_reload':'rapid_chamber',type:name==='Quick Reload'?'draw_replacement':'draw_replacement_and_passive_attack_modifier',trigger:'draw_phase_choice',effect:{draw_replacement_bottom_redraw:true}};
       if(name==='Rapid Chamber'){
-        var amount=num(/increase this Hero's Physical Attack damage by\s*(\d+)/i);
+        var amount=num(/increase (?:this Hero's )?Physical Attack damage by\s*(\d+)/i);
         if(amount===null)return null;
         reload.damage_modifier=damageModifier(amount,'Physical');reload.effect.attack_damage_by_this_hero=amount;
       }
@@ -3851,6 +3555,7 @@
       }
     }
     if(isVenomDetonationCard(c) && state){ var hasPoison=false; LANE_ORDER.forEach(function(l){ var h=sideHeroes(state,opp)[l]; if(h && hasStatus(h,'Poison')) hasPoison=true; }); if(!hasPoison) reasons.push('Venom Detonation requires at least one poisoned opponent Hero'); }
+    if(c.card_id==='S0-EVT-014'&&state&&sideDiscard(state,side).filter(function(id){return !isUltimateCard(card(id));}).length<3)reasons.push('Restock requires 3 non-Ultimate cards in your Discard Pile.');
     if(isReplenishCard(c) && state){ var d=sideDiscard(state,side)||[], replenishCount=replenishReturnCount(c); if(d.filter(function(id){ return archerNonUltimateSkillCard(card(id)); }).length<replenishCount) reasons.push('Replenish requires '+replenishCount+' legal Archer non-Ultimate Skill cards in discard'); }
     if(isLastResortCard(c)&&state){ var active=LANE_ORDER.filter(function(l){var h=sideHeroes(state,side)[l];return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}); if(active.length!==1) reasons.push('Last Resort requires exactly 1 active allied Hero'); }
     if(isForgedAllianceCard(c)&&state&&Number(state[side==='PLAYER'?'racial':'aiRacial']||0)>=RACIAL_TOKEN_CAP) reasons.push('Forged Alliance cannot be used at the Racial Token cap');
@@ -4180,9 +3885,12 @@
       return manaAvailableValueForCard(state,'AI',c)<Number(a.cost||0);
     });
   }
+  function aiAncestralFocusGain(state){
+    var amount=0;LANE_ORDER.forEach(function(lane){getActivatedRacialAbilities(state,'AI',lane).forEach(function(a){if(a.abilityId==='ancestral_focus')amount=Math.max(amount,Number(a.action?.effect?.gain_mana||0));});});return amount;
+  }
   function aiAncestralFocusUnlocksBattleAttack(state){
     if(!state || aiBattleAttackActions(state).length) return false;
-    var sim=clone(state); gainMana(sim,'AI',2);
+    var sim=clone(state); gainMana(sim,'AI',aiAncestralFocusGain(state));
     return aiBattleAttackActions(sim).length>0;
   }
   // RC39 Intermediate: Ancestral Focus is a scarce Racial Token, not a
@@ -4199,7 +3907,7 @@
     if(aiBattleAttackActions(state).some(function(a){return lethalWith(state,a);}))return null;
     var available=manaPoolCardsForSide(state,'AI').length;
     var projected=clone(state),oldCount=manaPoolCardsForSide(projected,'AI').length;
-    gainMana(projected,'AI',2);
+    gainMana(projected,'AI',aiAncestralFocusGain(state));
     if(manaPoolCardsForSide(projected,'AI').length<=oldCount)return null;
     var unlocked=aiBattleAttackActions(projected).filter(function(a){
       var c=card(a.card_id);
@@ -4405,33 +4113,7 @@
   // in Hand; then defensive Skills. A dead owner's Skill cannot win priority.
   // Thief 002 is a distinct ITEM-return ability: no unwanted item recycling.
   function aiIntermediateLegacyEffectPriority(state,ability,id){
-    var c=card(id),eff=ability&&ability.effect||{},isThief=String(ability&&ability.action_key||'')==='hidden_archives';
-    if(!c)return -10000;
-    if(isThief){
-      var heroes=LANE_ORDER.map(function(l){return (state.aiHeroes||{})[l];}).filter(Boolean),
-        alive=heroes.filter(isActiveHeroSlot),defeated=heroes.filter(function(h){return !isActiveHeroSlot(h);}),
-        missing=alive.map(function(h){return Math.max(0,Number(h.maxHp||100)-Number(h.hp||0));}),
-        maxMissing=missing.length?Math.max.apply(null,missing):0;
-      if(id==='S0-ITM-018'){
-        var canFind=(state.aiDeck||[]).some(function(x){var skill=card(x);return skill&&isSkillCard(skill)&&
-          !isUltimateCard(skill)&&aiIntermediateSkillUsableByLiving(state,skill);});
-        return canFind&&!(state.aiHand||[]).includes(id)?1700:-10000;
-      }
-      if(id==='S0-ITM-002')return maxMissing>=40?1100+maxMissing*4:-10000;
-      if(id==='S0-ITM-008')return defeated.length?1450+defeated.length*50:-10000;
-      if(cardFamily(c)==='Item'&&String(c.classification||'')==='Protection'){
-        if(!alive.length)return -10000;
-        var gates=itemLineageGate(c);
-        if(!alive.some(function(h){return heroMatchesLineageGate(h,gates);}))return -10000;
-        var enemy=LANE_ORDER.map(function(l){return (state.playerHeroes||{})[l];}).filter(isActiveHeroSlot);
-        if(!enemy.length)return -10000;
-        var physical=enemy.filter(function(h){return ['Archer','Thief','Warrior'].indexOf(baseFamilyForHero(h))>=0;}).length;
-        var magical=enemy.length-physical;
-        return id==='S0-ITM-016'?600+physical*75:
-          (id==='S0-ITM-007'?600+magical*75:670);
-      }
-      return -10000;
-    }
+    var c=card(id);if(!c)return -10000;
     if(!isSkillCard(c)||aiAcquisitionTier(state,c)===0)return -10000;
     var attack=isAttackCard(c),defense=legalDefSkillCard(c);
     if(!attack&&!defense&&aiAcquisitionTier(state,c)<3)return -10000;
@@ -8320,7 +8002,7 @@
     // PIERCING is handled above. Block amount is capped by damage resolution.
     if(s0ProtectionItemCanBlock(rc,incoming))return 40;
     if(!lunMayBlockForHero(rc,incoming,defenderHero))return 0;
-    if(rc&&rc.card_id==='S0-CLE-026')return classMappedNumber({Cleric:30,Bard:40},defenderHero,rc);
+    if(rc&&rc.card_id==='S0-CLE-026')return classMappedNumber({Cleric:20,Bard:30},defenderHero,rc);
     var override=responseProfileOverride(rc,incoming);
     if(override && override.kind==='block'){ if(override.amount_by_class) return classMappedNumber(override.amount_by_class, defenderHero, rc); return Number(override.amount||0); }
     var amount=0; if(!rc || !Array.isArray(rc.effect)) return 0;
@@ -10261,7 +9943,7 @@
 
   function drawReplacementAbilityForHero(hero){
     var ca=resolvedClassAbility(hero),a=ca&&ca.action||{},e=a.effect||{};
-    if(!ca||String(a.type||'').indexOf('draw_replacement')===-1||e.draw_replacement_shuffle_redraw!==true)return null;
+    if(!ca||String(a.type||'').indexOf('draw_replacement')===-1||e.draw_replacement_bottom_redraw!==true)return null;
     return {abilityId:a.action_key||String(ca.name||'draw_replacement').toLowerCase().replace(/[^a-z0-9]+/g,'_'),abilityName:ca.name||'Draw Replacement'};
   }
   function drawReplacementSourceForSide(state, side){
@@ -10285,9 +9967,9 @@
       if(aiIntermediate(state)&&aiAcquisitionTier(state,card(drawnCardId))===3&&
         (isAttackCard(card(drawnCardId))||legalDefSkillCard(card(drawnCardId)))&&
         hand.filter(function(id){return aiAcquisitionTier(state,card(id))===3&&(isAttackCard(card(id))===isAttackCard(card(drawnCardId)))&&(isAttackCard(card(id))||legalDefSkillCard(card(id)));}).length<= (isAttackCard(card(drawnCardId))?2:1))return false;
-      var returned=hand.splice(idx,1)[0]; deck.push(returned); shufflePile(deck); src.hero.draw_replacement_used_turn=runtimeTurnStamp(state);
-      pushLog(state,'AI '+src.abilityName+' automatically returns '+cardName(card(returned))+' to Main Deck, shuffles, then redraws.');
-      recordOpponentAction(state,'ABILITY',heroIdFrom(src.hero),'AI '+src.abilityName,'AI uses '+src.abilityName+'.',{action_line:'Action: AI used '+src.abilityName+'.',source_side:'AI',source_lane:src.lane,result_lines:['Returned the reviewed Draw to Main Deck.','Shuffled Main Deck.','Redrew 1 card from the top of Main Deck.']});
+      var returned=hand.splice(idx,1)[0]; deck.push(returned); src.hero.draw_replacement_used_turn=runtimeTurnStamp(state);
+      pushLog(state,'AI '+src.abilityName+' automatically returns '+cardName(card(returned))+' to the bottom of Main Deck, then redraws.');
+      recordOpponentAction(state,'ABILITY',heroIdFrom(src.hero),'AI '+src.abilityName,'AI uses '+src.abilityName+'.',{action_line:'Action: AI used '+src.abilityName+'.',source_side:'AI',source_lane:src.lane,result_lines:['Returned the reviewed Draw to the bottom of Main Deck.','Redrew 1 card from the top of Main Deck.']});
       drawOne(state,side,true,{reason:'DRAW_REPLACEMENT',suppressDrawReplacement:true,deferAnimation:true}); syncCounts(state); return true;
     }
     if(side!=='PLAYER'&&!state.pvpHumanVsHuman) return false;
@@ -10299,7 +9981,7 @@
   function responseProfileOverride(rc,incoming){
     if(rc && rc.card_id==='S0-CLE-026'){
       var dt=String(incoming&&incoming.damage_type||'');
-      return incoming&&!incoming.cannot_block&&/^(?:Physical|Magical)$/i.test(dt)?{kind:'block',amount_by_class:{Cleric:30,Bard:40,Maestro:40}}:null;
+      return incoming&&!incoming.cannot_block&&/^(?:Physical|Magical)$/i.test(dt)?{kind:'block',amount_by_class:{Cleric:20,Bard:30,Maestro:30}}:null;
     }
     // Compatibility-only response shape overrides. Numeric Block authority must come
     // from the canonical structured runtime data, never from application-local values.
@@ -10431,9 +10113,10 @@
       });
     } else if(p.zone==='discard'){
       var pile=sideDiscard(appState,p.side), destinationDeck=deckForSide(appState,p.side),returnedToDeck=0;
-      picked.sort(function(a,b){ return b.discard_index-a.discard_index; }).forEach(function(cand){ var pidx=cand.discard_index; if(pidx>=0){ var pid=pile.splice(pidx,1)[0]; if(p.resolve_to==='replenish_to_deck'){ destinationDeck.push(pid);returnedToDeck++; pushLog(appState, cardName(card(p.source_card_id))+' returns chosen '+cardName(card(pid))+' from Discard Pile to deck.'); } else { var chosenHand=sideHand(appState,p.side);chosenHand.push(pid);recordPublicSelectedPickup(appState,p.side,pid,'Discard',p.source_card_id,chosenHand.length-1);pushLog(appState, cardName(card(p.source_card_id))+' returns chosen '+cardName(card(pid))+' from Discard Pile to hand.'); } } });
+      picked.sort(function(a,b){ return b.discard_index-a.discard_index; }).forEach(function(cand){ var pidx=cand.discard_index; if(pidx>=0){ var pid=pile.splice(pidx,1)[0]; if(p.resolve_to==='replenish_to_deck'||p.resolve_to==='restock_to_deck'){ destinationDeck.push(pid);returnedToDeck++; pushLog(appState, cardName(card(p.source_card_id))+' returns chosen '+cardName(card(pid))+' from Discard Pile to deck.'); } else { var chosenHand=sideHand(appState,p.side);chosenHand.push(pid);recordPublicSelectedPickup(appState,p.side,pid,'Discard',p.source_card_id,chosenHand.length-1);pushLog(appState, cardName(card(p.source_card_id))+' returns chosen '+cardName(card(pid))+' from Discard Pile to hand.'); } } });
       if(p.resolve_to==='replenish_to_deck'){ shufflePile(destinationDeck);queueDiscardToDeckGhosts(appState,p.side,returnedToDeck); pushLog(appState,'Replenish shuffles the Main Deck after returning 2 cards.');var handBeforeDraw=sideHand(appState,p.side).length;drawOne(appState,p.side,false,{reason:'CARD_EFFECT'});cardMoves.push({from:'Main Deck',to:'Hand',count:Math.max(0,sideHand(appState,p.side).length-handBeforeDraw),known:false});pushLog(appState,'Replenish draws 1 card after the shuffle.'); }
-      if(picked.length)cardMoves.unshift({from:'Discard',to:p.resolve_to==='replenish_to_deck'?'Main Deck':'Hand',card_ids:picked.map(function(x){return x.card_id;}),known:true});
+      if(p.resolve_to==='restock_to_deck'){shufflePile(destinationDeck);queueDiscardToDeckGhosts(appState,p.side,returnedToDeck);pushLog(appState,'Restock returns 3 cards and shuffles the Main Deck.');}
+      if(picked.length)cardMoves.unshift({from:'Discard',to:/^(replenish|restock)_to_deck$/.test(p.resolve_to)?'Main Deck':'Hand',card_ids:picked.map(function(x){return x.card_id;}),known:true});
     }
     if(cardMoves.length){var srcEvent=findPlayedEventStrict(appState,p.side,(p.action&&(p.action.player_event_id||p.action.ai_event_id))||'');
       if(!srcEvent)srcEvent=((p.side==='PLAYER'?appState.playerPlayedEvents:appState.opponentPlayedEvents)||[]).find(function(e){return e&&e.card_id===p.source_card_id;});
@@ -10482,8 +10165,9 @@
           else hnd.push(hid);
         });
       } else {
-        var pile=sideDiscard(state,side), dest=deckForSide(state,side),returnedToDeck=0; picks.sort(function(a,b){return b.discard_index-a.discard_index;}).forEach(function(pick){var idx=pick.discard_index;if(pile[idx]!==pick.card_id)idx=pile.indexOf(pick.card_id);if(idx<0)return;var did=pile.splice(idx,1)[0];if(opts.resolve_to==='replenish_to_deck'){dest.push(did);returnedToDeck++;}else {var chosenHand=sideHand(state,side);chosenHand.push(did);recordPublicSelectedPickup(state,side,did,'Discard',sourceCard.card_id,chosenHand.length-1);publiclySelected.push(did);}});
+        var pile=sideDiscard(state,side), dest=deckForSide(state,side),returnedToDeck=0; picks.sort(function(a,b){return b.discard_index-a.discard_index;}).forEach(function(pick){var idx=pick.discard_index;if(pile[idx]!==pick.card_id)idx=pile.indexOf(pick.card_id);if(idx<0)return;var did=pile.splice(idx,1)[0];if(/^(replenish|restock)_to_deck$/.test(opts.resolve_to)){dest.push(did);returnedToDeck++;}else {var chosenHand=sideHand(state,side);chosenHand.push(did);recordPublicSelectedPickup(state,side,did,'Discard',sourceCard.card_id,chosenHand.length-1);publiclySelected.push(did);}});
         if(opts.resolve_to==='replenish_to_deck'){shufflePile(dest);queueDiscardToDeckGhosts(state,side,returnedToDeck);drawOne(state,side,false,{reason:'CARD_EFFECT'});pushLog(state,cardName(sourceCard)+' auto-selects '+picks.length+' legal Discard card(s), shuffles the Main Deck, then draws 1 card.');}
+        else if(opts.resolve_to==='restock_to_deck'){shufflePile(dest);queueDiscardToDeckGhosts(state,side,returnedToDeck);pushLog(state,'Restock returns 3 cards and shuffles the Main Deck.');var evt=(state.opponentPlayedEvents||[]).find(function(e){return e.card_id===sourceCard.card_id;});if(evt)evt.card_movements=(evt.card_movements||[]).concat([{from:'Discard',to:'Main Deck',card_ids:picks.map(function(x){return x.card_id;}),known:true}]);}
         else pushLog(state,cardName(sourceCard)+' auto-selects '+picks.length+' legal Discard card(s).');
       }
       // RC41 Card Played: AI auto-search is also a public selection; attach the
@@ -10507,10 +10191,6 @@
   }
   function resolveSixthSense(state, side, c, hostSide, hostLane, attachmentSlot, commitToken){
     return startCardSearchChoice(state,{side:side, zone:'deck', sourceCard:c, commit_token:commitToken, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, predicate:legalDefSkillCard, title:'Sixth Sense — Choose DEF Skill', instruction:'Choose 1 legal DEF Response Skill from your deck and add it to your hand. The deck shuffles after this search.', confirm_text:'Add DEF Skill'});
-  }
-  function applyPoisonMist(state, side, sourceHero, c){
-    var targetSide=side==='PLAYER'?'AI':'PLAYER', count=0; LANE_ORDER.forEach(function(lane){ var h=sideHeroes(state,targetSide)[lane]; if(h && Number(h.hp||0)>0){ var r=applyStatusEffectToHero({kind:'inflict_status', status:'Poison', duration_turns:2, raw_duration:'2'},h,sourceHero,'Poison Mist',c); if(r && !/^Prevented /i.test(r)){ count++; } } });
-    pushLog(state, cardName(c)+' applies Poison to '+count+' active opponent Hero(es).'); return count;
   }
   function applyWildfire(state, side, sourceHero, c){
     var targetSide=side==='PLAYER'?'AI':'PLAYER', count=0; LANE_ORDER.forEach(function(lane){ var h=sideHeroes(state,targetSide)[lane]; if(h && Number(h.hp||0)>0 && !isLegacyModeHero(h)){ var r=applyStatusEffectToHero({kind:'inflict_status', status:'Burn', duration_turns:2, raw_duration:'2'},h,sourceHero,'Wildfire',c); if(r && !/^Prevented /i.test(r)){ count++; } } });
@@ -11412,7 +11092,7 @@
     });
     return out;
   }
-  // R3.7 Hidden Archives now retrieves an Item; the old Racial Token cap gate was retired.
+  // All v2.0 Legacy L002 effects use Main Deck Skill search.
   function legacyAbilityResourceAvailable(){ return true; }
   function legacyAbilityResourceBlockedReason(){ return 'Legacy Ability is not currently legal.'; }
   function legacyAbilityNeedsDiscardChoice(ability){ var t=ability&&ability.effect&&ability.effect.type; return t==='RETURN_DISCARD_TO_DECK'||t==='RETURN_DISCARD_TO_HAND'; }
@@ -11951,8 +11631,8 @@ function getActivatedHeroAbilities(state, side, lane){
     if(isRelentlessLevelingCard(c)){ if(startCardSearchChoice(state,{side:side, zone:'hand', sourceCard:c, commit_token:action.commit_token, host_side:action.source_side||side, host_lane:action.source_lane, attachmentSlot:attachmentSlot, predicate:nonUltimateSkillCard, resolve_to:'source_exp', title:'Relentless Leveling — Choose Skill Tribute', instruction:'Choose 1 non-Ultimate Skill from your hand to add as EXP to the Event source Hero. This does not consume the normal Tribute tracker.', confirm_text:'Add as EXP'})) return true; }
     if(isMagicCompassCard(c)){ if(startCardSearchChoice(state,{side:side, zone:'deck', sourceCard:c, commit_token:action.commit_token, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, filter:{family:'Skill',is_ultimate:false}, title:'Magic Compass — Choose Skill', instruction:'Choose 1 non-Ultimate Skill Card from your deck and add it to your hand. The deck shuffles after this search.', confirm_text:'Add Skill'})) return true; }
     if(isDejaVuCard(c)){ if(startCardSearchChoice(state,{side:side, zone:'discard', sourceCard:c, commit_token:action.commit_token, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, filter:{family:'Skill', is_ultimate:false}, title:'Déjà vu — Choose Skill from Discard', instruction:'Choose 1 non-Ultimate Skill from your Discard Pile and return it to your hand.', confirm_text:'Return Skill'})) return true; }
+    if(c.card_id==='S0-EVT-014'){if(startCardSearchChoice(state,{side:side,zone:'discard',sourceCard:c,commit_token:action.commit_token,host_side:hostSide,host_lane:hostLane,attachmentSlot:attachmentSlot,predicate:function(x){return !isUltimateCard(x);},max_count:3,required_count:3,resolve_to:'restock_to_deck',title:'Restock — Choose Cards',instruction:'Choose 3 non-Ultimate cards from your Discard Pile. Return them to your Main Deck, then shuffle.',confirm_text:'Return & Shuffle'}))return true;}
     if(isReplenishCard(c)){ var replenishCount=replenishReturnCount(c); if(startCardSearchChoice(state,{side:side, zone:'discard', sourceCard:c, commit_token:action.commit_token, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, predicate:archerNonUltimateSkillCard, max_count:replenishCount, required_count:replenishCount, resolve_to:'replenish_to_deck', title:'Replenish — Choose Archer Skills', instruction:'Choose exactly '+replenishCount+' non-Ultimate Archer Skill Cards from your Discard Pile, return them to your deck, shuffle, then draw 1 card.', confirm_text:'Return, Shuffle & Draw'})) return true; }
-    if(isPoisonMistCard(c) && sourceHero){ applyPoisonMist(state,side,sourceHero,c); }
     if(isWildfireCard(c) && sourceHero){ applyWildfire(state,side,sourceHero,c); }
     if(sourceHero && isArcherSkillCard(c)){ if(applyArcherTacticalEffects(state,side,c,sourceHero,hostSide,hostLane,attachmentSlot,action.commit_token)) return true; }
     if(sourceHero && Array.isArray(c.effect)){ c.effect.forEach(function(e){ if(e.kind==='create_active_effect' && e.effect_key==='enrage_next_attack_damage_plus_20'){ action.attachment_effect={modifier_amount:20,damage_type:'Physical'}; pushLog(state, cardName(c)+' Attachment gives '+cardName(card(sourceHero.card_id))+' +20 Physical Attack Damage this turn.'); } if(e.kind==='create_active_effect' && e.effect_key==='taunt'){ action.attachment_effect={restriction_type:'TAUNT_TARGET_RESTRICTION'}; pushLog(state, cardName(c)+' Attachment applies Taunt targeting restriction from '+cardName(card(sourceHero.card_id))+'.'); } if(e.kind==='gain_mana' && !isStealCard(c)){ gainMana(state,side,Number(e.amount||0)); pushLog(state, cardName(c)+' gains '+Number(e.amount||0)+' Mana.'); } }); }
@@ -12038,6 +11718,20 @@ function getActivatedHeroAbilities(state, side, lane){
     else { finalizeCommittedSourceCard(state,action,action.source_side,action.card_id,'discard',{reason:'multi-target resolved'}); releaseHeldCardMotion(action.visual_hold_key,{type:'discard',side:action.source_side}); }
     state.pending=null; checkGameEnd(state);
   }
+  function runeforgedReleaseInfo(state,side,lane,slot){
+    if(!state||state.gameOver||state.turn!==side||state.phase!=='Battle'||state.pending||state.responseWindow)return null;
+    var pc=(state.pendingCastings||[]).find(function(x){return x.card_id==='S0-MAG-027'&&x.side===side&&(x.original_source_lane||x.source_lane)===lane&&Number(x.attachmentSlot)===Number(slot);});
+    var hero=sideHeroes(state,side)[lane];if(!pc||pc.forced_release||!isActiveHeroSlot(hero)||!castingSourceMatchesHero(pc,hero)||hasStatus(hero,'Sleep')||hasStatus(hero,'Stun')||Number(pc.counters)<1)return null;
+    var time=Math.min(3,Number(pc.counters)),targetLane=pc.locked_target_lane||pc.target_lane,target=sideHeroes(state,pc.target_side)[targetLane];
+    var snap=castingSnapshotForAction(state,{card_id:pc.card_id,source_side:side,source_lane:lane,target_side:pc.target_side,target_lane:targetLane,casting_release:true},hero,target);
+    var base=Number(snap.printed_damage),modifier=Number(snap.committed_damage)-base;
+    return {card_id:pc.card_id,lane:lane,slot:slot,token:pc.commit_token||null,time:time,base:base,modifier:modifier,damage:base*time+modifier,target:targetLane};
+  }
+  function commitRuneforgedRelease(lane,slot,token,time){
+    var info=runeforgedReleaseInfo(appState,'PLAYER',lane,slot);if(!info||info.token!==token||info.time!==time)return false;
+    var pc=(appState.pendingCastings||[]).find(function(x){return x.card_id===info.card_id&&x.side==='PLAYER'&&(x.original_source_lane||x.source_lane)===lane&&Number(x.attachmentSlot)===Number(slot);});
+    pc.manual_release_requested=true;resolvePendingCastingsFor(appState,'PLAYER');if((appState.pendingCastings||[]).indexOf(pc)>=0)delete pc.manual_release_requested;syncCounts(appState);render();return true;
+  }
   function resolvePendingCastingsFor(state, side){
     // Restored/imported states may already contain Stun. Cancel before checking
     // phase, readiness, counter threshold, Sleep, or an unrelated pending UI.
@@ -12055,9 +11749,22 @@ function getActivatedHeroAbilities(state, side, lane){
         remain.push(pc);return;
       }
       if(pc.resolve_phase==='counter_draw'||isDrawCounterCastingCard(card(pc.card_id))){if(state.phase==='Battle'&&Number(pc.counters||0)>=requiredDrawCountersForCasting(card(pc.card_id)))resolveDrawCounterCasting(state,pc);else remain.push(pc);return;}
-      if(pc.resolve_phase==='casting_progress' && (state.phase!=='Battle'||(!pc.forced_release&&Number(pc.counters||0)<Number(pc.required_counters||1)))){remain.push(pc);return;}
+      if(pc.resolve_phase==='casting_progress'){
+        if(state.phase!=='Battle'){remain.push(pc);return;}
+        if(!pc.forced_release){
+          if(isRuneforgedBurst(card(pc.card_id))){
+            var t=Number(pc.counters||0),requested=pc.manual_release_requested===true;
+            if(t<1){remain.push(pc);return;}
+            if(pc.side==='PLAYER'||state.pvpHumanVsHuman){if(!requested){remain.push(pc);return;}}
+            else if(t<Number(pc.required_counters||3)){
+              var ri=runeforgedReleaseInfo(state,pc.side,pc.original_source_lane||pc.source_lane,pc.attachmentSlot),victim=sideHeroes(state,pc.target_side)[pc.locked_target_lane||pc.target_lane];
+              if(!ri||!isActiveHeroSlot(victim)||ri.damage<Number(victim.hp)){remain.push(pc);return;}
+            }
+          }else if(Number(pc.counters||0)<Number(pc.required_counters||1)){remain.push(pc);return;}
+        }
+      }
       var c=card(pc.card_id),originalLane=pc.original_source_lane||pc.source_lane,sourceHero=sideHeroes(state,pc.side)[originalLane];
-      function castingAttachment(){return (state.activeAttachments||[]).find(function(a){return a&&a.side===pc.side&&a.card_id===pc.card_id&&(a.commit_token===pc.commit_token||Number(a.slot)===Number(pc.attachmentSlot));})||null;}
+      function castingAttachment(){return (state.activeAttachments||[]).find(function(a){return a&&a.side===pc.side&&a.card_id===pc.card_id&&a.lane===originalLane&&(a.commit_token===pc.commit_token||Number(a.slot)===Number(pc.attachmentSlot));})||null;}
       function clearAttachment(reason){var a=castingAttachment();if(a)releaseLocalAttachment(state,a,reason||'casting resolved');else releaseLocalAttachmentAt(state,pc.side,originalLane,pc.attachmentSlot,pc.card_id,reason||'casting resolved');}
       function cancelCasting(reason,logLine){if(logLine)pushLog(state,logLine);clearAttachment('casting canceled: '+reason);recordCastingExitEvent(state,pc,'CANCELED',reason);}
       if(!sourceHero||Number(sourceHero.hp||0)<=0||isLegacyModeHero(sourceHero)){cancelCasting('Source Hero was defeated or replaced before release.','CAST cancels: original source Hero was defeated or left '+originalLane+' before '+cardName(c)+' resolves.');return;}
@@ -12552,8 +12259,8 @@ function getActivatedHeroAbilities(state, side, lane){
       if(!/During your Draw Phase,\s*you may discard/i.test(String(printedAbility.text||'')))return;
       var stamp=String(state.round||1)+':'+side+':'+lane;
       if(state.s0BardDrawResolved&&state.s0BardDrawResolved[stamp])return;
-      var proposed={source_lane:lane,source_id:heroIdFrom(hero),name:klass==='Maestro'?'Orchestral Crescendo':'Prolonged Symphony',max_count:klass==='Maestro'?2:1};
-      if(!found||proposed.max_count>found.max_count)found=proposed;
+      var proposed={source_lane:lane,source_id:heroIdFrom(hero),name:klass==='Maestro'?'Orchestral Crescendo':'Prolonged Symphony',max_count:1,draw_count:klass==='Maestro'?2:1};
+      if(!found||proposed.draw_count>found.draw_count)found=proposed;
     });
     return found && (sideHand(state,side)||[]).length?found:null;
   }
@@ -12647,9 +12354,9 @@ function getActivatedHeroAbilities(state, side, lane){
     if(!valid||new Set(chosen).size!==chosen.length||chosen.length>current.max_count)return false;
     var stamp=String(state.round||1)+':'+side+':'+current.source_lane;state.s0BardDrawResolved=state.s0BardDrawResolved||{};state.s0BardDrawResolved[stamp]=true;
     chosen.sort(function(a,b){return b-a;}).forEach(function(i){sideDiscard(state,side).push(hand.splice(i,1)[0]);});
-    if(chosen.length)drawMany(state,side,chosen.length,{reason:'BARD_CLASS_ABILITY',deferAnimation:!!SUPPRESS_RENDER});
-    pushLog(state,side+' resolves '+current.name+': discarded '+chosen.length+' Hand card(s), drew up to '+chosen.length+' Main Deck card(s).');
-    if(side==='AI'&&!state.pvpHumanVsHuman)recordOpponentAction(state,'ABILITY',current.source_id,'AI '+current.name,'AI exchanges '+chosen.length+' Hand card(s) with '+current.name+'.',{source_side:'AI',source_lane:current.source_lane,result_lines:['Discarded '+chosen.length+'; drew up to '+chosen.length+'.']});
+    if(chosen.length)drawMany(state,side,current.draw_count,{reason:'BARD_CLASS_ABILITY',deferAnimation:!!SUPPRESS_RENDER});
+    pushLog(state,side+' resolves '+current.name+': discarded '+chosen.length+' Hand card(s), drew up to '+(chosen.length?current.draw_count:0)+' Main Deck card(s).');
+    if(side==='AI'&&!state.pvpHumanVsHuman)recordOpponentAction(state,'ABILITY',current.source_id,'AI '+current.name,'AI exchanges '+chosen.length+' Hand card(s) with '+current.name+'.',{source_side:'AI',source_lane:current.source_lane,result_lines:['Discarded '+chosen.length+'; drew up to '+(chosen.length?current.draw_count:0)+'.']});
     state.pending=null;finishDrawPhasePresentation(state,side);return true;
   }
   function toggleS0BardDrawIndex(index){
@@ -12683,7 +12390,7 @@ function getActivatedHeroAbilities(state, side, lane){
     var option=s0BardDrawOption(state,side);
     if(option && !state.pending){
       if(side==='AI'&&!state.pvpHumanVsHuman){resolveS0BardDrawExchange(state,side,option,aiChooseS0BardDrawIndexes(state,option));return;}
-      state.pending={type:'s0_bard_draw_choice',side:side,decision_side:side,source_lane:option.source_lane,ability_name:option.name,max_count:option.max_count,selected_indices:[],selection_active:side==='PLAYER'};
+      state.pending={type:'s0_bard_draw_choice',side:side,decision_side:side,source_lane:option.source_lane,ability_name:option.name,max_count:option.max_count,draw_count:option.draw_count,selected_indices:[],selection_active:side==='PLAYER'};
       pushLog(state,side+' may activate '+option.name+' during Draw Phase.');syncCounts(state);if(!SUPPRESS_RENDER)render();return;
     }
     state.drawPhaseResolvedFor=side;syncCounts(state);if(!SUPPRESS_RENDER)render();if(side==='PLAYER')autoAdvancePlayerDrawWhenReady(state);
@@ -13134,7 +12841,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(names.length) lines.push('Source: '+names.join(', '));
     return lines.join('\n') || ('Duration: '+duration);
   }
-  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return 'assets/counters/Counter-'+value+'.png';}
+  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return '/engine/assets/counters/Counter-'+value+'.png';}
   function glCounterHtml(value,label,cls){value=Number(value||0);if(value<1)return '';var face=Math.min(6,value);return '<span class="gl-die-counter '+esc(cls||'')+'" title="'+esc(label||('Counter '+face))+'" aria-label="'+esc(label||('Counter '+face))+'"><img src="'+esc(glCounterAsset(face))+'" alt="'+esc(String(face))+'"></span>'; }
   function glDieCounterAsset(value){return glCounterAsset(value);}
   
@@ -14514,7 +14221,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     if(!h || !drawn){ appState.pending=null; finishDrawReplacementChoice(appState,p.side||'PLAYER'); return; }
     if(SUPPRESS_RENDER || !$('choiceOverlay')) return;
     $('choiceTitle').textContent=p.abilityName+' — Draw Review'; $('choiceConfirm').style.display='none';
-    $('choiceBody').innerHTML='<div class="compact-decision-layout"><button class="compact-choice-card" type="button" data-preview="'+esc(drawn)+'"><img src="'+esc(fullFor(drawn))+'" alt="'+esc(cardName(card(drawn)))+'"></button><div class="compact-choice-actions"><button type="button" class="mini-action" data-draw-replacement-choice="keep"><strong>Keep Card</strong></button><button type="button" class="mini-action gold" data-draw-replacement-choice="redraw"><strong>Shuffle &amp; Redraw</strong></button></div></div>';
+    $('choiceBody').innerHTML='<div class="compact-decision-layout"><button class="compact-choice-card" type="button" data-preview="'+esc(drawn)+'"><img src="'+esc(fullFor(drawn))+'" alt="'+esc(cardName(card(drawn)))+'"></button><div class="compact-choice-actions"><button type="button" class="mini-action" data-draw-replacement-choice="keep"><strong>Keep Card</strong></button><button type="button" class="mini-action gold" data-draw-replacement-choice="redraw"><strong>Bottom &amp; Redraw</strong></button></div></div>';
     $('choiceOverlay').classList.add('open');
   }
   function finishDrawReplacementChoice(state, side){
@@ -14534,8 +14241,8 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       appState.pending=null;closeChoice();finishDrawReplacementChoice(appState,side);return false;
     }
     if(useRedraw){
-      var returned=hand.splice(idx,1)[0];deck.push(returned);shufflePile(deck);if(source)source.draw_replacement_used_turn=runtimeTurnStamp(appState);
-      pushLog(appState,(p.abilityName||'Draw Review')+' returns '+cardName(card(returned))+' to Main Deck, shuffles, then redraws.');appState.pending=null;closeChoice();
+      var returned=hand.splice(idx,1)[0];deck.push(returned);if(source)source.draw_replacement_used_turn=runtimeTurnStamp(appState);
+      pushLog(appState,(p.abilityName||'Draw Review')+' returns '+cardName(card(returned))+' to the bottom of Main Deck, then redraws.');appState.pending=null;closeChoice();
       if(SUPPRESS_RENDER){drawOne(appState,side,true,{suppressDrawReplacement:true,deferAnimation:true});finishDrawReplacementChoice(appState,side);return true;}
       appState.drawPresentationPending=true;var reservation=reserveMainDeckDraw(appState,side,true,{reason:'DRAW_REPLACEMENT',suppressDrawReplacement:true});syncCounts(appState);render();queueReservedMainDeckDraw(reservation,appState,{onComplete:function(){appState.drawPresentationPending=false;finishDrawReplacementChoice(appState,side);}});return true;
     }
@@ -17321,6 +17028,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         toggleResponseManaShardChoice:toggleResponseManaShardChoice,
         commitMagicalSurgeChoice:commitMagicalSurgeChoice,
         commitDrawReplacementChoice:commitDrawReplacementChoice,
+        commitRuneforgedRelease:commitRuneforgedRelease,
         selectStatusRemovalChoice:selectStatusRemovalChoice,
         selectSaintPurifyChoice:selectSaintPurifyChoice,
         resolveStonebloodChoice:resolveStonebloodChoice,
@@ -17531,6 +17239,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     // Counts and values that already have authoritative engine helpers.
     if(!incoming&&id==='S0-EVT-012')return 'All allies: Damage Reduction '+rc41DefensiveReduction(state,side)+' (Physical/Magical)\n2 Turns';
     if(!incoming&&id==='S0-EVT-011')return 'All allies: Attack Damage +'+rc41CoordinationBonus(state,side)+' (Physical/Magical)\nThis Turn';
+    if(!incoming&&id==='S0-EVT-014')return 'Return 3 non-Ultimate cards from Discard to Main Deck. Shuffle.';
     if(!incoming&&(id==='S0-EVT-001'||id==='S0-EVT-013'))return 'Shuffle '+plural(handN,'Hand card')+' into Deck.\n'+draw(id==='S0-EVT-001'?5:oppHandN,deckN+handN);
     if(!incoming&&id==='S0-EVT-008')return 'Gain '+plural(Math.max(0,Math.min(1,RACIAL_TOKEN_CAP-Number(state[racialTokenKey(side)]||0))),'Racial Token')+'.';
     if(!incoming&&(id==='S0-MAG-006'||id==='S0-ITM-005'))return 'Gain '+plural(manaGain(2),'Mana card')+'.';
@@ -18239,6 +17948,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       if(!group)group={side:side,event:evt,chainEvents:[],chainTrace:playedCancelTrace(appState,evt.card_played_chain_id)};
       return{title:'Card Played — '+v204PlayedActor(side,false),html:v94EventDetailHtml(group,side)};
     },
+    runeforgedReleaseInfo:function(lane,slot){return runeforgedReleaseInfo(appState,'PLAYER',lane,slot);},
     intent:function(name,args){return window.GL_LOCAL_AI_BRIDGE.applyServerIntent(name,args||[]);},
     cardView:function(id){var c=card(id)||{};function abs(src){try{return new URL(src,location.href).href;}catch(e){return src||'';}}return{id:id,name:cardName(c),family:cardFamily(c),subtype:cardSubtype(c),thumb:abs(thumbFor(id)),full:abs(fullFor(id)),isAttack:isAttackCard(c),isResponse:isResponseOnly(c),isUltimate:isUltimateCard(c)};},
     manaAsset:function(sh){return (function(src){try{return new URL(src,location.href).href;}catch(e){return src||'';}})(manaShardAsset(sh));},
@@ -18984,20 +18694,19 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     initCards(); var oldApp=appState,oldMatch=matchStarted,oldSuppress=SUPPRESS_RENDER; SUPPRESS_RENDER=true; matchStarted=true;
     try{
       var expected={
-        'S0-ARC-L001':['golden_arrows','RETURN_DISCARD_TO_DECK',1],
+        'S0-ARC-L001':['golden_arrows','DRAW_CARDS',2],
         'S0-ARC-L002':['falconers_whistle','SEARCH_DECK_TO_HAND',1],
-        'S0-CLE-L001':['sun_god_church','SEARCH_DECK_TO_HAND',1],
-        'S0-CLE-L002':['wand_of_first_light','DRAW_CARDS',3],
-        'S0-MAG-L001':['ancestral_tome','RETURN_DISCARD_TO_DECK',1],
-        'S0-MAG-L002':['arcane_wand','RETURN_DISCARD_TO_HAND',1],
-        'S0-THF-L001':['hidden_stash','RETURN_DISCARD_TO_DECK',1],
-        'S0-THF-L002':['hidden_archives','GAIN_RACIAL_TOKEN',1],
-        'S0-WAR-L001':['warriors_relic','DRAW_CARDS',1],
-        'S0-WAR-L002':['statue_of_the_lightbringer','RETURN_DISCARD_TO_DECK',2]
+        'S0-CLE-L001':['sun_god_church','DRAW_CARDS',2],
+        'S0-CLE-L002':['wand_of_first_light','SEARCH_DECK_TO_HAND',1],
+        'S0-MAG-L001':['ancestral_tome','DRAW_CARDS',2],
+        'S0-MAG-L002':['arcane_wand','SEARCH_DECK_TO_HAND',1],
+        'S0-THF-L001':['hidden_stash','DRAW_CARDS',2],
+        'S0-THF-L002':['hidden_archives','SEARCH_DECK_TO_HAND',1],
+        'S0-WAR-L001':['warriors_relic','DRAW_CARDS',2],
+        'S0-WAR-L002':['statue_of_the_lightbringer','SEARCH_DECK_TO_HAND',1]
       };
       for(var id in expected){var la=legacyAbilityData(card(id)),x=expected[id];if(!la||la.action_key!==x[0]||!la.effect||la.effect.type!==x[1]||Number(la.effect.count)!==x[2])return{ok:false,reason:'Latest Legacy resolver data mismatch',card_id:id,ability:la};}
-      if(!(legacyAbilityData(card('S0-ARC-L002')).effect.filter||{}).any_card)return{ok:false,reason:'Falconer’s Whistle any-card deck search missing'};
-      if((legacyAbilityData(card('S0-THF-L001')).effect.filter||{}).card_family!=='Item')return{ok:false,reason:'Hidden Stash Item filter missing'};
+      for(var id in expected){if(id.endsWith('L002')&&(legacyAbilityData(card(id)).effect.filter||{}).card_family!=='Skill')return{ok:false,reason:'Legacy Skill search filter missing',card_id:id};}
       var s=buildInitialMatchState(); appState=s; s.turn='PLAYER'; s.phase='Deploy'; s.racial=2; s.playerHeroes.LEFT.card_id='S0-ARC-H001';
       if(racialTokenSpentThisTurn(s,'PLAYER'))return{ok:false,reason:'Fresh player should not be token-spend blocked'};markRacialTokenSpent(s,'PLAYER');
       if(!racialTokenSpentThisTurn(s,'PLAYER')||!racialAbilityUsedThisTurnByHero(s,s.playerHeroes.LEFT)||!racialAbilityUsedThisTurnByHero(s,s.playerHeroes.CENTER))return{ok:false,reason:'Player-wide Racial Token spend gate missing'};

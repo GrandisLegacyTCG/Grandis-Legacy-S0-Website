@@ -3713,3 +3713,14 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-s
 .gl-result-buttons>button,.gl-phone-ability-actions>button{min-width:0;flex-shrink:1;}
 /* Countdown text may still reflow below the intact Match Result button group. */
 .gl-result-buttons{max-width:100%;}
+
+/* F65: motion is isolated from popup layout. The viewport clips only the
+ * decorative flight layer, never the real popup content or its scrollport. */
+.gl-center-flight-layer{position:fixed;inset:0;z-index:24501;overflow:hidden;contain:strict;pointer-events:none!important;}
+.gl-center-flight-plane{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none!important;}
+.gl-center-flight-motion{position:absolute;transform-origin:center center;pointer-events:none!important;}
+.gl-center-flight-layer *{pointer-events:none!important;}
+
+/* RC48: attachment release uses existing card action visual language. */
+.attachment-card>.gl-runeforged-actions{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 4px);display:flex;opacity:1;pointer-events:auto;z-index:301;white-space:nowrap}
+.attachment-card>.gl-runeforged-actions>button{height:auto;min-height:16px;padding:3px 6px;font-size:clamp(7px,calc(.72 * var(--gl-layout-vw,1vw)),12px);pointer-events:auto}

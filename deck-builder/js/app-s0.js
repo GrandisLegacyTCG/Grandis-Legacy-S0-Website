@@ -144,7 +144,7 @@ function buildProgressions(){
   // Melody & Bromir are now available via user-supplied Ultimates; class abilities remain draft.
   // Hide incomplete progressions from BOTH hero selectors, while keeping the source records.
   const owners=new Set(state.cards.filter(card=>card.family==='Skill'&&card.ultimate?.isUltimate)
-    .map(card=>/^Only\s+([^ ]+)\s+can\s+use\b/i.exec(String(card.ultimate.owner||''))?.[1]?.toLowerCase())
+    .map(card=>String(card.ultimate.ownerName||card.ultimate.owner||'').toLowerCase())
     .filter(Boolean));
   state.progressions=Array.from(byBase.values()).filter(progression=>
     owners.has(String(progression.name||'').split(/\s+/)[0].toLowerCase())
@@ -312,11 +312,13 @@ function filteredMainCards(){
   }).sort(idSort);
 }
 function renderLibrary(){
+  hideHover();
   const tab=state.libraryTab;
   $('heroLibrary').hidden=tab!=='heroes';$('cardLibrary').hidden=tab==='heroes';
   if(tab==='heroes')renderHeroLibrary();
   else if(tab==='legacies')renderLegacyLibrary();
   else renderMainLibrary();
+  bindLibraryHover();
 }
 function renderHeroLibrary(){
   const progressions=filteredProgressions(),selectedIds=new Set(state.slots.map(slot=>slot.progressionId).filter(Boolean)),full=selectedIds.size>=3;
@@ -329,7 +331,7 @@ function renderHeroLibrary(){
     const classIssue=!selected&&blankIndex>=0?baseClassLimitIssue(nextSlots):'';
     const baseBlocked=Boolean(classIssue);
     return `<article class="hero-package ${selected?'selected':baseBlocked?'base-class-blocked':''}" data-hero-package-id="${progression.id}">
-      <div class="hero-rank-cards" draggable="true" data-hero-library-drag="${progression.id}" aria-label="Drag ${esc(progression.name)} to a formation slot">${cards.map(card=>`<span class="hero-rank-card"><img loading="lazy" decoding="async" src="${cardPreviewSrc(card)}" data-gl-original-src="${card.image}" alt="${esc(card.name)}"></span>`).join('')}</div>
+      <div class="hero-rank-cards" draggable="true" data-hero-library-drag="${progression.id}" aria-label="Drag ${esc(progression.name)} to a formation slot">${cards.map(card=>`<span class="hero-rank-card" data-library-hover-id="${card.id}"><img loading="lazy" decoding="async" src="${cardPreviewSrc(card)}" data-gl-original-src="${card.image}" alt="${esc(card.name)}"></span>`).join('')}</div>
       <div class="hero-package-info"><span class="info-label">HERO NAME</span><h3>${esc(progression.name)}</h3><dl><div><dt>RACIAL</dt><dd>${esc(progression.race)}</dd></div><div><dt>LINEAGES</dt><dd>${progressionLineageRows(progression).map(esc).join('<br>')}</dd></div></dl>
       <button class="hero-select ${selected?'remove':''}" type="button" data-hero-action="${progression.id}" ${!selected&&(full||baseBlocked)?'disabled':''}>${selected?'REMOVE HERO':'SELECT HERO'}</button>${baseBlocked?`<small class="hero-base-class-limit">${esc(classIssue)} Replace an existing Hero to choose this progression.</small>`:''}</div>
     </article>`;
@@ -345,7 +347,7 @@ function renderLegacyLibrary(){
   const cards=filteredLegacies();$('libraryResultCount').textContent=`${cards.length} of ${state.legacyCards.filter(card=>card.family==='LegacyModeDefinition').length} Legacy cards`;
   $('cardLibrary').innerHTML=cards.map(card=>{
     const draggable=legacyDraggable(card),used=state.slots.some(slot=>slot.legacyId===card.id),unavailable=!draggable&&!used;
-    return `<article class="library-card ${draggable?'available':''} ${unavailable?'unavailable':''}" data-legacy-library-id="${card.id}" aria-label="${esc(card.name)}${draggable?' — drag to a matching slot or double-click when only one matching Base Class is selected':''}" ${draggable?`draggable="true" data-drag-type="legacy" data-card-id="${card.id}"`:''}>
+    return `<article class="library-card ${draggable?'available':''} ${unavailable?'unavailable':''}" data-legacy-library-id="${card.id}" data-library-hover-id="${card.id}" aria-label="${esc(card.name)}${draggable?' — drag to a matching slot or double-click when only one matching Base Class is selected':''}" ${draggable?`draggable="true" data-drag-type="legacy" data-card-id="${card.id}"`:''}>
       <span class="card-frame"><img loading="lazy" decoding="async" src="${cardPreviewSrc(card)}" data-gl-original-src="${card.image}" alt="${esc(card.name)}">${used?'<span class="owned-badge">×1</span>':''}${unavailable?'<span class="lock-dot">●</span>':''}<button class="library-review-button" type="button" draggable="false" data-open-review-id="${card.id}" aria-label="Review ${esc(card.name)}"><img src="assets/ui/expand.png" alt=""></button></span><span class="library-card-name">${esc(card.name)}</span>
     </article>`;
   }).join('');
@@ -364,7 +366,7 @@ function renderMainLibrary(){
   $('libraryResultCount').textContent=`${cards.length} of ${total} cards`;
   $('cardLibrary').innerHTML=cards.map(card=>{
     const compatible=cardCompatible(card),available=hasHeroes&&compatible,qty=state.deck[card.id]||0;
-    return `<article class="library-card ${available?'available':'unavailable'}" data-main-library-id="${card.id}" ${available?`draggable="true" data-drag-type="main-add" data-card-id="${card.id}"`:''} aria-label="${esc(card.name)}${available?' — left click or drag to add, right click to remove':' — unavailable'}">
+    return `<article class="library-card ${available?'available':'unavailable'}" data-main-library-id="${card.id}" data-library-hover-id="${card.id}" ${available?`draggable="true" data-drag-type="main-add" data-card-id="${card.id}"`:''} aria-label="${esc(card.name)}${available?' — left click or drag to add, right click to remove':' — unavailable'}">
       <span class="card-frame"><img loading="lazy" decoding="async" src="${cardPreviewSrc(card)}" data-gl-original-src="${card.image}" alt="${esc(card.name)}">${qty?`<span class="owned-badge">×${qty}</span>`:''}${!available?'<span class="lock-dot">●</span>':''}<button class="library-review-button" type="button" draggable="false" data-open-review-id="${card.id}" aria-label="Review ${esc(card.name)}"><img src="assets/ui/expand.png" alt=""></button></span><span class="library-card-name">${esc(card.name)}</span>
     </article>`;
   }).join('');
@@ -641,14 +643,33 @@ function bindCardReviewAndHover(root){
     element.addEventListener('mouseleave',hideHover);
   });
 }
-function showHover(cardId,anchor){
-  if(window.innerWidth<=760||state.dragging||document.querySelector('dialog[open]'))return;
-  const card=cardById(cardId),box=$('hoverCardZoom'),image=$('hoverCardZoomImage');if(!card||!anchor)return;
+window.addEventListener('resize',hideHover);
+document.addEventListener('scroll',hideHover,true);
+window.addEventListener('blur',hideHover);
+function bindLibraryHover(){
+  document.querySelectorAll('.library-shell [data-library-hover-id]').forEach(element=>{
+    element.addEventListener('mouseenter',()=>showHover(element.dataset.libraryHoverId,element,'library'));
+    element.addEventListener('mouseleave',hideHover);
+  });
+}
+function showHover(cardId,anchor,origin='deck'){
+  if(window.innerWidth<=760||!window.matchMedia('(hover:hover) and (pointer:fine)').matches||state.dragging||document.querySelector('dialog[open]'))return;
+  const card=cardById(cardId),box=$('hoverCardZoom'),image=$('hoverCardZoomImage');if(!card||!anchor||!box||!image)return;
+  box.style.width='';box.style.height='';
+  const rect=anchor.getBoundingClientRect();
+  const library=document.querySelector('.library-shell')?.getBoundingClientRect();
+  if(origin==='library'&&!library)return;
   image.src=card.image;image.alt=`${card.name} preview`;box.hidden=false;box.classList.add('is-visible');box.setAttribute('aria-hidden','false');
-  const rect=anchor.getBoundingClientRect(),previewRect=box.getBoundingClientRect(),width=previewRect.width||250,height=previewRect.height||350;
-  // Preserve the original per-row vertical placement; only shift the horizontal anchor.
-  // The preview's center X aligns to the hovered row's left edge.
-  let x=rect.left-(width/2),y=rect.top-height-10;
+  const previewRect=box.getBoundingClientRect();let width=previewRect.width||250,height=previewRect.height||350;
+  let x=rect.left-width/2,y=rect.top-height-10;
+  if(origin==='library'){
+    x=library.right+10;
+    const maxWidth=Math.min(window.innerWidth-x-8,(window.innerHeight-16)*5/7);
+    if(maxWidth<120){hideHover();return;}
+    width=Math.min(width,maxWidth);height=width*7/5;
+    box.style.width=`${width}px`;box.style.height=`${height}px`;
+    y=rect.top+(rect.height-height)/2;
+  }
   x=Math.max(8,Math.min(x,window.innerWidth-width-8));y=Math.max(8,Math.min(y,window.innerHeight-height-8));
   box.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
 }
@@ -835,7 +856,7 @@ function standardReviewHtml(card){
       }
       return `<div class="review-effect-row no-metric"><div class="review-effect-class"><span>CLASS</span><strong>${esc(parsed.className||card.classGroup||'—')}</strong></div><div class="review-effect-rank"><span>RANK</span><strong${rankClass}>${esc(rankText)}</strong></div><div class="review-effect-info full-span"><span>SKILL EFFECT</span><p>${esc(effectText)}</p></div></div>`;
     }).join('');
-    const rules=isUltimate&&card.ultimate?.owner?`<div class="review-ultimate-rules"><span>ULTIMATE RULES</span><p>${esc(/\bcan use this card\b/i.test(String(card.ultimate.owner))?card.ultimate.owner:`Only ${card.ultimate.owner} can use this card or Tribute it for EXP.`)}</p></div>`:'';
+    const rules=isUltimate&&card.ultimate?.owner?`<div class="review-ultimate-rules"><span>ULTIMATE RULES</span><p>${esc(card.ultimate.printedRules||`Only ${card.ultimate.owner} can use this card or Tribute it for EXP.`)}</p></div>`:'';
     $('reviewRows').innerHTML=effectRows+rules;
   }else if(card.family==='Item'){
     const effect=rows.map(row=>row.effect_text||row.text||row.damage_text||'').filter(Boolean).join(' ');
@@ -1043,7 +1064,7 @@ function s0Validation(){
 function s0Export(style){
  const deck=s0Draft(),validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'R4.0-MainDeck_R4.1-LegacyDeck-PlayerRulebook-v3.4',rulebook:'v3.4',season:'S0',builder_version:'1.72',style,
+  source_authority:'S0-Card-Artwork-v2.0-PlayerRulebook-v3.8',rulebook:'v3.8',season:'S0',builder_version:'1.73',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
   main_deck:deck.main_deck,shard_deck:deck.shard_deck,
