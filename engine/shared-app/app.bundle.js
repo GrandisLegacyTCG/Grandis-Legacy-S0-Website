@@ -6,7 +6,7 @@
   var GL_APP_MODE=String((typeof window!=='undefined'&&window.GL_APP_MODE)||'LOCAL_AI').toUpperCase();
   var IS_PVP_APP=GL_APP_MODE==='PVP';
   var IS_TUTORIAL_APP=GL_APP_MODE==='TUTORIAL';
-  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC48 v5 · Card Database v2.0 · Rulebook v3.8');
+  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC48 v6 · Card Database v2.0 · Rulebook v3.8');
   var PHASES=['Draw','Deploy','Battle','Reform','End'];
   var LANE_ORDER=['LEFT','CENTER','RIGHT'];
   var EXP_MAX_TOTAL=700;
@@ -17,7 +17,7 @@
   var GL_LAB_MANA_ASSET={Generic:'card-art/S0-MAN-001.webp',Warrior:'card-art/S0-MAN-002.webp',Mage:'card-art/S0-MAN-003.webp',Cleric:'card-art/S0-MAN-004.webp',Thief:'card-art/S0-MAN-005.webp',Archer:'card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v011-20261209':'gl-vs-ai-s0-rc48-v5-20261215';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v011-20261209':'gl-vs-ai-s0-rc48-v6-20261215';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -12528,7 +12528,7 @@ function getActivatedHeroAbilities(state, side, lane){
     return (state.pendingCastings||[]).map(function(pc){return pc.side===side?castingReleaseState(state,pc):null;}).filter(function(x){return x&&x.mandatory;});
   }
   function castingReleaseRequiredMessage(state){
-    var names=mandatoryCastingReleases(state,'PLAYER').map(function(x){return cardName(x.card)+' ('+x.time+' '+x.unit+(x.time===1?'':'s')+')';});
+    var names=mandatoryCastingReleases(state,'PLAYER').map(function(x){var unit=x.unit==='counter'?'draw':x.unit;return cardName(x.card)+' ('+x.time+' '+unit+(x.time===1?'':'s')+')';});
     return names.length?'You must release '+(names.length===1?names[0]:names.slice(0,-1).join(', ')+' and '+names[names.length-1])+' first.':'';
   }
   function castingMandatoryReleaseRequired(state){return mandatoryCastingReleases(state,'PLAYER').length>0;}

@@ -4602,17 +4602,39 @@ function returnToHandSearchSessionKey(s,p){
       [c.card_id||'',c.deck_index??c.discard_index??c.hand_index??-1])
   });
 }
-let handSpotlightFrame=0,handSpotlightSignature='',lastCollectionHandTop=NaN;
+let handSpotlightFrame=0,handSpotlightSignature='',lastCollectionHandTop=NaN,lastCollectionLayoutKey='';
 function resetReturnToHandSearchDisplay(){
   glHandSearchSessionKey='';
   choiceOverlay.classList.remove('gl-choice-to-hand');
   document.body.classList.remove('gl-choice-to-hand-active');
   if(handSpotlightFrame)cancelAnimationFrame(handSpotlightFrame);
-  handSpotlightFrame=0;handSpotlightSignature='';lastCollectionHandTop=NaN;
+  handSpotlightFrame=0;handSpotlightSignature='';lastCollectionHandTop=NaN;lastCollectionLayoutKey='';
   choiceHandWindow.querySelector('.gl-hand-mask-cards').replaceChildren();
 }
 function handSearchArtwork(){
   return [...playerHandTrack.querySelectorAll(':scope > .hand-card:not(.gl-presentation-hidden):not(.gl-draw-reservation-slot) > .hand-art')].filter(im=>im.offsetWidth>0&&im.offsetHeight>0);
+}
+// F86: the spotlight follows the animated face, but the collection layout
+// uses the resting Hand footprint. Derive it from layout offsets and the
+// normal fan variables, never from the hovered/selected/animated card rect.
+function collectionRestingHandTop(sceneH){
+  const mobile=adaptiveStageActive(),scale=mobile?1:currentUiScale();
+  const track=mobile?uiLayoutRect(playerHandTrack):uiRect(playerHandTrack);
+  if(!track)return sceneH;
+  let artTop=sceneH;
+  for(const im of handSearchArtwork()){
+    const card=im.parentElement,style=getComputedStyle(card);
+    const w=card.offsetWidth,h=card.offsetHeight;
+    const angle=(parseFloat(style.getPropertyValue('--fan-rot'))||0)*Math.PI/180;
+    const lift=(parseFloat(style.getPropertyValue('--fan-lift'))||0)+h*.15;
+    const sin=Math.sin(angle),cos=Math.cos(angle);
+    // Resting transform: translateY(15% + fan lift), then rotate about
+    // the bottom-center of the Hand slot. Image and slot are 5:7 faces.
+    const x=im.offsetLeft,y=im.offsetTop,iw=im.offsetWidth,ih=im.offsetHeight;
+    const ys=[x,x+iw].flatMap(px=>[y,y+ih].map(py=>h+lift+(px-w/2)*sin+(py-h)*cos));
+    artTop=Math.min(artTop,track.top+(card.offsetTop+Math.min(...ys))*scale);
+  }
+  return Math.max(0,Math.min(sceneH,Math.floor(artTop-(artTop<sceneH?10:0))));
 }
 function positionReturnToHandSearch(){
   if(!choiceOverlay.classList.contains('gl-choice-to-hand'))return;
@@ -4627,7 +4649,8 @@ function positionReturnToHandSearch(){
   const put=(key,value)=>{const v=Math.round(value)+'px';if(choiceOverlay.style.getPropertyValue(key)!==v)choiceOverlay.style.setProperty(key,v)};
   put('--gl-choice-hand-x',left);put('--gl-choice-hand-y',top);
   put('--gl-choice-hand-w',Math.max(0,right-left));put('--gl-choice-hand-right',right);
-  put('--gl-choice-panel-cap',Math.max(1,top-14));
+  const restingTop=collectionRestingHandTop(sceneH);
+  put('--gl-choice-panel-cap',Math.max(1,restingTop-14));
   const group=choiceHandWindow.querySelector('.gl-hand-mask-cards');
   // Recover the card's affine transform in overlay coordinates. Overlapping
   // black shapes form a union in the luminance mask, including fan rotation.
@@ -4646,18 +4669,22 @@ function positionReturnToHandSearch(){
     const mask=choiceHandWindow.querySelector('mask');mask.setAttribute('x','0');mask.setAttribute('y','0');mask.setAttribute('width',sceneW);mask.setAttribute('height',sceneH);
     group.replaceChildren(...shapes.map(([w,h,r,a,b,c,d,x,y])=>{const el=document.createElementNS(handMaskNS,'rect');el.setAttribute('width',w);el.setAttribute('height',h);el.setAttribute('rx',r);el.setAttribute('transform',`matrix(${a} ${b} ${c} ${d} ${x} ${y})`);return el}));
   }
+  return restingTop;
+}
+function collectionLayoutKey(){
+  const root=document.documentElement,css=getComputedStyle(root),mobile=adaptiveStageActive();
+  // Real responsive inputs (not the animated Hand face or popup's own rect).
+  return [mobile,window.innerWidth,window.innerHeight,css.getPropertyValue('--gl-stage-logical-w'),css.getPropertyValue('--gl-stage-logical-h'),root.className,document.querySelector('.hero-card img.heroImg')?.offsetWidth||0].join('|');
 }
 function watchHandSpotlight(){
   if(handSpotlightFrame)return;
   const tick=()=>{
     handSpotlightFrame=0;
     if(!choiceOverlay.classList.contains('open')||!choiceOverlay.classList.contains('gl-choice-to-hand'))return;
-    positionReturnToHandSearch();
-    const panel=choiceOverlay.querySelector('.choice-panel'),edge=parseFloat(choiceOverlay.style.getPropertyValue('--gl-choice-hand-y'));
-    // Hand cards can shift without a viewport resize. Re-center the popup
-    // within the new upper band, not only after a collision with the Hand.
-    if(panel.offsetTop+panel.offsetHeight>edge-2||
-       (Number.isFinite(edge)&&Math.abs(edge-lastCollectionHandTop)>2))fitCollectionPopup();
+    const edge=positionReturnToHandSearch();
+    // Refit when the real Hand layout changes (e.g. a viewport/slot change),
+    // not when the live spotlight follows a raised or animated card.
+    if(!Number.isFinite(lastCollectionHandTop)||Math.abs(edge-lastCollectionHandTop)>2||collectionLayoutKey()!==lastCollectionLayoutKey)fitCollectionPopup();
     handSpotlightFrame=requestAnimationFrame(tick);
   };
   handSpotlightFrame=requestAnimationFrame(tick);
@@ -4673,17 +4700,24 @@ function fitCollectionPopup(){
   const W=mobile?parseFloat(style.getPropertyValue('--gl-stage-logical-w')):window.innerWidth;
   const H=mobile?parseFloat(style.getPropertyValue('--gl-stage-logical-h')):window.innerHeight;
   if(!(W>0&&H>0))return;
+  const scrollBefore=grid.scrollTop;
   const px=v=>parseFloat(v)||0;
   const set=(el,k,v)=>el.style.setProperty(k,v,'important');
   const top=Math.min(14,Math.max(6,Math.round(H*.02)));
-  const handTop=choiceOverlay.classList.contains('gl-choice-to-hand')?px(choiceOverlay.style.getPropertyValue('--gl-choice-hand-y')):H;
+  const handTop=choiceOverlay.classList.contains('gl-choice-to-hand')?collectionRestingHandTop(H):H;
   const bottom=Math.min(H-top,handTop-8);
   const maxH=Math.max(1,bottom-top);
   const bs=getComputedStyle(body), intro=body.querySelector('.choice-instruction');
-  const shell=panel.querySelector('.choice-head').offsetHeight+panel.querySelector('.choice-foot').offsetHeight+px(bs.paddingTop)+px(bs.paddingBottom)+2;
-  const introH=intro?intro.offsetHeight+px(getComputedStyle(intro).marginTop)+px(getComputedStyle(intro).marginBottom):0;
-  const maxGridH=Math.max(1,maxH-shell-introH);
   const pad=px(bs.paddingLeft)+px(bs.paddingRight)+4, gap=8;
+  // F86: measure each fit from a known layout, not from the last fitted
+  // width, scroll cap or centered offset. In particular, a selection rebuild
+  // and a viewport resize must not feed a previous fit back into measurement.
+  const measureBudget=()=>{
+    const shell=panel.querySelector('.choice-head').offsetHeight+panel.querySelector('.choice-foot').offsetHeight+px(bs.paddingTop)+px(bs.paddingBottom)+2;
+    const introH=intro?intro.offsetHeight+px(getComputedStyle(intro).marginTop)+px(getComputedStyle(intro).marginBottom):0;
+    set(body,'max-height',Math.max(1,maxH-shell+px(bs.paddingTop)+px(bs.paddingBottom))+'px');
+    return Math.max(1,maxH-shell-introH);
+  };
   // Reserve a side preview gutter on wide screens. On narrow screens the
   // preview may be smaller, but never make the grid artificially wide.
   const gutter=Math.min(mobile?180:245,Math.floor(W*.17));
@@ -4701,7 +4735,14 @@ function fitCollectionPopup(){
   // measuring the visible rows so even 8 columns fit on compact Desktops.
   const widthCap=Math.floor((maxGridW-(baseCols-1)*gap-10)/baseCols);
   // Measure actual tile chrome; a name and Select button are part of a row.
-  set(grid,'grid-template-columns',`repeat(1,${normal}px)`);
+  set(panel,'min-width','0');set(panel,'max-width',Math.max(1,W-2*top)+'px');
+  set(panel,'max-height',maxH+'px');set(panel,'height','auto');set(panel,'transform','none');
+  set(choiceOverlay,'align-items','flex-start');set(choiceOverlay,'padding-top',top+'px');set(choiceOverlay,'padding-bottom','0px');
+  const measureW=baseCols*Math.max(18,Math.min(normal,widthCap))+(baseCols-1)*gap+10;
+  set(panel,'width',Math.min(W-2*top,measureW+pad)+'px');
+  set(body,'max-height','none');set(grid,'max-height','none');set(grid,'width',measureW+'px');set(grid,'max-width','100%');
+  set(grid,'grid-template-columns',`repeat(1,${normal}px)`);set(grid,'grid-auto-columns',normal+'px');
+  let maxGridH=measureBudget();
   set(first,'width',normal+'px');set(first,'min-width','0');set(first,'max-width','none');
   const im=first.querySelector('img');
   const chrome=Math.max(12,first.offsetHeight-(im?.offsetHeight||0));
@@ -4711,10 +4752,6 @@ function fitCollectionPopup(){
   let cols=mobile?Math.max(1,Math.min(baseCols,Math.floor((maxGridW+gap)/(tile+gap)))):8;
   if(grid.children.length<=cols){tile=Math.max(18,Math.min(normal,widthCap,Math.floor((maxGridH-chrome)/1.4+artInset)));}
   set(first,'width','100%');
-  set(panel,'min-width','0');set(panel,'max-width',Math.max(1,W-2*top)+'px');
-  set(panel,'max-height',maxH+'px');set(panel,'height','auto');set(panel,'transform','none');
-  set(choiceOverlay,'align-items','flex-start');set(choiceOverlay,'padding-top',top+'px');set(choiceOverlay,'padding-bottom','0px');
-  set(body,'max-height',Math.max(1,maxH-shell+px(bs.paddingTop)+px(bs.paddingBottom))+'px');
   let rows=[],realGridBudget=0;
   // Wrapped headings/instructions and fractional layout may change after the
   // real panel width is applied. Re-measure the second row and reduce the
@@ -4729,7 +4766,8 @@ function fitCollectionPopup(){
     [...grid.children].forEach(el=>{for(const prop of ['grid-column-start','left','position'])el.style.removeProperty(prop)});
     set(panel,'width',Math.min(W-2*top,gridW+pad)+'px');
     set(grid,'grid-template-columns',`repeat(${cols},${tile}px)`);set(grid,'grid-auto-columns',tile+'px');
-    set(grid,'width',gridW+'px');set(grid,'max-width','100%');set(grid,'max-height',maxGridH+'px');
+    set(grid,'width',gridW+'px');set(grid,'max-width','100%');
+    maxGridH=measureBudget();set(grid,'max-height',maxGridH+'px');
     realGridBudget=Math.max(1,Math.min(maxGridH,grid.clientHeight));rows=[];
     const children=[...grid.children];
     for(let i=0;i<children.length;i+=cols){const row=children.slice(i,i+cols);rows.push(Math.max(...row.map(el=>el.offsetTop+el.offsetHeight))-first.offsetTop);}
@@ -4753,11 +4791,12 @@ function fitCollectionPopup(){
   // capped two-row internal scroll rather than translating the panel.
   const centeredTop=Math.max(top,Math.floor((top+bottom-panelH)/2));
   set(choiceOverlay,'padding-top',centeredTop+'px');
-  lastCollectionHandTop=handTop;
+  grid.scrollTop=scrollBefore;
+  lastCollectionHandTop=handTop;lastCollectionLayoutKey=collectionLayoutKey();
   choiceOverlay.dataset.collectionColumns=String(cols);
 }
 function resetCollectionPopup(){
-  lastCollectionHandTop=NaN;
+  lastCollectionHandTop=NaN;lastCollectionLayoutKey='';
   choiceOverlay.classList.remove('gl-collection-popup');delete choiceOverlay.dataset.collectionColumns;
   for(const k of ['align-items','padding-top','padding-bottom'])choiceOverlay.style.removeProperty(k);
   const panel=choiceOverlay.querySelector('.choice-panel'),body=panel.querySelector('.choice-body');
