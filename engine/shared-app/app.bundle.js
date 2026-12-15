@@ -6,7 +6,7 @@
   var GL_APP_MODE=String((typeof window!=='undefined'&&window.GL_APP_MODE)||'LOCAL_AI').toUpperCase();
   var IS_PVP_APP=GL_APP_MODE==='PVP';
   var IS_TUTORIAL_APP=GL_APP_MODE==='TUTORIAL';
-  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC48 v6 · Card Database v2.0 · Rulebook v3.8');
+  var GL_VERSION=IS_PVP_APP?'Grandis Legacy PvP v3.41 · VS AI v6.42 Battlefield · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':(IS_TUTORIAL_APP?'Grandis Legacy Tutorial v0.71 GitHub Pages · VS AI v6.48 Base · One Source v1.9.5 · Runtime Data v0.16.2 · Foundation v1.94.2 · Core v0.61':'Grandis Legacy VS AI Season 0 RC48 v7 · Card Database v2.0 · Rulebook v3.8');
   var PHASES=['Draw','Deploy','Battle','Reform','End'];
   var LANE_ORDER=['LEFT','CENTER','RIGHT'];
   var EXP_MAX_TOTAL=700;
@@ -17,7 +17,7 @@
   var GL_LAB_MANA_ASSET={Generic:'card-art/S0-MAN-001.webp',Warrior:'card-art/S0-MAN-002.webp',Mage:'card-art/S0-MAN-003.webp',Cleric:'card-art/S0-MAN-004.webp',Thief:'card-art/S0-MAN-005.webp',Archer:'card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v011-20261209':'gl-vs-ai-s0-rc48-v6-20261215';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v011-20261209':'gl-vs-ai-s0-rc48-v7-f90-20261216';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -3128,6 +3128,25 @@
       }
       return best?best.uids:null;
     }
+    // F87: an exact alternative can require exchanging more than the clicked
+    // shard (e.g. three 2-value shards plus one 1-value shard). Preserve the
+    // existing direct swap first, then find the closest exact combination
+    // respecting the user's explicit selection/deselection.
+    function recomposeExact(){
+      var best=null,total=Math.pow(2,pool.length),want=at<0;
+      for(var mask=0;mask<total;mask++){
+        var picks=[],sum=0,kept=0,regular=0;
+        for(var i=0;i<pool.length;i++)if(mask&(1<<i)){
+          var sh=pool[i],key=String(sh.uid);picks.push(key);sum+=valueOf(sh);
+          if(before.indexOf(key)>=0)kept++;if(sh.kind!=='CLASS')regular++;
+          if(sum>target)break;
+        }
+        if(sum!==target||(picks.indexOf(uid)>=0)!==want)continue;
+        var changes=before.length+picks.length-2*kept;
+        if(!best||changes<best.changes||(changes===best.changes&&regular>best.regular))best={uids:picks,changes:changes,regular:regular};
+      }
+      return best?best.uids:before;
+    }
     var beforePlan=computeExactManaPayment(state,side,c,target,before);
     // Payment opens with an exact recommendation. If a stale/invalid selection ever reaches
     // this handler, restore a valid recommendation instead of allowing an underpaid state.
@@ -3137,13 +3156,13 @@
       // value from currently-unselected Shards; if no exact replacement exists, keep it selected.
       var removed=pool.find(function(sh){return String(sh.uid)===uid;}),need=valueOf(removed),remaining=before.filter(function(x){return x!==uid;}),remainingSet={};remaining.forEach(function(x){remainingSet[x]=true;});
       var replacements=subsetForValue(pool.filter(function(sh){var k=String(sh.uid);return k!==uid&&!remainingSet[k];}),need);
-      return replacements?remaining.concat(replacements):before;
+      return replacements?remaining.concat(replacements):recomposeExact();
     }
     var toggled=pool.find(function(sh){return String(sh.uid)===uid;});if(!toggled)return before;
     // Selecting an unselected Shard is a swap: remove already-selected Shard(s) with the same
     // Mana value so the exact payment remains valid at all times.
     var removeUids=subsetForValue(pool.filter(function(sh){return before.indexOf(String(sh.uid))!==-1;}),valueOf(toggled),toggled.kind==='CLASS'&&valueOf(toggled)===2);
-    if(!removeUids)return before;
+    if(!removeUids)return recomposeExact();
     var removeSet={};removeUids.forEach(function(x){removeSet[x]=true;});
     return before.filter(function(x){return !removeSet[x];}).concat([uid]);
   }
@@ -4299,7 +4318,7 @@
   function aiIntermediateLegacyCosts(state,ability){
     var all=legacyCostCandidates(state,'AI',ability).slice();
     if(!aiIntermediate(state))return all;
-    if(challengeActive(state)){var seen=0;return all.filter(function(x){return !challengeLiveUltimate(state,x.card_id)&&!challengeReplenishProtected(state,x.card_id)&&!jenoz2CorePoison(state,x.card_id)&&(!challengeReplenish(state)||x.card_id!=='S0-ARC-014'||++seen<=1);});}
+    if(challengeActive(state)){return all.filter(function(x){return challengeLegacyDiscardAllowed(state,x.card_id);});}
     return all.filter(function(x){return !aiIntermediateTributableDeadSkill(state,x.card_id);});
   }
   // Evaluate a future Rank without consuming an actual Rank-Up card.
@@ -4317,6 +4336,20 @@
       }
       return false;
     });
+  }
+  // F89: permanent custody, independent of current Mana, status, Ready state
+  // or Rank. A living hybrid may use another Base Class's lower print.
+  function challengeLegacyDiscardAllowed(state,id){
+    var c=card(id);if(!c||!isSkillCard(c))return false;
+    if(!aiIntermediateSkillUsableByLiving(state,c))return true;
+    if(legalDefSkillCard(c)||!isAttackCard(c)||id==='S0-MAG-021'||challengeLiveUltimate(state,id)||challengeReplenishProtected(state,id)||jenoz2CorePoison(state,id))return false;
+    var rows=c.requirement&&c.requirement.printed_class_rank_requirements||[];
+    // Missing/ambiguous print metadata must never authorize a live-card discard.
+    if(!rows.length||aiIntermediateHighestPrintedRank(c)<=1)return false;
+    return !aiIntermediatePrintedRankOwner(state,c);
+  }
+  function challengeLegacyDefenseCount(state,hand){
+    return (hand||state.aiHand||[]).filter(function(id){var c=card(id);return legalDefSkillCard(c)&&aiIntermediateSkillUsableByLiving(state,c);}).length;
   }
   function aiAcquisitionTier(state,c){
     if(!c)return 0;
@@ -4363,7 +4396,7 @@
             var incoming={card_id:type==='Physical'?'S0-WAR-001':'S0-MAG-003',source_side:'PLAYER',source_lane:source,target_side:'AI',target_lane:lane,damage:80,damage_type:type,attack_type:area?'Area Attack':'Single Target',area:area,affected_lanes:area?activeNonLegacyLanes(sim,'AI'):[lane],cannot_block:false,cannot_dodge:false};
             responseOptionsFor(sim,'AI',incoming).forEach(function(o){var c=card(o.card_id);if(!c||!Number.isInteger(o.hand_index)||!(legalDefSkillCard(c)||String(c.classification||'')==='Protection'))return;
               var cost=responseCostForSource(c,sim.aiHeroes[o.source_lane],sim,'AI'),key=o.card_id+'|'+cost;
-              if(cost>0&&autoManaPaymentForAI(sim,'AI',c,cost).ok)out[key]={id:o.card_id,cost:cost};
+              if(cost>=0&&autoManaPaymentForAI(sim,'AI',c,cost).ok)out[key]={id:o.card_id,cost:cost};
             });
           });
         });
@@ -4517,11 +4550,14 @@
     if(!attack&&!defense&&aiAcquisitionTier(state,c)<3)return -10000;
     if(challengeActive(state)){
       if(challengeDeadSkill(state,id))return -10000;
-      var hand=state.aiHand||[],now=challengeForecastState(state,hand,false),future=challengeForecastState(state,hand,true),n=new Set(challengeDefenseOptions(now,hand).concat(challengeDefenseOptions(future,hand)).map(function(x){return x.id;})).size,goal=state.challengeProfile==='jenoz1'?2:1;
-      var value=aiAcquisitionScore(state,c,hand),adj=challengeAcquisitionAdjustment(state,c,hand);
-      if(defense&&adj>0&&n<goal)return value+20000;
-      if(attack&&adj>-450)return value+(n>=goal?12000:2500)+(challengeLiveUltimate(state,id)?600:0);
-      return value-(defense&&n>=goal?4500:0);
+      var hand=state.aiHand||[],n=challengeLegacyDefenseCount(state,hand),goal=state.challengeProfile==='jenoz1'?2:1;
+      // A defense remains an acquisition candidate even when unaffordable now.
+      // Do not search another permanently expendable attack just to pay it away.
+      if(challengeLegacyDiscardAllowed(state,id))return -10000;
+      var value=aiAcquisitionScore(state,c,hand);
+      if(defense&&n<goal)return value+20000;
+      if(attack&&n>=goal)return value+12000+(challengeLiveUltimate(state,id)?600:0);
+      return value;
     }
     return aiAcquisitionScore(state,c);
   }
@@ -4568,16 +4604,22 @@
     candidates=candidates.filter(function(a){
       var ability=a.legacy_entry&&a.legacy_entry.ability||{},effect=ability.effect||{},
         costs=aiIntermediateLegacyCosts(state,ability),need=legacyCostCount(ability);
-      if(costs.length<need)return false; // Tribute reserved dead-Hero Skills first.
+      if(costs.length<need)return false; // No protected live card may pay a Challenge Legacy.
+      var choiceState=state;
+      if(challengeActive(state)){
+        var indices=aiChooseLegacyCostIndexes(state,ability);
+        if(!legacyCostSelectionIsValid(ability,indices.length))return false;
+        choiceState=Object.assign({},state,{aiHand:state.aiHand.filter(function(_,i){return indices.indexOf(i)<0;}),aiDiscard:(state.aiDiscard||[]).concat(indices.map(function(i){return state.aiHand[i];}))});
+      }
       if(effect.type==='DRAW_CARDS'||effect.type==='DRAW_PER_DISCARD'){
         // L001: the owner's threshold is Hand <= 5 BEFORE paying 1 Skill.
         // Keep it above 5, and avoid consuming the last few mandatory draws.
         if((state.aiHand||[]).length>(challengeActive(state)?8:5)||(state.aiDeck||[]).length<=3)return false;
         a.score=100+Number(a.score||0);
       }else if(effect.type==='SEARCH_DECK_TO_HAND'||effect.type==='RETURN_DISCARD_TO_HAND'){
-        var picks=aiIntermediateLegacyAvailableChoices(state,ability);
+        var picks=aiIntermediateLegacyAvailableChoices(choiceState,ability);
         if(picks.length<legacyResultCount(ability))return false;
-        var best=Math.max.apply(null,picks.map(function(x){return aiIntermediateLegacyEffectPriority(state,ability,x.card_id);}));
+        var best=Math.max.apply(null,picks.map(function(x){return aiIntermediateLegacyEffectPriority(choiceState,ability,x.card_id);}));
         // Always prefer a meaningful L002 over L001 whenever both are legal.
         a.score=700+best/10+Number(a.score||0);
       }else a.score=Number(a.score||0);
@@ -4589,7 +4631,10 @@
   }
   function aiChooseLegacyCostIndexes(state,ability){
     var need=legacyCostCount(ability),candidates=aiIntermediateLegacyCosts(state,ability).slice();
-    if(challengeActive(state)){var hand=state.aiHand||[],defIds=new Set(challengeDefenseOptions(state,hand).map(function(x){return x.id;}));var value=function(x){var id=x.card_id,v=challengeDiscardValue(state,id);if(defIds.has(id)&&defIds.size===1&&hand.filter(function(y){return y===id;}).length===1)v-=20000;return v;};candidates.sort(function(a,b){return value(b)-value(a)||Number(a.hand_index)-Number(b.hand_index);});if(challengeReplenish(state)){var seen=0;candidates=candidates.filter(function(x){return x.card_id!=='S0-ARC-014'||++seen<=1;});}}
+    if(challengeActive(state)){
+      // Prefer completely unusable Skills before a live lower-print attack.
+      candidates.sort(function(a,b){return Number(!aiIntermediateSkillUsableByLiving(state,card(b.card_id)))-Number(!aiIntermediateSkillUsableByLiving(state,card(a.card_id)))||challengeDiscardValue(state,b.card_id)-challengeDiscardValue(state,a.card_id)||a.hand_index-b.hand_index;});
+    }
     else if(aiIntermediate(state))candidates.sort(function(a,b){return aiLegacyStrategicCardScore(state,a.card_id)-aiLegacyStrategicCardScore(state,b.card_id)||Number(a.hand_index)-Number(b.hand_index);});
     // Beginner pays with the earliest eligible Hand cards rather than optimizing value.
     return candidates.slice(0,Math.min(need,candidates.length)).map(function(x){return Number(x.hand_index);});
@@ -6547,6 +6592,64 @@
       // Heroes make conservation more valuable, but are not a hard legality cap.
       penalty:spent*(14+(otherReady?4:0)+(pool.length<=5?4:0))+Number(action.cost||0)};
   }
+  function challengeUltimateFollowup(state,action,rows){
+    var c=card(action.card_id),source=state.aiHeroes[action.source_lane];
+    if(!attackActsAsAreaForSource(state,c,source)&&!isDualArrowCard(c))return false;
+    if(isCastingCard(c)||!rows.length)return false;
+    var sim=challengeForecastState(state,aiCloneHandWithoutActionCard(state,action),false);
+    // Match the existing optional Surge policy and charge its additional shard.
+    var profile=magicalSurgeProfile(source),extra=0;
+    if(profile&&rows.some(function(r){return r.raw>aiAttackLaneProjection(state,Object.assign({},action,{use_magical_surge:false}),r.lane).raw;}))extra=Number(profile.cost||1);
+    var pool=challengeRemainingPool(state,action,extra);if(!pool)return false;
+    sim.aiManaPoolCards=pool;syncManaCountForSide(sim,'AI');
+    sim.aiHeroes[action.source_lane]=Object.assign({},source,{exhausted:sourceShouldExhaust(c,source)||source.exhausted});
+    sim.playerHeroes=Object.assign({},state.playerHeroes);
+    var affected={};
+    rows.forEach(function(row){
+      var h=state.playerHeroes[row.lane],def=challengeCommonDefenseForecast(state,action,row);
+      var damage=Math.min(row.projected,Math.max(0,row.effective-def.block));
+      // Forecast only plausible HP reduction; never assume a private DODGE is
+      // definitely held, and do not credit speculative secondary status.
+      if(row.immune||row.stoneblood||damage<=0)return;
+      sim.playerHeroes[row.lane]=Object.assign({},h,{hp:Math.max(1,Number(h.hp||0)-damage)});affected[row.lane]=true;
+    });
+    if(!Object.keys(affected).length)return false;
+    var saved=appState;appState=sim;
+    try{
+      return getLegalActions('AI',sim).some(function(a){
+        var follow=card(a.card_id);
+        if(a.type!=='PLAY_CARD'||!isAttackCard(follow)||isUltimateCard(follow)||isCastingCard(follow)||isAIChoiceHeavyCard(follow)||!challengeReserveAllows(sim,a))return false;
+        var after=aiAttackProjections(sim,a),before=aiAttackProjections(state,a);
+        return after.some(function(r){return affected[r.lane]&&r.lethal&&!before.some(function(b){return b.lane===r.lane&&b.lethal;});});
+      });
+    }finally{appState=saved;}
+  }
+  function challengeUltimateAllowed(state,action){
+    if(!challengeActive(state)||!action||action.type!=='PLAY_CARD')return true;
+    var c=card(action.card_id);if(!isUltimateCard(c)||!isAttackCard(c))return true;
+    if(isCastingCard(c)||isAIChoiceHeavyCard(c))return false;
+    // F90: only the actual attacking Hero at Rank III may spend a
+    // nonlethal Ultimate without a planned finishing opportunity.
+    var source=sideHeroes(state,'AI')[action.source_lane];
+    if(!isActiveHeroSlot(source))return false;
+    if(heroRank(source)>=3)return true;
+    var rows=aiAttackProjections(state,action);
+    return rows.some(function(r){return r.lethal;})||challengeUltimateFollowup(state,action,rows);
+  }
+  function challengePreferOrdinaryLethal(state,kills){
+    var ordinary=kills.filter(function(a){return !isUltimateCard(card(a.card_id));});
+    if(!ordinary.length)return kills;
+    return kills.filter(function(a){
+      if(!isUltimateCard(card(a.card_id)))return true;
+      var e=challengeAttackEconomy(state,a);if(!e)return true;
+      return !ordinary.some(function(b){
+        var other=challengeAttackEconomy(state,b);if(!other)return false;
+        return e.details.filter(function(r){return r.lethal;}).every(function(r){
+          return other.details.some(function(o){return o.lane===r.lane&&o.lethal&&Number(o.dodge)<=Number(r.dodge)&&Number(o.afterBlock>=o.hp)>=Number(r.afterBlock>=r.hp);});
+        });
+      });
+    });
+  }
   function challengeHasIndependentAttackUtility(state,action){
     var c=card(action.card_id),source=sideHeroes(state,'AI')[action.source_lane],text=String(branchEffectText(c,source)||'');
     // Preserve genuine resource/support effects, and existing deliberate
@@ -6573,6 +6676,7 @@
     if(aiAttackFullyAbsorbedByFormation(state,action))return -10000;
     if(!aiIntermediate(state))return aiBeginnerAttackScore(state,action);
     if(aiIntermediatePreserveSkillForRank(state,action))return -10000;
+    if(!challengeUltimateAllowed(state,action))return -10000;
     var c=card(action.card_id),rows=aiAttackProjections(state,action),damage=estimateAIDamage(state,action),base=damage;
     var economy=challengeAttackEconomy(state,action,rows);
     if(economy)base=economy.useful+.35*economy.safeUseful+180*economy.robustKills-45*economy.dodgeRisk;
@@ -6593,10 +6697,14 @@
       base+=aiIntermediateClassRacialBonus(state,action,target,type,damage);
     }
     if(isUltimateCard(c)){
-      // Do not spend a rare Ultimate on a weak ordinary hit.
-      if(!defeats && targets.length<2)base-=Math.max(190,damage*1.15);
-      else if(!defeats && targets.length>=2)base-=85;
-      else base+=105;
+      // F90: at Rank III, Challenge offensive Ultimates compete on
+      // normal tactical value; lethal retains the existing bonus.
+      // Intermediate and lower-Rank preservation scores are unchanged.
+      if(defeats)base+=105;
+      else if(!(challengeActive(state)&&isActiveHeroSlot(source)&&heroRank(source)>=3)){
+        if(targets.length<2)base-=Math.max(190,damage*1.15);
+        else base-=85;
+      }
       var owner=source;
       if(owner&&Number(owner.hp||0)>0&&Number(owner.hp||0)<=Number(owner.maxHp||100)*0.30&&/INVINCIBLE/i.test(String(c.card_text||'')))base+=230;
     }
@@ -6776,8 +6884,8 @@
     if(phase==='Reform')legal=aiIntermediateFocusTributes(state,legal);
     if(challengeActive(state)){
       var defenseReserve=challengeDefenseOptions(state);
-      legal=legal.filter(function(a){return challengeReserveAllows(state,a,defenseReserve);});
-      if(phase==='Battle'){var kills=legal.filter(function(a){return challengeLethal(state,a);});if(kills.length){kills=challengeEfficientLethalPool(state,kills);kills.sort(function(a,b){return aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);});return kills[0];}}
+      legal=legal.filter(function(a){return challengeReserveAllows(state,a,defenseReserve)&&challengeUltimateAllowed(state,a);});
+      if(phase==='Battle'){var kills=legal.filter(function(a){return challengeLethal(state,a);});if(kills.length){kills=challengePreferOrdinaryLethal(state,kills);kills=challengeEfficientLethalPool(state,kills);kills.sort(function(a,b){return aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);});return kills[0];}}
       if(phase==='Reform'){var tribute=challengeChooseTribute(state,legal);if(tribute)return tribute;legal=legal.filter(function(a){return a.type!=='TRIBUTE_CARD';});}
       legal=legal.filter(function(a){return !(phase==='Battle'&&state.challengeProfile==='jenoz2'&&a.type==='PLAY_CARD'&&['S0-ARC-002','S0-THF-018'].indexOf(a.card_id)>=0&&challengeAttackAdjustment(state,a)<-10000)&&!(a.type==='TRIBUTE_CARD'&&challengeReplenishProtected(state,a.card_id))&&!(a.type==='PLAY_CARD'&&a.card_id==='S0-ARC-014'&&challengeReplenish(state)&&!challengeCount(state.aiDiscard,a.card_id));});
     }
@@ -6920,7 +7028,7 @@
       var fallback=nonSkip.filter(function(a){return a.type==='PLAY_CARD'&&isAttackCard(card(a.card_id))&&!isCastingCard(card(a.card_id))&&!isAIChoiceHeavyCard(card(a.card_id))&&!aiAttackFullyAbsorbedByFormation(state,a)&&aiAttackProjections(state,a).some(function(x){return x.projected>0;});});
       if(fallback.length)return fallback.sort(function(a,b){return aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);})[0];
       // After one defense-preparation pass, prefer the least expensive useful legal attack.
-      var blocked=getLegalActions('AI',state).filter(function(a){return a.type==='PLAY_CARD'&&isAttackCard(card(a.card_id))&&!isCastingCard(card(a.card_id))&&!isAIChoiceHeavyCard(card(a.card_id))&&!challengeReserveAllows(state,a,defenseReserve)&&(!jenoz2Active(state)||challengeAttackAdjustment(state,a)>-10000)&&!aiAttackFullyAbsorbedByFormation(state,a)&&aiAttackProjections(state,a).some(function(x){return x.projected>0;});});
+      var blocked=getLegalActions('AI',state).filter(function(a){return a.type==='PLAY_CARD'&&isAttackCard(card(a.card_id))&&!isCastingCard(card(a.card_id))&&!isAIChoiceHeavyCard(card(a.card_id))&&!challengeReserveAllows(state,a,defenseReserve)&&challengeUltimateAllowed(state,a)&&(!jenoz2Active(state)||challengeAttackAdjustment(state,a)>-10000)&&!aiAttackFullyAbsorbedByFormation(state,a)&&aiAttackProjections(state,a).some(function(x){return x.projected>0;});});
       if(blocked.length){state.challengeDefensePassCandidate=true;if(Number(state.challengeDefensePasses||0)>=1){blocked.sort(function(a,b){return Number(a.cost||0)-Number(b.cost||0)||aiAttackTacticalScore(state,b)-aiAttackTacticalScore(state,a);});return blocked[0];}}
     }
     return {type:'SKIP', side:'AI', label:'Skip '+phase, reason:nonSkip.length?'Only choice-heavy or non-executable actions available to AI automation.':'No legal non-skip action is available.'};
@@ -6975,6 +7083,7 @@
       return racialUsed;
     }
     if(action.type==='LEGACY_ABILITY') return executeAILegacyAbility(state,action);
+    if(!challengeUltimateAllowed(state,action))return false;
     if(!aiIntermediateCastingTargetAllowed(state,action)){
       pushLog(state,'Intermediate AI skipped unsafe Casting target '+String(action.target_lane||'none')+' for '+cardName(card(action.card_id))+'.');
       return false;
