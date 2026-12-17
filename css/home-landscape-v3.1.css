@@ -1,0 +1,219 @@
+/* Homepage v3.1 — mobile landscape uses the desktop content arrangement
+   and the portrait mobile header. Only short, landscape touch viewports
+   match this query. Desktop, portrait, and all other pages retain v3.0.
+   Content is allowed to scroll vertically rather than becoming unreadable
+   in an attempt to fit the entire section below the sticky header. */
+@media (orientation: landscape) and (max-height: 600px) and (hover: none) and (pointer: coarse) {
+  :root {
+    --header-height: 80px;
+    --gl-brand-header-height: 80px;
+    --gl-brand-width: 150px;
+    --gl-brand-left-gutter: 20px;
+    --page-gutter: 20px;
+    --gallery-gap: clamp(12px, 2vw, 24px);
+    --nav-viewport-guard: 20px;
+  }
+
+  /* Same brand frame, hamburger and menu entries as portrait, even on
+     phones whose landscape viewport is wider than the desktop breakpoint. */
+  .site-header.wrap {
+    width: calc(100% - 40px);
+    margin-inline: 20px;
+    height: var(--header-height);
+    max-width: none;
+  }
+  .site-header::before { left: -20px; right: -20px; }
+  .site-header .social { display: none; }
+  .site-header #primary-nav {
+    max-width: calc(100vw - 40px);
+    /* Leave enough room below the open menu for a safe inset and scroll. */
+    max-height: calc(100dvh - var(--header-height) - 12px);
+  }
+
+  /* Opening: two equal tracks as on desktop; do not use the tablet
+     38svh artwork cap. The image scales with its own column's width. */
+  .hero.wrap {
+    width: calc(100% - 40px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(8px, 1.5vw, 24px);
+    padding-block: clamp(16px, 4svh, 28px) clamp(24px, 5svh, 38px);
+    min-height: var(--content-height);
+  }
+  .hero .hero-copy {
+    grid-area: 1 / 1;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    padding: 0 0 0 6px;
+    margin: 0;
+    justify-self: start;
+    text-align: left;
+  }
+  .hero #hero-title {
+    font-size: clamp(19px, min(4.8vw, 9.4svh), 52px);
+    line-height: 1.12;
+    letter-spacing: -.035em;
+  }
+  .hero .hero-fan {
+    grid-area: 1 / 2;
+    min-width: 0;
+    width: min(90%, 650px);
+    height: auto;
+    max-width: 100%;
+    max-height: none;
+    margin: 0;
+    justify-self: center;
+    object-fit: contain;
+    transform: scale(1.1);
+    transform-origin: center;
+  }
+  .hero-copy p {
+    margin-top: clamp(10px, 3svh, 18px);
+    font-size: clamp(12px, 1.75vw, 16px);
+    line-height: 1.45;
+    max-width: none;
+  }
+  .hero .actions {
+    gap: 8px;
+    margin-top: clamp(12px, 3svh, 24px);
+  }
+  .hero .button, .play-copy .button {
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px clamp(9px, 1.5vw, 18px);
+    font-size: clamp(12px, 1.6vw, 15px);
+    line-height: 1.3;
+  }
+
+  /* Consistent, compact desktop section framing. No fixed-height content
+     boxes: short screens can scroll to reach descriptions and controls. */
+  .heroes.wrap, .play-section.wrap, .gameplay > .wrap, .footer-inner.wrap {
+    width: calc(100% - 40px);
+  }
+  .heroes, .gameplay, .play-section {
+    min-height: calc(var(--content-height) + var(--nav-viewport-guard));
+    padding-block: clamp(16px, 4svh, 28px) clamp(28px, 7svh, 52px);
+  }
+  #heroes::before, #gameplay::before, #play::before {
+    width: calc(100% - 40px);
+  }
+  #heroes::before, #play::before { width: 100%; }
+  .heroes .section-heading, .gameplay .section-heading {
+    max-width: 850px;
+    width: 100%;
+    padding-inline: 0;
+  }
+  .heroes h2, .gameplay h2, .play-copy h2 {
+    font-size: clamp(23px, min(3.6vw, 8svh), 38px);
+    line-height: 1.2;
+    letter-spacing: -.035em;
+  }
+  .heroes .section-heading > p:last-child,
+  .gameplay .section-heading > p:last-child {
+    margin-top: 10px;
+    font-size: clamp(12px, 1.65vw, 15px);
+    line-height: 1.45;
+  }
+  .eyebrow { font-size: 12px; margin-bottom: 6px; }
+  .section-dots { right: 0; gap: 2px; }
+  .section-dots button { width: 20px; height: 28px; }
+
+  /* Five Core Classes: rank controls flank the card, with the desktop
+     class row below it. Keep the existing card, tilt and foil behavior. */
+  .heroes .hero-explorer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr) minmax(0, 1fr);
+    width: 100%;
+    max-width: 680px;
+    margin: clamp(16px, 4svh, 30px) auto 0;
+    gap: clamp(8px, 1.5vw, 20px);
+  }
+  #rank-down { grid-area: 1 / 1; justify-self: end; }
+  #rank-up { grid-area: 1 / 3; justify-self: start; }
+  .heroes .rank-button {
+    width: 100%;
+    max-width: 140px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px;
+    font-size: clamp(11px, 1.7vw, 16px);
+    gap: 4px;
+    white-space: normal;
+  }
+  .heroes .card-stage {
+    grid-area: 1 / 2;
+    min-width: 0;
+    height: clamp(180px, min(67svh, 54vw), 340px);
+  }
+  .heroes .class-emblem {
+    width: min(100%, 300px);
+    height: min(100%, 300px);
+    max-width: 100%;
+  }
+  .heroes .class-tabs {
+    margin-top: clamp(22px, 5svh, 34px);
+    gap: clamp(4px, 1vw, 14px);
+  }
+  .heroes .class-tabs button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 1px 8px;
+    font-size: clamp(10px, 1.45vw, 14px);
+  }
+  .heroes .class-tabs .class-icon {
+    width: clamp(28px, 4.5vw, 38px);
+    height: clamp(28px, 4.5vw, 38px);
+  }
+  .heroes .class-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Gameplay shows two active feature cards, set by the matching JS
+     media query. Keep the finite carousel and all swipe/tap controls. */
+  .gameplay .feature-grid { margin-top: clamp(14px, 4svh, 24px); }
+  .gameplay .feature { flex-basis: var(--feature-width, 42%); }
+  .gameplay .feature > div {
+    min-height: 0;
+    padding: 12px clamp(10px, 1.8vw, 18px);
+  }
+  .gameplay .feature h3 { font-size: clamp(13px, 1.75vw, 16px); }
+  .gameplay .feature p {
+    font-size: clamp(12px, 1.5vw, 14px);
+    line-height: 1.45;
+  }
+
+  /* Play: desktop left-copy / right-side battle art, not the portrait
+     full-panel dark image. The panel grows if action buttons wrap. */
+  .play-panel {
+    height: auto;
+    min-height: clamp(230px, 72svh, 430px);
+    max-height: none;
+    border-radius: clamp(18px, 3vw, 36px);
+    background: linear-gradient(90deg,#181a29 26%,#181a29ee 37%,#181a29aa 56%,#181a2915 100%),
+      url('../assets/site/web-s0/battle.webp') right center / auto 100% no-repeat;
+  }
+  .play-copy {
+    position: relative;
+    width: min(78%, 640px);
+    min-width: 0;
+    padding: clamp(18px, 4vw, 48px);
+  }
+  .play-copy p {
+    max-width: none;
+    margin-top: 14px;
+    font-size: clamp(12px, 1.75vw, 16px);
+    line-height: 1.45;
+  }
+  .play-copy .actions { gap: 8px; margin-top: 16px; }
+  .footer-inner {
+    min-height: 0;
+    padding-block: 24px;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .footer-brand { gap: 10px; font-size: 12px; }
+  .footer-brand img { width: 150px; }
+  footer nav { flex-wrap: wrap; gap: 12px 18px; font-size: 12px; }
+}

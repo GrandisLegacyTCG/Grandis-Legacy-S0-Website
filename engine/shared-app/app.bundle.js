@@ -13832,7 +13832,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(names.length) lines.push('Source: '+names.join(', '));
     return lines.join('\n') || ('Duration: '+duration);
   }
-  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return 'assets/counters/Counter-'+value+'.png';}
+  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return 'engine/assets/counters/Counter-'+value+'.png';}
   function glCounterHtml(value,label,cls){value=Number(value||0);if(value<1)return '';var face=Math.min(6,value);return '<span class="gl-die-counter '+esc(cls||'')+'" title="'+esc(label||('Counter '+face))+'" aria-label="'+esc(label||('Counter '+face))+'"><img src="'+esc(glCounterAsset(face))+'" alt="'+esc(String(face))+'"></span>'; }
   function glDieCounterAsset(value){return glCounterAsset(value);}
   
@@ -14911,7 +14911,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       var formationChunks=[];
       LANE_ORDER.forEach(function(lane,index){
         formationChunks.push(setupFormationCard(side,d,lane,rankView));
-        if(index<LANE_ORDER.length-1){var nextLane=LANE_ORDER[index+1];formationChunks.push('<button class="vsai-v643-swap-button" type="button" data-vsai-side="'+esc(side)+'" data-vsai-swap-left="'+esc(lane)+'" data-vsai-swap-right="'+esc(nextLane)+'" aria-label="Swap '+esc(lane)+' and '+esc(nextLane)+'"><img src="assets/lobby/Swap.png?v='+esc(GL_ASSET_REV)+'" alt="" draggable="false" aria-hidden="true"></button>');}
+        if(index<LANE_ORDER.length-1){var nextLane=LANE_ORDER[index+1];formationChunks.push('<button class="vsai-v643-swap-button" type="button" data-vsai-side="'+esc(side)+'" data-vsai-swap-left="'+esc(lane)+'" data-vsai-swap-right="'+esc(nextLane)+'" aria-label="Swap '+esc(lane)+' and '+esc(nextLane)+'"><img src="engine/assets/lobby/Swap.png?v='+esc(GL_ASSET_REV)+'" alt="" draggable="false" aria-hidden="true"></button>');}
       });
       formation='<div class="vsai-v643-formation-grid clean-hero-preview">'+formationChunks.join('')+'</div><div class="vsai-v643-rank-control" data-vsai-rank-side="'+esc(side)+'" aria-label="Hero rank preview"><button type="button" data-vsai-side="'+esc(side)+'" data-vsai-rank-delta="-1" aria-label="Previous rank">‹</button><strong data-vsai-rank-label>RANK '+['I','II','III'][rankView-1]+'</strong><button type="button" data-vsai-side="'+esc(side)+'" data-vsai-rank-delta="1" aria-label="Next rank">›</button></div>';
     }else{

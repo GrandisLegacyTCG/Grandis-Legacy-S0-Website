@@ -129,6 +129,7 @@ function readyToShow(image){
  const cards=[...track.querySelectorAll('.feature')];
  if(!track || cards.length!==4)return;
  let activeStart=0, visibleCount=2, step=0, timer=null, drag=null, suppressDragClick=false;
+ const landscape=matchMedia('(orientation: landscape) and (max-height: 600px) and (hover: none) and (pointer: coarse)');
  const prefersReduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function sync(index){
@@ -147,12 +148,14 @@ function readyToShow(image){
   track.scrollTo({left:activeStart*step,behavior:instant||prefersReduced()?'instant':'smooth'});
  }
  function layout(){
-  visibleCount=matchMedia('(max-width: 800px)').matches?1:2;
+  const desktopContentOnTouch=landscape.matches;
+  visibleCount=!desktopContentOnTouch && matchMedia('(max-width: 800px)').matches?1:2;
   const view=track.clientWidth;
   const gap=parseFloat(getComputedStyle(track).gap)||24;
-  const sidePeek=visibleCount===1?clamp(view*.11,43,50):clamp(view*.045,32,72);
+  const sidePeek=desktopContentOnTouch?clamp(view*.045,16,48):
+    visibleCount===1?clamp(view*.11,43,50):clamp(view*.045,32,72);
   const idealWidth=visibleCount===1?Math.min(563,view-2*sidePeek):Math.min(563,(view-2*sidePeek-gap)/2);
-  let cardWidth=Math.max(200,idealWidth);
+  let cardWidth=desktopContentOnTouch?Math.max(1,Math.min(420,idealWidth)):Math.max(200,idealWidth);
   const setCardWidth=()=>{
    track.style.setProperty('--feature-width',cardWidth+'px');
    track.style.setProperty('--gallery-pad',Math.max(0,(view-visibleCount*cardWidth-(visibleCount-1)*gap)/2)+'px');
@@ -160,7 +163,8 @@ function readyToShow(image){
   // On desktop/tablet, the two active cards must fit vertically when the
   // third navigation dot lands. Measure the real card, including text, rather
   // than using image width alone. Do not over-shrink a single phone card.
-  if(visibleCount===2){
+  // Landscape phones retain two readable cards and allow vertical scrolling.
+  if(visibleCount===2 && !desktopContentOnTouch){
    const section=track.closest('.gameplay');
    const sectionCss=getComputedStyle(section);
    const rootCss=getComputedStyle(document.documentElement);
@@ -258,7 +262,9 @@ function readyToShow(image){
  });
  track.addEventListener('dragstart',e=>e.preventDefault());
  let pending=false;
- addEventListener('resize',()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;layout()})});
+ const scheduleLayout=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;layout()})};
+ addEventListener('resize',scheduleLayout);
+ landscape.addEventListener('change',scheduleLayout);
  document.fonts.ready.then(layout);
  layout();
 })();
