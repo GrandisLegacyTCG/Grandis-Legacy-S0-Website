@@ -1,5 +1,5 @@
 /* Card Review UI: Deck Builder v1.66 view-model/renderer/keyword explanations.
-   Read-only presentation. Current values are locked to 245 active card identities.
+   Read-only presentation. Current values are locked to 250 active card identities.
    Kept isolated in an iframe to avoid changing the v6.91.9 battlefield CSS. */
 (function(g){'use strict';
   var files=['rc44-review-current.css'];
@@ -9,7 +9,7 @@
   function getCard(id){return g.GL_DB166_REVIEW_CARDS?.[id]||null;}
   function documentHtml(c,progressionIds){
     var base=escape(new URL('./',g.document.baseURI).href);
-    var styles=files.map(function(f){return '<link rel="stylesheet" href="assets/review-db158/css/'+f+'?v=rc48-20261214">';}).join('');
+    var styles=files.map(function(f){return '<link rel="stylesheet" href="assets/review-db158/css/'+f+'?v=s0-v20-20261223">';}).join('');
     var lineage=Array.isArray(progressionIds)&&c.family==='Hero'?progressionIds.map(function(id){return getCard(id);}).filter(Boolean):[];
     var serializedLineage=JSON.stringify(lineage.map(function(x){return {id:x.id,name:x.name,image:x.image};})).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
     var serialized=JSON.stringify(c).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
@@ -18,9 +18,9 @@
       '</head><body><dialog id="cardReviewDialog" class="app-dialog review-dialog"><div class="dialog-card review-card">'+
       '<div class="review-header"><div><span id="reviewEyebrow" class="dialog-eyebrow"></span><h2 id="reviewTitle"></h2></div><button id="reviewClose" class="dialog-close review-close" type="button" aria-label="Close">×</button></div>'+
       '<div class="review-layout"><div class="review-art-column"><img id="reviewArt" class="review-art" alt="Card review"></div><div class="review-detail-column"><div id="reviewStats" class="review-stats"></div><div id="reviewRows" class="review-rows"></div></div></div>'+
-      '<div id="reviewProgression" class="review-progression" hidden><span>HERO LINEAGES</span><div id="reviewProgressionCards" class="review-progression-cards"></div></div></div></dialog>'+
+      '<div id="reviewProgression" class="review-progression" hidden><span>HERO PROGRESSION</span><div id="reviewProgressionCards" class="review-progression-cards"></div></div></div></dialog>'+
       '<script>if(parent.GL_CARD_ART)parent.GL_CARD_ART.attach(document);<\/script>'+
-      '<script src="assets/review-db158/js/s0-review-clarity.js?v=rc48-20261214"><\/script><script src="assets/review-db158/js/review-renderer-v158.js?v=rc48-20261214"><\/script><script src="assets/review-db158/js/s0-ui-v1.49.js?v=rc48-20261214"><\/script>'+
+      '<script src="assets/review-db158/js/s0-review-clarity.js?v=s0-v20-20261223"><\/script><script src="assets/review-db158/js/review-renderer-v158.js?v=s0-v20-20261223"><\/script><script src="assets/review-db158/js/s0-ui-v1.49.js?v=s0-v20-20261223"><\/script>'+
       '<script>(function(){const card='+serialized+';const lineage='+serializedLineage+';window.GL_S0_REVIEW_RENDER(card);var modal=document.getElementById("cardReviewDialog");if(typeof modal.showModal==="function"){try{modal.showModal()}catch(e){modal.setAttribute("open","");modal.classList.add("gl-review-dialog-fallback");}}else{modal.setAttribute("open","");modal.classList.add("gl-review-dialog-fallback");}if(lineage.length){const panel=document.getElementById("reviewProgression"),host=document.getElementById("reviewProgressionCards");panel.hidden=false;lineage.forEach(function(x){const b=document.createElement("button");b.type="button";b.className="review-progression-card"+(x.id===card.id?" active":"");b.dataset.reviewRankId=x.id;b.setAttribute("aria-label","Review "+x.name);const img=document.createElement("img");if(parent.GL_CARD_ART)parent.GL_CARD_ART.set(img,x.image);else img.src=x.image;img.alt=x.name;img.draggable=false;b.appendChild(img);b.addEventListener("click",function(){parent.postMessage({kind:"GL_S0_REVIEW_RANK",cardId:x.id},"*")});host.appendChild(b);});}function close(){parent.postMessage({kind:"GL_S0_REVIEW_CLOSE"},"*")}document.getElementById("reviewClose").addEventListener("click",close);var dialog=document.getElementById("cardReviewDialog");dialog.addEventListener("click",function(e){if(e.target===dialog){e.preventDefault();e.stopPropagation();close();}});document.addEventListener("keydown",function(e){if(e.key==="Escape"){e.preventDefault();close();}});function reportHeight(){var card=document.querySelector("#cardReviewDialog .review-card");if(!card)return;parent.postMessage({kind:"GL_S0_REVIEW_FIT",height:Math.ceil(card.getBoundingClientRect().bottom)},"*");}requestAnimationFrame(reportHeight);setTimeout(reportHeight,80);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(reportHeight);var img=document.getElementById("reviewArt");if(img&&!img.complete)img.addEventListener("load",reportHeight,{once:true});if(window.ResizeObserver)new ResizeObserver(reportHeight).observe(document.querySelector(".review-card"));window.addEventListener("resize",reportHeight);var readySent=false;function reportReady(){if(readySent)return;readySent=true;reportHeight();parent.postMessage({kind:"GL_S0_REVIEW_READY"},"*");}requestAnimationFrame(function(){requestAnimationFrame(reportReady);});})();<\/script></body></html>';
   }
   // Reuse the same iframe for all reviews. Re-creating srcdoc on every

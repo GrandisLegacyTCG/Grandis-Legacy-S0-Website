@@ -25,10 +25,7 @@
       return (progression.cardIds || []).some(id => {
         const hero = heroesById.get(id);
         if (!hero) return false;
-        return record.eligible_rows.some(row =>
-          Number(hero.rank) >= Number(row.rank) &&
-          [...(hero.accessible_class_path || []), ...(hero.active_lineages || [])].some(name => norm(name) === norm(row.class_name))
-        );
+        return root.GL_S0_LEGALITY.skillEligible(hero,record);
       });
     });
   }

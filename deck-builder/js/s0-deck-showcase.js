@@ -15,7 +15,7 @@
       const id=MANA_IDS[color];
       return {id,name:color==='Regular'?'Regular Mana Shard':`${color} Mana Shard`,
         short:color==='Regular'?'REGULAR MANA':`${entry.class_name.toUpperCase()} · SPECIAL`,
-        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=gl-s0-v20-20261214`,color};
+        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=s0-v21-20261221`,color};
     }).filter(Boolean);
   }
   function stack(card,qty,opts={}){
@@ -46,7 +46,7 @@
     const counts={Skill:0,Event:0,Item:0};main.forEach(x=>{counts[x.family]=(counts[x.family]||0)+x.quantity});
     const complete=mainTotal===50&&legacyTotal===12&&manaTotal===12;
     const status=model.valid?'Deck Valid':complete?'Deck Invalid':'Deck Incomplete';
-    return {...model,main,legacy,mana,mainTotal,legacyTotal,manaTotal,counts,status,complete,allTotal:mainTotal+legacyTotal+manaTotal};
+    return {...model,tokenImage:'/assets/ui/Racial-Token-Head.webp',main,legacy,mana,mainTotal,legacyTotal,manaTotal,counts,status,complete,allTotal:mainTotal+legacyTotal+manaTotal};
   }
   function render(root,model){
     const m=prepare(model);root.glShowcaseModel=m;root.classList.toggle('gls-many-mana',m.mana.length>4);
@@ -75,6 +75,23 @@
 
   /* Fixed-resolution PNG drawing uses the exact same deck model as the preview.
      It never captures the visible viewport or scrollbars, and includes all cards. */
+  // Local files have opaque origins in Firefox. Decode embedded copies only for offline export.
+  const bundleURL=new URL('s0-png-art.js?v=2.0-token-20261222-dual',document.currentScript.src);
+  let pendingArt;
+  function offlineArt(){
+    if(!pendingArt)pendingArt=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=bundleURL.href;
+      script.onload=()=>window.GL_PNG_ART?resolve(window.GL_PNG_ART):script.onerror();
+      script.onerror=()=>{
+        pendingArt=null;
+        script.remove();
+        reject(Error('Extract the full ZIP including js/s0-png-art.js before exporting.'));
+      };
+      document.head.appendChild(script);
+    });
+    return pendingArt;
+  }
   const imageCache=new Map();
   function loadImage(url,fallback){
     if(imageCache.has(url))return imageCache.get(url);
@@ -90,16 +107,33 @@
     imageCache.set(url,promise);return promise;
   }
   async function loadArtwork(m){
-    const entries=[{image:m.logo}];
+    const entries=[{image:m.logo},{image:m.tokenImage}];
     m.legacy.forEach(p=>{entries.push(...p.cards);if(p.legacy)entries.push(p.legacy)});
     entries.push(...m.mana,...m.main);
     const unique=[...new Map(entries.filter(x=>x?.image).map(x=>[x.image,x])).values()];
+    const embedded=location.protocol==='file:'?await offlineArt():null;
     const art=new Map();let next=0;
-    async function worker(){while(next<unique.length){const e=unique[next++];art.set(e.image,await loadImage(e.image,e.thumb));}}
+    async function worker(){while(next<unique.length){const e=unique[next++];
+      const key=new URL(e.image,document.baseURI).pathname.split('/').pop();
+      const src=embedded?embedded[key==='logo-transparent.webp'?'grandis-legacy-logo.webp':key]:e.image;
+      if(!src)throw Error('Missing export artwork: '+key);
+      art.set(e.image,await loadImage(src,e.thumb));
+    }}
     await Promise.all(Array.from({length:Math.min(7,unique.length)},worker));return art;
   }
   function rounded(ctx,x,y,w,h,r,fill,stroke){
-    ctx.beginPath();ctx.roundRect(x,y,w,h,r);
+    ctx.beginPath();
+    if(typeof ctx.roundRect==='function')ctx.roundRect(x,y,w,h,r);
+    else{
+      // Browsers without roundRect can trace the same circular corners.
+      const radius=Math.min(r,w/2,h/2);
+      ctx.moveTo(x+radius,y);
+      ctx.arcTo(x+w,y,x+w,y+h,radius);
+      ctx.arcTo(x+w,y+h,x,y+h,radius);
+      ctx.arcTo(x,y+h,x,y,radius);
+      ctx.arcTo(x,y,x+w,y,radius);
+      ctx.closePath();
+    }
     if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}
   }
   function txt(ctx,text,x,y,size=13,color='#fff',weight='700',maxWidth){
@@ -132,6 +166,9 @@
     const logo=art.get(m.logo);if(logo){const logoW=148,logoH=Math.min(50,logoW*logo.naturalHeight/logo.naturalWidth);ctx.drawImage(logo,30,24,logoW,logoH)}
     txt(ctx,'DECK VIEW',198,30,10,'#e5be73','900');fitLabel(ctx,m.name||'New Deck',198,60,760,27,'#fff');
     txt(ctx,'Legacy Deck  ·  Mana Deck  ·  Main Deck',198,78,11,'#aeb4c3','600');
+    // Starting resources are separate from the deck's card count.
+    txt(ctx,'RACIAL TOKENS',1045,32,11,'#e5be73','900');
+    for(let i=0;i<3;i++)ctx.drawImage(art.get(m.tokenImage),1044+i*46,38,42,42);
     rounded(ctx,1260,31,132,31,16,m.valid?'#173421':m.complete?'#401e23':'#3b301b',m.valid?'#397451':m.complete?'#b3665b':'#9a7a3b');
     txt(ctx,m.status,1272,51,12,m.valid?'#9deab3':m.complete?'#ffb2a4':'#efd28a','800',113);
     txt(ctx,String(m.allTotal),1440,55,27,'#fff','900');txt(ctx,'TOTAL CARDS',1438,72,9,'#aeb4c3','800');

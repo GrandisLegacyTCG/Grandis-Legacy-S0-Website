@@ -3737,3 +3737,16 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-s
 /* Keep a source-selection instruction below the existing two-line attack
    disclosure; no overlap when both are visible during Response routing. */
 .app:has(>#glRc36ConditionalAttack.show)>.gl-response-route-guide.open{top:max(clamp(56px,calc(11 * var(--gl-layout-vh,1vh)),115px),calc(11% + 36px));}
+
+/* F92 • A brief, anchored stroke. Keep the defense under the hit sprite. */
+@media(prefers-reduced-motion:no-preference){
+.gl-battle-pdef,.gl-battle-mdef{animation:glGuard .64s ease-out both}
+.gl-battle-pattack{animation:glCut .5s ease-out both}
+.gl-battle-mattack{animation:glArcane .58s ease-out both}
+.gl-battle-dodge-card .hero-card.hero-main{animation:glSidestep .62s ease-in-out both}
+.hero-panel[data-lane="RIGHT"] .gl-battle-dodge-card{--slip:-36%}
+}
+@keyframes glGuard{0%{transform:translateY(23%) scale(.88);opacity:.68}17%{transform:translateY(5%) scale(1.04);opacity:1}35%,65%{transform:translateY(9%) scale(.97);opacity:1}100%{transform:translateY(15%) scale(.95);opacity:0}}
+@keyframes glCut{0%{transform:translate(-14%,-13%) scale(.78);opacity:.74}22%{transform:translate(1%,1%) scale(1.04);opacity:1}100%{transform:translate(14%,12%) scale(1.1);opacity:0}}
+@keyframes glArcane{0%{transform:rotate(-30deg) scale(.54);opacity:.7}27%{transform:rotate(0) scale(.97);opacity:1}100%{transform:rotate(58deg) scale(1.24);opacity:0}}
+@keyframes glSidestep{0%,100%{translate:0;opacity:1}26%,42%{translate:var(--slip,36%) 0;opacity:.44}}

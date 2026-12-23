@@ -37,25 +37,6 @@ function copyLimit(card){return card?.ultimate?.isUltimate||card?.maxCopies===1?
 function selectedProgressions(slots=state.slots){return slots.map(slot=>state.progressionById.get(slot.progressionId)).filter(Boolean)}
 function heroFormationComplete(slots=state.slots){return selectedProgressions(slots).length===3}
 function hasSelectedHeroes(slots=state.slots){return selectedProgressions(slots).length>0}
-// Count each Hero's Rank I Class only (hybrid progression has one Base Class).
-// A team may use three distinct Base Classes, but never three Heroes from one Base Class.
-const MAX_HEROES_PER_BASE_CLASS=2;
-const BASE_CLASS_LIMIT_MESSAGE='Only 2 Heroes with the same Base Class can be selected.';
-function baseClassCounts(slots=state.slots,excludingSlot=-1){
-  const counts=new Map();
-  slots.forEach((slot,index)=>{
-    if(index===excludingSlot)return;
-    const baseClass=state.progressionById.get(slot.progressionId)?.baseClass;
-    if(baseClass)counts.set(baseClass,(counts.get(baseClass)||0)+1);
-  });
-  return counts;
-}
-function baseClassLimitIssue(slots=state.slots){
-  const counts=baseClassCounts(slots);
-  if([...counts.values()].some(count=>count>MAX_HEROES_PER_BASE_CLASS))return BASE_CLASS_LIMIT_MESSAGE;
-  return '';
-}
-function exceedsBaseClassLimit(slots=state.slots){return Boolean(baseClassLimitIssue(slots));}
 function legacyUniqueComplete(slots=state.slots){const ids=slots.map(slot=>slot.legacyId).filter(Boolean);return ids.length===3&&new Set(ids).size===3}
 function legacyCardCount(slots=state.slots){return slots.reduce((sum,slot)=>sum+(slot.progressionId?3:0)+(slot.legacyId?1:0),0)}
 function isDeckDirty(){return countDeck()>0||state.slots.some(slot=>slot.progressionId||slot.legacyId)||$('deckName').value.trim()!=='New Deck'}
@@ -325,15 +306,10 @@ function renderHeroLibrary(){
   $('libraryResultCount').textContent=`${progressions.length} of ${state.progressions.length} Hero packages`;
   $('heroLibrary').innerHTML=progressions.map(progression=>{
     const selected=selectedIds.has(progression.id),cards=progression.cardIds.map(cardById);
-    const nextSlots=clone(state.slots);
-    const blankIndex=nextSlots.findIndex(slot=>!slot.progressionId);
-    if(blankIndex>=0)nextSlots[blankIndex].progressionId=progression.id;
-    const classIssue=!selected&&blankIndex>=0?baseClassLimitIssue(nextSlots):'';
-    const baseBlocked=Boolean(classIssue);
-    return `<article class="hero-package ${selected?'selected':baseBlocked?'base-class-blocked':''}" data-hero-package-id="${progression.id}">
+    return `<article class="hero-package ${selected?'selected':''}" data-hero-package-id="${progression.id}">
       <div class="hero-rank-cards" draggable="true" data-hero-library-drag="${progression.id}" aria-label="Drag ${esc(progression.name)} to a formation slot">${cards.map(card=>`<span class="hero-rank-card" data-library-hover-id="${card.id}"><img loading="lazy" decoding="async" src="${cardPreviewSrc(card)}" data-gl-original-src="${card.image}" alt="${esc(card.name)}"></span>`).join('')}</div>
       <div class="hero-package-info"><span class="info-label">HERO NAME</span><h3>${esc(progression.name)}</h3><dl><div><dt>RACIAL</dt><dd>${esc(progression.race)}</dd></div><div><dt>LINEAGES</dt><dd>${progressionLineageRows(progression).map(esc).join('<br>')}</dd></div></dl>
-      <button class="hero-select ${selected?'remove':''}" type="button" data-hero-action="${progression.id}" ${!selected&&(full||baseBlocked)?'disabled':''}>${selected?'REMOVE HERO':'SELECT HERO'}</button>${baseBlocked?`<small class="hero-base-class-limit">${esc(classIssue)} Replace an existing Hero to choose this progression.</small>`:''}</div>
+      <button class="hero-select ${selected?'remove':''}" type="button" data-hero-action="${progression.id}" ${!selected&&full?'disabled':''}>${selected?'REMOVE HERO':'SELECT HERO'}</button></div>
     </article>`;
   }).join('');
   document.querySelectorAll('[data-hero-action]').forEach(button=>button.addEventListener('click',()=>toggleHero(button.dataset.heroAction)));
@@ -416,7 +392,7 @@ async function placeHeroAtSlot(progressionId,targetIndex){
     proposed[targetIndex]={progressionId,legacyId:''};
     proposed[targetIndex].legacyId=defaultLegacyForProgression(progressionId,proposed);
   }
-  const classIssue=baseClassLimitIssue(proposed);if(classIssue){toast(classIssue,'error');return}
+
   const removed=lostCompatibilityEntries(proposed);
   if(removed.length){
     const total=removed.reduce((sum,entry)=>sum+entry.quantity,0);
@@ -462,7 +438,7 @@ async function toggleHero(progressionId){
   }else{
     const emptyIndex=state.slots.findIndex(slot=>!slot.progressionId);if(emptyIndex<0)return;
     const proposed=clone(state.slots);proposed[emptyIndex].progressionId=progressionId;proposed[emptyIndex].legacyId=defaultLegacyForProgression(progressionId,proposed);
-    const classIssue=baseClassLimitIssue(proposed);if(classIssue){toast(classIssue,'error');return}
+
     state.slots=proposed;
   }
   syncPoolGate();renderAll();
@@ -522,7 +498,7 @@ function renderMainDeckView(){
   window.GL_S0_DECK_SHOWCASE.render(root,{
     name:$('deckName').value.trim()||'New Deck',valid:s0Validation().ok,
     main,legacy,shards:s0Draft().shard_deck,assetRoot,
-    logo:assetRoot+'assets/ui/grandis-legacy-logo.webp'
+    logo:'/assets/site/web-s0/logo-transparent.webp'
   });
 }
 async function exportDeckShowcase(){
@@ -832,7 +808,7 @@ function standardReviewHtml(card){
   // Presentation-only metadata; preserve printed card type/subtype and all gameplay data.
   const stats=[];
   if(card.family==='Skill')stats.push(
-    ['CARD TYPE',card.ultimate?.isUltimate?'ULTIMATE':'SKILL'],
+    ['CARD TYPE','SKILL'],
     ['SUBTYPE',reviewType(card)],
     ['MANA COST',reviewManaValue(card)],
     ['EXP TRIBUTE',card.ultimate?.isUltimate?'200 EXP':'100 EXP']
@@ -902,29 +878,13 @@ function askConfirm(options){return window.GL_S0_MODAL.askConfirm(options,esc)}
 function blankDeck(){
   state.deck={};state.slots=[emptySlot(),emptySlot(),emptySlot()];state.rankView=1;$('deckName').value='New Deck';syncPoolGate();setLibraryTab('heroes');renderAll();
 }
-function normalizeImportedDeck(data){
-  data=s0ImportPayload(data);
-  const deck={};
-  const entries=Array.isArray(data.main_deck)?data.main_deck:Array.isArray(data.mainDeck)?data.mainDeck:[];
-  for(const entry of entries){const id=entry.card_id||entry.cardId||entry.id,card=state.byId.get(id),quantity=Number(entry.quantity??entry.qty??1);if(card&&Number.isFinite(quantity)&&quantity>0)deck[id]=Math.floor(quantity)}
-  const rawSlots=(data.legacy_deck_package_slots||data.side_deck_package_slots||data.legacySlots||[]).slice(0,3).map(slot=>({progressionId:slot.progression||slot.progressionId||'',legacyId:slot.legacy||slot.legacyId||''}));
-  while(rawSlots.length<3)rawSlots.push(emptySlot());
-  const formation=data.default_formation||data.formation||{},ordered=[];
-  for(const position of POSITIONS){const heroId=formation[position]||formation[position.toLowerCase()]||'';const match=rawSlots.find(slot=>state.progressionById.get(slot.progressionId)?.cardIds[0]===heroId&&!ordered.includes(slot));if(match)ordered.push(match)}
-  rawSlots.forEach(slot=>{if(!ordered.includes(slot))ordered.push(slot)});
-  const slots=ordered.slice(0,3);
-  slots.forEach((slot,index)=>{if(!state.progressionById.has(slot.progressionId))slots[index]=emptySlot()});
-  const usedLegacy=new Set();slots.forEach(slot=>{if(slot.legacyId&&usedLegacy.has(slot.legacyId))slot.legacyId='';else if(slot.legacyId)usedLegacy.add(slot.legacyId)});
-  return {name:data.deck_name||data.deckName||'Imported Deck',deck,slots};
-}
-function compactDeckName(name=''){
-  const value=String(name||'New Deck').trim();
-  const starter=value.match(/^Starter\s*(\d+)/i);
-  return starter?`Starter ${starter[1]}`:value;
+function normalizeImportedDeck(data,origin='file'){
+  const result=window.GL_S0_IMPORT.prepare(data,state,origin);
+  if(result.needsVersion)throw Error('Select a source version before importing.');
+  return result;
 }
 function applyDeck(normalized){
-  const classIssue=baseClassLimitIssue(normalized.slots);if(classIssue)throw new Error(classIssue);
-  const previousComplete=hasSelectedHeroes();state.deck={...normalized.deck};state.slots=clone(normalized.slots);while(state.slots.length<3)state.slots.push(emptySlot());$('deckName').value=compactDeckName(normalized.name||'New Deck');state.rankView=1;syncPoolGate();setLibraryTab('heroes');renderAll();
+  const previousComplete=hasSelectedHeroes();state.deck={...normalized.deck};state.slots=clone(normalized.slots);while(state.slots.length<3)state.slots.push(emptySlot());$('deckName').value=normalized.name||'New Deck';state.rankView=1;syncPoolGate();setLibraryTab('heroes');renderAll();
 }
 function starterCover(starter,index){
   const slots=starter.legacy_deck_package_slots||starter.side_deck_package_slots||[];
@@ -943,14 +903,14 @@ function renderStarterDialog(){
 function showNewDeckDialog(initial=false){state.initialChoicePending=initial;$('newDeckClose').hidden=initial;const dialog=$('newDeckDialog');if(!dialog.open)dialog.showModal()}
 function closeNewDeckDialog(){if(state.initialChoicePending)return;const dialog=$('newDeckDialog');if(dialog.open)dialog.close()}
 function chooseBlank(){blankDeck();state.initialChoicePending=false;$('newDeckDialog').close();toast('Blank deck created','success')}
-function chooseStarter(index){const starter=state.starters[index];if(!starter)return;applyDeck(normalizeImportedDeck(starter));state.initialChoicePending=false;$('newDeckDialog').close();toast('Starter Deck loaded','success')}
+function chooseStarter(index){const starter=state.starters[index];if(!starter)return;applyDeck(normalizeImportedDeck(starter,'starter'));state.initialChoicePending=false;$('newDeckDialog').close();toast('Starter Deck loaded','success')}
 async function openNewDeckFlow(){
   if(isDeckDirty()){const ok=await askConfirm({eyebrow:'NEW DECK',title:'Replace the current deck?',message:'Starting another deck will replace the current Legacy Deck, Main Deck, Formation, and deck name.',okLabel:'CONTINUE',danger:true});if(!ok)return}
   showNewDeckDialog(false);
 }
 async function importDeckFile(file){
   try{
-    const original=JSON.parse(await file.text());let data=original;
+    const original=JSON.parse(await file.text());let draft;
     const converter=window.GL_S1_TO_S0_IMPORT;
     if(converter?.isSeason1(original)){
       const migration=converter.migrate(original,window.GL_DECK_BUILDER_DATA);
@@ -962,10 +922,14 @@ async function importDeckFile(file){
         message:`<b>${report.matched}</b> of <b>${report.source}</b> Main Deck copies matched by name; <b>${report.skipped}</b> skipped. ${report.heroMatched} Hero progressions and ${report.legacyMatched} Legacies matched. Cards beyond 50 remain in the draft and the 50-card legality rule is unchanged. Skipped cards are listed below. This replaces the current draft only if you confirm. The original JSON is never modified.`,
         list:details,okLabel:'IMPORT MATCHED CARDS'});
       if(!accepted)return;
-      data=migration.deck;
+      draft=normalizeImportedDeck(migration.deck,'converted');
+    }else{
+      draft=await window.GL_S0_IMPORT.review(original,state,askConfirm);
     }
-    applyDeck(normalizeImportedDeck(data));
-    if(state.initialChoicePending){state.initialChoicePending=false;const dialog=$('newDeckDialog');if(dialog&&dialog.open)dialog.close()}
+    if(!draft)return;
+    applyDeck(draft);
+    state.initialChoicePending=false;
+    if($('newDeckDialog').open)$('newDeckDialog').close();
     toast('Deck imported','success');
   }catch(error){await askConfirm({eyebrow:'IMPORT ERROR',title:'Could not import this deck',message:esc(error.message||String(error)),okLabel:'CLOSE'});toast('Deck import failed','error')}
   finally{$('deckFileInput').value=''}
@@ -1020,17 +984,8 @@ function s0Restore(serialized){
   const saved=serialized!==undefined?serialized:(!fromHandoff?sessionStorage.getItem(window.GL_S0_SHARED_WORKSPACE?.STORAGE_KEY||'grandis-season0-deck-session-v1'):null);
   const parsed=incoming||(saved?JSON.parse(saved):null);
   if(parsed){
-   const normalized=normalizeImportedDeck(parsed);
-   // A shared workspace keeps exact Left / Center / Right including empty slots.
-   if(parsed.schema==='GL-SEASON0-DECK-DRAFT-1'&&parsed.style==='shared'&&Array.isArray(parsed.legacy_deck_package_slots)){
-    normalized.slots=parsed.legacy_deck_package_slots.slice(0,3).map(slot=>{
-     const progressionId=String(slot?.progression||slot?.progressionId||'');
-     const legacyId=String(slot?.legacy||slot?.legacyId||'');
-     if(!state.progressionById.has(progressionId))return emptySlot();
-     return {progressionId,legacyId:state.legacyById.has(legacyId)?legacyId:''};
-    });
-    while(normalized.slots.length<3)normalized.slots.push(emptySlot());
-   }
+   // Only internal sessions may contain incomplete or non-contiguous Hero slots.
+   const normalized=normalizeImportedDeck(parsed,'workspace');
    // Restoring a shared snapshot must never echo a stale blank back into storage.
    window.GL_S0_CAN_PERSIST=false;
    applyDeck(normalized);
@@ -1058,46 +1013,22 @@ function s0Draft(){
 }
 function s0Validation(){
  const draft=s0Draft(),v=window.GL_S0_LEGALITY.validateDeck(draft,window.GL_S0_CATALOG,{policy:'rulebook'});
- const classIssue=baseClassLimitIssue();if(classIssue){v.errors.push(classIssue);v.ok=false;}
+
  return v;
 }
 function s0Export(style){
- const deck=s0Draft(),validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
+ const deck={...s0Draft(),racial_tokens:3,
+  racial_token_races:POSITIONS.map((_,i)=>state.progressionById.get(state.slots[i]?.progressionId)?.race||null)},validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'S0-Card-Artwork-v2.0-PlayerRulebook-v3.8',rulebook:'v3.8',season:'S0',builder_version:'1.73',style,
+  source_authority:'S0-Card-Artwork-v2.1-PlayerRulebook-v4.0',rulebook:'v4.0',season:'S0',builder_version:'2.0',format:'3v3',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
+  racial_tokens:deck.racial_tokens,racial_token_races:deck.racial_token_races,
   main_deck:deck.main_deck,shard_deck:deck.shard_deck,
   legacy_packages:deck.legacy_packages,
   legacy_deck_package_slots:state.slots.map(slot=>({progression:slot.progressionId,legacy:slot.legacyId})),
   default_formation:Object.fromEntries(POSITIONS.map((pos,index)=>[pos,state.progressionById.get(state.slots[index].progressionId)?.cardIds[0]||'']))};
 }
-function s0ImportPayload(data){
- if(!data||typeof data!=='object')throw Error('Invalid deck JSON');
- if(data.season&&data.season!=='S0')throw Error('Only Season 0 deck files are supported');
- const doc=data.deck&&Array.isArray(data.deck.main_deck)?data.deck:data;
- if(!Array.isArray(doc.main_deck))throw Error('Missing main_deck');
- const importedCount=doc.main_deck.reduce((sum,item)=>sum+Number(item.quantity??item.qty??1),0);
- if(!Number.isFinite(importedCount)||importedCount>60)throw Error('Imported Main Deck exceeds 60-card draft workspace capacity');
- const invalid=doc.main_deck.find(item=>!state.byId.has(item.card_id||item.cardId||item.id));
- if(invalid)throw Error('Unrecognized Season 0 card ID: '+(invalid.card_id||invalid.cardId||invalid.id));
- if(Array.isArray(doc.legacy_packages)){
-   const slots=doc.legacy_packages.map(p=>{
-     const hero=p.hero_rank_ids?.[0];
-     return {progression:hero||'',legacy:p.legacy_card_id||''};
-   });
-   const ids=slots.map(s=>s.progression);
-   if(ids.some(x=>!state.progressionById.has(x)))throw Error('Unknown Season 0 Hero progression in imported deck');
-   return {...data,main_deck:doc.main_deck,
-     legacy_deck_package_slots:slots,
-     deck_name:data.deck_name||data.name||'Imported Season 0 Deck'};
- }
- return data;
-}
-function s0ValidateImportedPackages(parsed){
- if(parsed.season&&parsed.season!=='S0')throw Error('Cannot import Season 1 deck into the Season 0 builder');
-}
-
 (function init(){
   const data=window.GL_DECK_BUILDER_DATA;if(!data)throw new Error('Deck Builder data failed to load.');
   const keywordChoices=[...new Set((data.mainCards||[]).flatMap(card=>card.keywords||[]))].filter(Boolean).sort((a,b)=>a.localeCompare(b));

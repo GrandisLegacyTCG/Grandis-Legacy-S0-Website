@@ -1,3 +1,6 @@
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...kids){this.textContent='';this.append(...kids)};
+if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return typeof a==='string'?this.split(a).join(b):this.replace(a,b)};
+if(!Array.prototype.at)Array.prototype.at=function(i){return this[i<0?this.length+i:i]};
 (()=>{
 'use strict';
 const authority=()=>window.GL_AUTHORITY_ADAPTER?.getActive?.()||null;
@@ -97,7 +100,7 @@ const counterBanner=document.createElement('div');counterBanner.className='gl-co
 const counterChainBanner=document.createElement('div');counterChainBanner.className='gl-counter-chain-banner';counterChainBanner.setAttribute('role','status');counterChainBanner.setAttribute('aria-live','polite');counterChainBanner.setAttribute('aria-atomic','true');document.body.appendChild(counterChainBanner);
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
 const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false,currentPresentationNotice=null;
-const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
+const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
@@ -256,7 +259,7 @@ function statusIcon(name){return 'engine/assets/status-icons/Icon-'+String(name|
 function purifyStatusArt(name){
   const valid=['Bleed','Burn','Freeze','Poison','Stun'];
   if(valid.includes(name))return statusIcon(name);
-  const glyph=name==='Sleep'?'Zz':String(name||'?').slice(0,2).toUpperCase();
+  const glyph=String(name||'?').slice(0,2).toUpperCase();
   const xml='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect x="6" y="6" width="148" height="148" rx="30" fill="#193244" stroke="#eac874" stroke-width="5"/><text x="80" y="100" fill="#ffe1a5" font-size="58" font-family="sans-serif" text-anchor="middle" font-weight="bold">'+glyph+'</text></svg>';
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 }
@@ -1198,7 +1201,7 @@ function syncBattlefieldIdentity(){
   const playerName=document.getElementById('playerIdentityName'),opponentName=document.getElementById('opponentPlayerIdentityName');
   const playerDeck=document.getElementById('playerDeckIdentity'),opponentDeck=document.getElementById('opponentDeckIdentity');
   if(playerName)playerName.textContent=clampIdentityText('PLAYER','PLAYER');
-  if(opponentName)opponentName.textContent=clampIdentityText(st()?.aiIdentity||'LOCAL AI','LOCAL AI');
+  if(opponentName)opponentName.textContent=st()?.aiIdentity||'BEGINNER AI';
   if(playerDeck){const full=String(setup.player?.deck_name||'Player Deck');playerDeck.textContent=clampIdentityText(full,'Player Deck');playerDeck.title=full;}
   if(opponentDeck){const full=String(setup.ai?.deck_name||'AI Deck');opponentDeck.textContent=clampIdentityText(full,'AI Deck');opponentDeck.title=full;}
 }
@@ -1211,7 +1214,7 @@ function lockPrimaryActionWidth(){
   if(w>0)primary.style.width=w+'px';
   primary.textContent=label;primary.className=cls;
 }
-function negativeStatusName(name){return ['Bleed','Burn','Freeze','Poison','Sleep','Stun'].some(x=>x.toLowerCase()===String(name||'').toLowerCase())}
+function negativeStatusName(name){return ['Bleed','Burn','Freeze','Poison','Stun'].some(x=>x.toLowerCase()===String(name||'').toLowerCase())}
 
 function zoneEl(side,type){
   const map={
@@ -1371,7 +1374,7 @@ function openLobbyHeroProgression(side,rankOneId){
 }
 function deckFormationHtml(side){
   const view=E()?.getLobbyFormationView?.(side)||{rank:1,lanes:{}},parts=[];
-  laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+cardArtwork.first(art(id))+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="engine/assets/lobby/Swap.png" alt="" aria-hidden="true"></button>')}});
+  laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+cardArtwork.first(art(id))+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="engine/assets/lobby/Swap.webp" alt="" aria-hidden="true"></button>')}});
   return '<div class="gl-lobby-formation">'+parts.join('')+'</div><div class="gl-lobby-rank-control" data-lobby-rank-side="'+esc(side)+'"><button type="button" data-lobby-rank-delta="-1" data-lobby-rank-side="'+esc(side)+'" aria-label="Previous rank">‹</button><strong>RANK '+['I','II','III'][Math.max(1,Math.min(3,Number(view.rank||1)))-1]+'</strong><button type="button" data-lobby-rank-delta="1" data-lobby-rank-side="'+esc(side)+'" aria-label="Next rank">›</button></div>';
 }
 // RC41 M01: one mobile Lobby navigation menu, not one menu per Deck.
@@ -1402,9 +1405,40 @@ function closeLobbyDeckMenus(restoreFocus=false){
 }
 lobbyOverlay.addEventListener('click',e=>{if(!e.target.closest('.gl-lobby-deck-select'))closeLobbyDeckMenus()});
 lobbyOverlay.addEventListener('keydown',e=>{if(e.key==='Escape')closeLobbyDeckMenus(true)});
-function syncBrowserTabTitle(){document.title=lobbyIsOpen?"VS AI Lobby · Grandis Legacy":"VS AI Match · Grandis Legacy";}
+function reportImportError(side,message){
+  const previous=document.getElementById('glImportError');
+  if(previous)previous.remove();
+  const dlg=document.createElement('dialog');
+  dlg.id='glImportError';dlg.setAttribute('aria-labelledby','glImportHeading');dlg.setAttribute('aria-describedby','glImportDetails');
+  dlg.innerHTML='<h2 id="glImportHeading"></h2><div id="glImportDetails"></div><p>Your current deck is unchanged. Update the deck in Deck Builder v2.0 and export it again.</p><div class="gl-import-actions"><button type="button" autofocus>Close</button><a target="_blank" rel="noopener noreferrer" href="https://grandislegacytcg.web.id/deck-builder/">Open Deck Builder</a></div>';
+  dlg.querySelector('h2').textContent=(side==='AI'?'AI':'Player')+' deck import rejected';
+  dlg.querySelector('#glImportDetails').textContent=message;
+  const close=()=>{if(typeof dlg.close==='function')dlg.close();dlg.remove();document.querySelector('[data-lobby-import="'+side+'"]')?.focus()};
+  dlg.querySelector('button').onclick=close;
+  dlg.addEventListener('cancel',ev=>{ev.preventDefault();close()});
+  dlg.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close()}});
+  document.body.appendChild(dlg);
+  if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','');
+}
+let lobbyReadSerial=0;
+function importLobbyFile(inp){
+  const file=inp.files?.[0];if(!file)return;
+  const serial=++lobbyReadSerial,side=inp.dataset.lobbyFile,reader=new FileReader();
+  const fresh=()=>serial===lobbyReadSerial&&inp.isConnected&&lobbyIsOpen;
+  reader.onload=()=>{
+    if(!fresh())return;
+    try{
+      const result=E().importDeck(side,JSON.parse(String(reader.result||'')));
+      if(!result?.ok)throw Error(result?.error||'Invalid deck file.');
+      lobbyErrorText='';renderLobby();
+    }catch(e){reportImportError(side,String(e?.message||e))}
+  };
+  reader.onerror=()=>{if(fresh())reportImportError(side,'Could not read the selected deck file.')};
+  reader.readAsText(file);inp.value='';
+}
+
+window.GL_REPORT_IMPORT_ERROR=reportImportError;
 function renderLobby(){
-  syncBrowserTabTitle();
   if(lobbyIsOpen)closeTouchResponse();
   if(phoneAbilityConfirmation)closePhoneAbilityConfirmation();
   syncS0MusicForGameState();
@@ -1461,62 +1495,37 @@ function renderLobby(){
     if(difficulty!=='intermediate'&&!(difficulty==='challenge'&&side==='PLAYER'))return;
     host.querySelector('[data-lobby-file="'+side+'"]')?.click();
   });
-  host.querySelectorAll('[data-lobby-file]').forEach(inp=>inp.onchange=()=>{const f=inp.files?.[0];if(!f)return;const side=inp.dataset.lobbyFile;if(difficulty!=='intermediate'&&!(difficulty==='challenge'&&side==='PLAYER')){lobbyErrorText='Custom deck import requires Intermediate or Challenge difficulty.';renderLobby();return;}const reader=new FileReader();reader.onload=()=>{try{const raw=JSON.parse(String(reader.result||'')),r=E().importDeck?.(side,raw);if(!r?.ok)throw new Error(r?.error||'Invalid deck file.');lobbyErrorText='';renderLobby()}catch(err){lobbyErrorText=String(err?.message||err);renderLobby()}};reader.onerror=()=>{lobbyErrorText='Could not read the selected deck file.';renderLobby()};reader.readAsText(f);inp.value=''});
+  host.querySelectorAll('[data-lobby-file]').forEach(inp=>inp.onchange=()=>importLobbyFile(inp));
   host.querySelectorAll('[data-lobby-swap-left]').forEach(btn=>btn.onclick=()=>{E().swapLobbyFormation?.(btn.dataset.lobbySwapSide,btn.dataset.lobbySwapLeft,btn.dataset.lobbySwapRight);renderLobby()});
   host.querySelectorAll('[data-lobby-rank-delta]').forEach(btn=>btn.onclick=()=>{E().cycleLobbyRank?.(btn.dataset.lobbyRankSide,Number(btn.dataset.lobbyRankDelta||0));renderLobby()});
   host.querySelectorAll('[data-lobby-progression]').forEach(btn=>btn.onclick=()=>openLobbyHeroProgression(btn.dataset.lobbyProgressionSide,btn.dataset.lobbyProgression));
   lobbyOverlay.querySelectorAll('[data-gl-ai-diff]').forEach(btn=>{const active=btn.dataset.glAiDiff===difficulty;btn.classList.toggle('is-selected',active);btn.setAttribute('aria-pressed',String(active));btn.onclick=()=>{const r=B()?.setAIDifficulty?.(btn.dataset.glAiDiff,true);lobbyErrorText=r?.ok?'':(r?.error||'Could not select difficulty.');renderLobby()};});
   document.getElementById('glLobbyStart').onclick=startMatchFromLobby;
 }
-// Website: two embedded, prewarmed faces keep the opening coin visible on slow networks.
-const coinFaceThumbs={"HEADS":"data:image/webp;base64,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","TAILS":"data:image/webp;base64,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"};
-const coinFaceImages={};
-let coinFullReady=false;
-function coinFaceFull(face){return face==='TAILS'?'assets/ui/Racial-Token-Tail.webp':'assets/ui/Racial-Token-Head.webp'}
-function coinFaceKey(face){return String(face||'HEADS').toUpperCase()==='TAILS'?'TAILS':'HEADS'}
-function coinFaceSrc(face){const key=coinFaceKey(face);return coinFullReady?coinFaceFull(key):coinFaceThumbs[key]}
-function coinFaceMarkup(face,alt){const key=coinFaceKey(face);return '<img data-coin-face="'+key+'" src="'+coinFaceSrc(key)+'" alt="'+esc(alt)+'">'}
-function paintCoinFace(img,face,alt){const key=coinFaceKey(face);img.dataset.coinFace=key;if(alt!==undefined)img.alt=alt;img.src=coinFaceSrc(key)}
-function refreshCoinFaces(){coinOverlay.querySelectorAll('img[data-coin-face]').forEach(img=>paintCoinFace(img,img.dataset.coinFace))}
-function decodeCoinImage(img,src){
-  return new Promise((resolve,reject)=>{
-    img.onload=()=>{if(typeof img.decode==='function')img.decode().then(resolve,reject);else resolve()};
-    img.onerror=reject;img.src=src;
-  });
-}
-for(const key of ['HEADS','TAILS']){
-  coinFaceImages[key]={thumb:new Image(),full:new Image()};
-  decodeCoinImage(coinFaceImages[key].thumb,coinFaceThumbs[key]).catch(()=>{});
-}
-Promise.all(['HEADS','TAILS'].map(key=>decodeCoinImage(coinFaceImages[key].full,coinFaceFull(key))))
-  .then(()=>{coinFullReady=true;refreshCoinFaces()}).catch(()=>{});
-coinOverlay.addEventListener('error',event=>{
-  const img=event.target;if(img.tagName!=='IMG'||!img.dataset.coinFace||img.getAttribute('src')===coinFaceThumbs[img.dataset.coinFace])return;
-  coinFullReady=false;refreshCoinFaces();
-},true);
+function coinFaceSrc(face){return String(face||'HEADS').toUpperCase()==='TAILS'?'assets/ui/Racial-Token-Tail.webp':'assets/ui/Racial-Token-Head.webp'}
 function fairCoinOutcome(){try{const a=new Uint32Array(1);crypto.getRandomValues(a);return (a[0]&1)?'TAILS':'HEADS'}catch{return Math.random()<.5?'HEADS':'TAILS'}}
 function renderCoinChoice(){
   openingCoinWinner=null;openingChosenOrder=null;openingFirstSide='PLAYER';
   if(openingAiDecisionTimer!==null){clearTimeout(openingAiDecisionTimer);openingAiDecisionTimer=null;}
   const body=coinOverlay.querySelector('.gl-coin-body');
-  body.innerHTML='<p>Choose Heads or Tails. The winner chooses to go FIRST or SECOND.</p><div class="gl-coin-actions"><button type="button" data-coin-choice="HEADS">'+coinFaceMarkup('HEADS','Heads')+'<span>Heads</span></button><button type="button" data-coin-choice="TAILS">'+coinFaceMarkup('TAILS','Tails')+'<span>Tails</span></button></div>';
+  body.innerHTML='<p>Choose Heads or Tails. The winner chooses to go FIRST or SECOND.</p><div class="gl-coin-actions"><button type="button" data-coin-choice="HEADS"><img src="'+coinFaceSrc('HEADS')+'" alt="Heads"><span>Heads</span></button><button type="button" data-coin-choice="TAILS"><img src="'+coinFaceSrc('TAILS')+'" alt="Tails"><span>Tails</span></button></div>';
   body.querySelectorAll('[data-coin-choice]').forEach(btn=>btn.onclick=()=>runCoinFlip(btn.dataset.coinChoice));coinOverlay.classList.add('open');
 }
 function runCoinFlip(choice){
   openingChoice=choice==='TAILS'?'TAILS':'HEADS';openingOutcome=fairCoinOutcome();
   openingCoinWinner=openingChoice===openingOutcome?'PLAYER':'AI';openingChosenOrder=null;
   const body=coinOverlay.querySelector('.gl-coin-body');let face=openingOutcome==='HEADS'?'TAILS':'HEADS';
-  body.innerHTML='<p>Flipping the coin...</p><div class="gl-coin-flip-stage">'+coinFaceMarkup(face,'Coin')+'</div>';
+  body.innerHTML='<p>Flipping the coin...</p><div class="gl-coin-flip-stage"><img src="'+coinFaceSrc(face)+'" alt="Coin"></div>';
   const im=body.querySelector('img');let step=0;const totalSteps=8,halfDuration=72;B()?.playOpeningCoinSound?.();
   const runStep=()=>{
     if(step>=totalSteps){
-      paintCoinFace(im,openingOutcome,openingOutcome==='HEADS'?'Heads':'Tails');im.style.transition='none';im.style.transform='translateY(0) scaleX(1)';
+      im.src=coinFaceSrc(openingOutcome);im.alt=openingOutcome==='HEADS'?'Heads':'Tails';im.style.transition='none';im.style.transform='translateY(0) scaleX(1)';
       const text=body.querySelector('p');if(text)text.textContent=(openingOutcome==='HEADS'?'Heads':'Tails')+'!';
       setTimeout(renderCoinResult,1000);return;
     }
     const progress=(step+1)/totalSteps,lift=Math.round(Math.sin(progress*Math.PI)*22);
     im.style.transition='transform '+halfDuration+'ms cubic-bezier(.45,0,.55,1)';im.style.transform='translateY(-'+lift+'px) scaleX(.04)';
-    setTimeout(()=>{face=face==='HEADS'?'TAILS':'HEADS';paintCoinFace(im,face);im.style.transition='transform '+halfDuration+'ms cubic-bezier(.2,.75,.3,1)';im.style.transform='translateY(-'+lift+'px) scaleX(1)';setTimeout(()=>{step++;runStep()},halfDuration)},halfDuration);
+    setTimeout(()=>{face=face==='HEADS'?'TAILS':'HEADS';im.src=coinFaceSrc(face);im.style.transition='transform '+halfDuration+'ms cubic-bezier(.2,.75,.3,1)';im.style.transform='translateY(-'+lift+'px) scaleX(1)';setTimeout(()=>{step++;runStep()},halfDuration)},halfDuration);
   };runStep();
 }
 function renderCoinResult(){
@@ -1528,7 +1537,7 @@ function renderCoinResult(){
     openingFirstSide=openingChosenOrder==='FIRST'?'AI':'PLAYER';
   }
   const winner='<div class="gl-coin-winner '+(won?'player-wins':'ai-wins')+'"><span>Winner</span><strong>'+(won?'You won the coin flip':esc(st()?.aiIdentity||'Local AI')+' won the coin flip')+'</strong>'+(won?'<p>Choose whether to take the first or second turn.</p>':'')+'</div>';
-  const art='<div class="gl-coin-result gl-coin-single-result">'+coinFaceMarkup(openingOutcome,'Coin result: '+(openingOutcome==='TAILS'?'Tails':'Heads'))+'</div>';
+  const art='<div class="gl-coin-result gl-coin-single-result"><img src="'+coinFaceSrc(openingOutcome)+'" alt="Coin result: '+(openingOutcome==='TAILS'?'Tails':'Heads')+'"></div>';
   const actions=won?'<div class="gl-coin-turn-actions"><button class="gl-coin-start" type="button" data-gl-coin-order="FIRST">Go First</button><button class="gl-coin-start" type="button" data-gl-coin-order="SECOND">Go Second</button></div>':
     '<p class="gl-coin-ai-decision">AI chose to <strong>Go '+openingChosenOrder.charAt(0)+openingChosenOrder.slice(1).toLowerCase()+'</strong></p>';
   body.innerHTML=winner+art+actions;
@@ -1571,6 +1580,7 @@ function scheduleCompletedMatchRefresh(s){
   updateCompletedMatchCountdown();
 }
 function resetPresentationState(){
+  visualExhaust.clear();
   E()?.resetBattleFeedback?.();
   // F20: a genuinely new local match starts the Swap-notice sequence at zero.
   // Polling snapshots are clones, not new matches; they must NOT reset this cursor.
@@ -1595,7 +1605,7 @@ async function startMatchFromLobby(){
   if(!lobbyIsOpen)return;
   lobbyErrorText='';syncS0MusicForGameState();const r=E().prepareLocalMatch?.();if(!r?.ok){lobbyErrorText=r?.error||'Could not start match.';renderLobby();return}
   requestPhoneMatchFullscreen();
-  resetPresentationState();lobbyIsOpen=false;syncBrowserTabTitle();lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();syncS0MusicForGameState();
+  resetPresentationState();lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();syncS0MusicForGameState();
 }
 function beginOpeningPresentation(){
   if(openingPresentationActive||!openingCoinWinner||(openingChosenOrder!=='FIRST'&&openingChosenOrder!=='SECOND')||!coinOverlay.classList.contains('open'))return false;
@@ -1617,7 +1627,7 @@ function runOpeningShardGroups(events){
   const next=()=>{if(gi>=groups.length){glOpeningHiddenShardUids.clear();manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(()=>{previousVisualState=visualStateOf(st());presentationPrimed=true;openingPresentationActive=false;E().beginFirstTurn?.(openingFirstSide);syncS0MusicForGameState();setTimeout(renderNow,0)},180));return}const group=groups[gi++],parts=[];group.forEach(e=>{const side=e.side==='AI'?'AI':'PLAYER',host=side==='PLAYER'?playerManaHost:aiManaHost,to=host?.querySelector('.mana-card[data-uid="'+CSS.escape(String(e.uid))+'"]'),from=zoneEl(side,'Shard Deck');parts.push({src:'assets/ui/back-shard.webp',from:from?.querySelector('.zoneCard')||from,to});});runPairMotions(parts,220,()=>{group.forEach(e=>glOpeningHiddenShardUids.delete((e.side==='AI'?'AI':'PLAYER')+'|'+String(e.uid)));manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(next,20))})};next();
 }
 function visualStateOf(s){
-  const hero={};for(const side of ['PLAYER','AI']){hero[side]={};for(const lane of laneOrder){const actual=sideHeroes(s,side)?.[lane],h=E()?.getBattlePresentationHero?.(side,lane,actual)||actual;hero[side][lane]={card_id:h?.card_id||'',image_id:heroImageId(h)||'',legacy:!!h?.legacy_mode,hp:Number(h?.hp||0),exp_cards:Array.isArray(h?.exp_cards)?h.exp_cards.slice():[]}}}
+  const hero={};for(const side of ['PLAYER','AI']){hero[side]={};for(const lane of laneOrder){const actual=sideHeroes(s,side)?.[lane],h=E()?.getBattlePresentationHero?.(side,lane,actual)||actual;hero[side][lane]={card_id:h?.card_id||'',image_id:heroImageId(h)||'',motionKey:h?.instance_id||heroImageId(h),combatSwap:!!h?._gl_combat_swap,legacy:!!h?.legacy_mode,hp:Number(h?.hp||0),exp_cards:Array.isArray(h?.exp_cards)?h.exp_cards.slice():[]}}}
   return{turn:s.turn,round:Number(s.round||1),phase:s.phase,hero,discard:{PLAYER:(s.playerDiscard||[]).slice(),AI:(s.aiDiscard||[]).slice()},playerMana:(s.playerManaPoolCards||[]).map(x=>String(x.uid)),aiMana:(s.aiManaPoolCards||[]).map(x=>String(x.uid)),presentation:(s.presentationEvents||[]).map(x=>cloneLite(x)).filter(Boolean)};
 }
 
@@ -2076,8 +2086,8 @@ function buildPresentationPlan(s){
       const beforeById={},afterById={};
       for(const lane of laneOrder){
         const a=prev.hero[side][lane],b=cur.hero[side][lane];
-        if(a?.image_id)beforeById[a.image_id]=lane;
-        if(b?.image_id)afterById[b.image_id]=lane;
+        if(a?.image_id)beforeById[a.motionKey]=lane;
+        if(b?.image_id)afterById[b.motionKey]=lane;
         if(b?.image_id&&a?.image_id!==b.image_id){
           const wasAlreadyOnField=laneOrder.some(prevLane=>prev.hero[side][prevLane]?.image_id===b.image_id);
           // Only Legacy arrivals are inferred from a state delta. Rank Up
@@ -2086,7 +2096,7 @@ function buildPresentationPlan(s){
             plan.heroTransitions.push({side,lane,id:b.image_id,kind:'legacy'});
         }
       }
-      Object.keys(afterById).forEach(id=>{if(beforeById[id]&&beforeById[id]!==afterById[id])plan.moved.push({side,lane:afterById[id]})});
+      Object.keys(afterById).forEach(id=>{if(beforeById[id]&&beforeById[id]!==afterById[id])!prev.hero[side][beforeById[id]].combatSwap&&plan.moved.push({side,from:beforeById[id],lane:afterById[id]})});
     }
   }
   // A human Rank Up waits for the mandatory EXP selection before ANY Rank Up
@@ -2240,7 +2250,6 @@ function runPresentationPlan(plan,s){
     });
   }
   legacyTransitions.forEach((x,i)=>setTimeout(()=>{const from=zoneEl(x.side,'Legacy Deck'),to=heroCardEl(x.side,x.lane);flyBetween(art(x.id),from?.querySelector('.zoneCard')||from,to,430)},i*70));
-  (plan.moved||[]).forEach(x=>{const lane=uiLaneElement(x.side,x.lane);if(!lane)return;lane.classList.remove('gl-reposition-flash');void lane.offsetWidth;lane.classList.add('gl-reposition-flash');setTimeout(()=>lane.classList.remove('gl-reposition-flash'),720)});
   // Allow the manual slot-to-slot Return flights to land before the incoming
   // new-Rank Hero card flies in. Automatic Ultimate returns follow old timing.
   if(rankTransitions.length){
@@ -2264,8 +2273,8 @@ function runPresentationPlan(plan,s){
 // Defense Skills that explicitly protect an ally or the entire team retain
 // their dedicated source/recipient flow. Other Defense Skills and every
 // Protection Item automatically affect the Hero in the active Response Window.
-const RESPONSE_ALLIED_SOURCE_CARDS=new Set(['S0-CLE-010','S0-CLE-022','S0-CLE-025','S0-WAR-004']);
-const RESPONSE_SINGLE_PROTECTED_CARDS=new Set(['S0-CLE-010','S0-WAR-004']);
+const RESPONSE_ALLIED_SOURCE_CARDS=new Set(['S0-CLE-009','S0-CLE-022','S0-CLE-025','S0-WAR-004']);
+const RESPONSE_SINGLE_PROTECTED_CARDS=new Set(['S0-CLE-009','S0-WAR-004']);
 const RESPONSE_TEAMWIDE_SKILLS=new Set(['S0-CLE-022','S0-CLE-025']);
 function responseAutoTargetsAttackedHero(cardId){
   return !RESPONSE_ALLIED_SOURCE_CARDS.has(cardId)&&isDefenseResponseArrowCard(cardId);
@@ -3116,8 +3125,8 @@ function renderCenterChoiceStage(s){
     const target=p.target_side||'AI',pool=target==='PLAYER'?(s.playerManaPoolCards||[]):s.aiManaPoolCards||[],selectedIdx=new Set((p.selected_indices||[]).map(Number)),required=Math.min(Number(p.required_count||1),(p.candidates||[]).length);
     identity='opp-shard|'+target+'|'+(p.candidates||[]).map(x=>x.uid).join('|')+'|'+required;
     sig=identity+'|'+[...selectedIdx].join(',');
-    titleText='DISCARD COLOR MANA';helperText='Choose exactly '+required+' of your Color Mana Shards to discard.';statusText=selectedIdx.size+' / '+required+' SELECTED';
-    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid));const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'assets/ui/back-shard.webp',faceUp:true,selected:selectedIdx.has(i),clickable:true,label:(sh?.class_name||'Color')+' Mana'}});
+    titleText='DISCARD MANA';helperText='Choose exactly '+required+' of your Mana Shards to discard.';statusText=selectedIdx.size+' / '+required+' SELECTED';
+    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid));const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'assets/ui/back-shard.webp',faceUp:true,selected:selectedIdx.has(i),clickable:true,label:(sh?.class_name||'Regular')+' Mana'}});
     selectedTarget=centerChoiceDestinationForZone(target,'Shard Deck');otherTarget=centerChoiceDestinationForZone(target,'Shard Pool');
   }else if(mode==='opponent-hand'){
     const target=p.opponent_side||'AI',sel=p.selected_index!=null&&Number.isInteger(Number(p.selected_index))&&Number(p.selected_index)>=0?Number(p.selected_index):null,revealed=!!p.reveal_cards;
@@ -3453,6 +3462,24 @@ expInspectorOverlay.querySelector('.gl-exp-inspector-close').addEventListener('c
 expInspectorOverlay.addEventListener('click',e=>{if(e.target===expInspectorOverlay)closeExpInspector()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expInspectorOverlay.classList.contains('open')){e.stopPropagation();closeExpInspector()}});
 
+// The regular battlefield refresh also commits delayed turns after the queues drain.
+// Track the Hero, not the slot. Never turn an already Exhausted partner Ready.
+const visualExhaust=new Map();
+function showExhaust(side,h,s){
+  if(!h)return false;
+  const key=side+'|'+(h.instance_id||heroImageId(h));
+  const prior=visualExhaust.get(key);
+  if(!h.exhausted){visualExhaust.set(key,false);return false;}
+  if(prior===false&&!s.preGame){
+    const pending=s.pending;
+    if(s.responseWindow||pending?.incoming_response_window||s.f77MultiSequence||
+       ['optional_swap','optional_target_swap','response_payment_choice','status_removal_choice','f77_primary_feedback'].includes(pending?.type)||
+       heldSwapCards.size||battlefieldPresentationBusy()||E()?.isBattleFeedbackBusy?.()||
+       E()?.isEffectMotionBusy?.())return false;
+  }
+  visualExhaust.set(key,true);
+  return true;
+}
 function renderHero(side,lane,h,s){
   h=E()?.getBattlePresentationHero?.(side,lane,h)||h;
   const laneEl=uiLaneElement(side,lane),hc=heroCardEl(side,lane);if(!laneEl||!hc)return;
@@ -3568,7 +3595,7 @@ function renderHero(side,lane,h,s){
   hc.dataset.glReviewId=id;hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
   img.draggable=false;
   // Physical orientation is always authoritative, even while combat presentation is held.
-  const exhaustedVisual=!!h?.exhausted;
+  const exhaustedVisual=showExhaust(side,h,s);
   pack.classList.toggle('is-exhausted',exhaustedVisual);
   pack.classList.toggle('is-ready',!exhaustedVisual);
   renderExpStack(pack,h,exhaustedVisual);
@@ -3726,11 +3753,7 @@ function renderStatuses(laneEl,h,s,side,lane){
   negative.forEach(({x:stt,idx,name})=>{
     const holder=document.createElement('div');holder.className='gl-negative-status';
     const b=document.createElement('button');b.type='button';b.className='gl-status';b.setAttribute('aria-label',name);
-    if(name==='Sleep'){
-      const mark=document.createElement('span');mark.className='gl-sleep-status-glyph';mark.textContent='Zz';mark.setAttribute('aria-hidden','true');b.appendChild(mark);
-    }else{
       const im=document.createElement('img');im.src=statusIcon(name);im.alt=name;b.appendChild(im);
-    }
     const dur=Number(stt?.duration||0);if(dur>0){const sm=document.createElement('small');sm.textContent=dur;b.appendChild(sm)}
     const tip=document.createElement('div');tip.className='gl-indicator-tooltip';tip.innerHTML='<strong>'+esc(name+(dur>0?' '+dur:''))+'</strong><span>'+esc(E().getStatusDetail(stt)||name)+'</span>';
     const p=s.pending;
@@ -4009,7 +4032,7 @@ function renderCombatStacks(s){
     if(a.lane&&!a.no_source){anchorSide=a.side;anchorLane=a.lane;}
     else if(a.target_side&&a.target_lane){anchorSide=a.target_side;anchorLane=a.target_lane;}
     if(!anchorSide||!anchorLane)return;
-    const k=anchorSide+'|'+anchorLane;(groups[k]??=[]).push(a);
+    const k=anchorSide+'|'+anchorLane;(groups[k]||(groups[k]=[])).push(a);
   });
   Object.entries(groups).forEach(([k,arr])=>{
     const [side,lane]=k.split('|'),host=uiLaneElement(side,lane);if(!host)return;
@@ -4200,6 +4223,7 @@ function activeTargetContexts(s,chain){
 }
 function renderAttackLine(s,chain){
   svg.querySelectorAll(':scope > path').forEach(x=>x.remove());
+  if(!s?.responseWindow)return;
   const contexts=activeTargetContexts(s,chain);if(!contexts.length)return;
   const vp=uiViewportSize();svg.setAttribute('viewBox','0 0 '+vp.width+' '+vp.height);
   const seen=new Set();
@@ -4503,7 +4527,7 @@ function renderSwap(s){
     swapRenderKey=sig;swapLayer.innerHTML='';
     descriptors.forEach((d,i)=>{
       const btn=document.createElement('button');btn.type='button';btn.className='gl-swap-button';btn.setAttribute('aria-label','Swap '+d.a+' with '+d.b);btn.title='Swap '+d.a+' with '+d.b;btn.dataset.swapIndex=String(i);if(d.kind!=='manual')btn.dataset.swapPartner=d.b;
-      const im=document.createElement('img');im.src='engine/assets/lobby/Swap.png';im.alt='Swap';btn.appendChild(im);
+      const im=document.createElement('img');im.src='engine/assets/lobby/Swap.webp';im.alt='Swap';btn.appendChild(im);
       btn.onclick=()=>intent('performManualReposition',[d.a+'|'+d.b]);
       swapLayer.appendChild(btn);
     });
@@ -5142,10 +5166,9 @@ function renderAllowedModal(s){
     (p.selected_order||[]).forEach((raw,i)=>{const id=typeof raw==='string'?raw:raw.card_id,v=cv(id),article=document.createElement('article');article.className='discard-choice';
       const pb=document.createElement('button');pb.type='button';pb.className='discard-preview';const im=document.createElement('img');setCardArtwork(im,v?.thumb||art(id));im.alt=(v?.name||id)+' thumbnail';pb.appendChild(im);const sp=document.createElement('span');sp.textContent='#'+(i+1)+' '+(v?.name||id);pb.appendChild(sp);bindChoicePreview(im,id,'fixed',phonePrototype());if(phonePrototype())pb.onclick=()=>im.__glShowChoicePreview?.();
       const buttons=document.createElement('div');buttons.className='choice-footer-buttons';
-      const up=document.createElement('button');up.type='button';up.textContent='Up';up.disabled=i===0;up.onclick=()=>intent('moveCrystalBallOrder',[i+':up']);
-      const down=document.createElement('button');down.type='button';down.textContent='Down';down.disabled=i===(p.selected_order||[]).length-1;down.onclick=()=>intent('moveCrystalBallOrder',[i+':down']);
-      buttons.append(up,down);article.append(pb,buttons);grid.appendChild(article);
-    });confirm.textContent='Confirm Order';confirm.disabled=false;
+      const pick=document.createElement('button');pick.type='button';pick.textContent='Take into hand';pick.onclick=()=>intent('moveCrystalBallOrder',[i+':pick']);
+      buttons.append(pick);article.append(pb,buttons);grid.appendChild(article);
+    });title.textContent='Crystal Ball — Take one card. Put the rest on the bottom.';confirm.textContent='Take first card';confirm.disabled=false;
   }
   confirm.onclick=()=>intent('handleChoiceConfirm',[]);
   if(collection){fitCollectionPopup();requestAnimationFrame(fitCollectionPopup);}
@@ -5173,7 +5196,18 @@ function renderAllowedModal(s){
 function autoSpecialChoices(s){
   // Mana removal choices are opened only by the engine when a Color selection is required.
 }
-function renderRacialTokens(s){const set=(sel,n)=>{const row=document.querySelector(sel);if(!row)return;row.innerHTML='';for(let i=0;i<3;i++){const im=document.createElement('img');im.className='racial-token';im.src=i<n?'assets/ui/Racial-Token-Head.webp':'assets/ui/Racial-Token-Tail.webp';row.appendChild(im)}};set('.player-right-rail .racial-row',Number(s.racial||0));set('.opponent-left-rail .racial-row',Number(s.aiRacial||0))}
+function renderRacialTokens(s){
+  for(const [selector,side] of [['.player-right-rail','PLAYER'],['.opponent-left-rail','AI']]){
+    const row=document.querySelector(selector+' .racial-row');if(!row)continue;
+    const faces=window.glS0RacialFaces(s,side);
+    if(row.dataset.faces===JSON.stringify(faces))continue;
+    row.dataset.faces=JSON.stringify(faces);row.innerHTML='';
+    for(const f of faces){
+      const im=document.createElement('img');im.className='racial-token';
+      im.src=f.src;im.alt=im.title=f.label;row.appendChild(im);
+    }
+  }
+}
 function renderRegenCounter(side,value,debt=0){
   const zone=zoneEl(side,'Shard Deck');if(!zone)return;
   let badge=zone.querySelector(':scope > .gl-regen-counter');
@@ -5270,25 +5304,43 @@ function renderSwapCancellationNotice(s){
   }
   showNextPresentationNotice();
 }
-function renderStatusReminder(s){
-  if(!s||s.gameOver)return;
-  const battleKey=s.phase==='Battle'?(s.turn+'|'+s.round+'|Battle'):'';
-  if(battleKey&&battleKey!==glStatusPhaseSeen){
-    glStatusPhaseSeen=battleKey;
-    for(const lane of laneOrder){
-      const h=sideHeroes(s,s.turn)?.[lane];
-      if((h?.statuses||[]).some(x=>getStatusName(x)==='Sleep'&&Number(x.duration??1)>0))
-        E().showBattleSleepHint?.(s.turn,lane);
+const heldSwapCards=new Set();
+function slideHeroFaces(moves){
+  if(!moves.length||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const flights=moves.map(({side,from,lane})=>{
+    const card=heroCardEl(side,from),img=card?.querySelector('img.heroImg'),target=heroCardEl(side,lane);
+    if(!img?.naturalWidth||!target||heldSwapCards.has(card))return;
+    const a=img.getBoundingClientRect(),b=target.getBoundingClientRect();
+    if(!a.width||!b.width)return;
+    let matrix=new DOMMatrix();
+    for(let n=img;n;n=n.parentElement){
+      const t=getComputedStyle(n).transform;
+      if(t!=='none')matrix=new DOMMatrix(t).multiply(matrix);
     }
-  }
-  const rw=s.responseWindow;
-  const freezeKey=rw?.kind==='incoming_attack'?(String(rw.response_window_token||rw.commit_token||rw.card_id||'')+'|'+rw.target_side+'|'+rw.target_lane+'|'+rw.source_side+'|'+rw.source_lane+'|'+s.round):'';
-  if(freezeKey&&freezeKey!==glFreezeWindowSeen){
-    glFreezeWindowSeen=freezeKey;
-    const h=sideHeroes(s,rw.target_side)?.[rw.target_lane];
-    if((h?.statuses||[]).some(x=>getStatusName(x)==='Freeze'&&Number(x.duration??1)>0))
-      E().queueFreezeHint?.(rw.target_side,rw.target_lane);
-  }
+    matrix.e=matrix.f=0;
+    const dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
+    const bend=Math.min(a.width,a.height)*.32/Math.hypot(dx,dy);
+    if(!isFinite(bend))return;
+    const face=document.createElement('img');
+    face.src=img.currentSrc||img.src;face.alt='';
+    Object.assign(face.style,{position:'fixed',pointerEvents:'none',zIndex:'11848',borderRadius:'5%',filter:getComputedStyle(img).filter,
+      width:img.offsetWidth+'px',height:img.offsetHeight+'px',left:a.left+(a.width-img.offsetWidth)/2+'px',top:a.top+(a.height-img.offsetHeight)/2+'px'});
+    const frames=Array.from({length:41},(_,i)=>{
+      const t=i/40,u=t*t*(3-2*t),arc=Math.sin(Math.PI*u)*bend;
+      return {transform:'translate('+(dx*u+dy*arc)+'px,'+(dy*u-dx*arc)+'px) '+matrix.toString()};
+    });
+    return {img,card,face,frames};
+  });
+  if(flights.some(x=>!x))return;
+  glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+420);
+  Promise.allSettled(flights.map(async ({img,card,face,frames})=>{
+    heldSwapCards.add(card);img.classList.add('gl-swap-held');document.body.appendChild(face);
+    const anim=face.animate(frames,{duration:420,fill:'both'});anim.id='gl-strike-motion';
+    face.className='gl-swap-face';return new Promise(resolve=>{anim.onfinish=anim.oncancel=resolve;setTimeout(resolve,520)});
+  })).then(()=>{
+    for(const {img,card,face} of flights){face.remove();img.classList.remove('gl-swap-held');heldSwapCards.delete(card)}
+    renderNow();
+  });
 }
 function renderNow(){
   const s=st();if(!s)return;
@@ -5304,11 +5356,12 @@ function renderNow(){
   if(uiResponseSourceChoice&&s.responseWindow?.response_owner!=='PLAYER')uiResponseSourceChoice=null;
   if(responseRollbackSnapshot&&s.pending?.type!=='response_payment_choice'&&!uiResponseSourceChoice&&s.responseWindow?.response_owner!=='PLAYER')responseRollbackSnapshot=null;
   autoSpecialChoices(s);const chain=renderCombatStacks(s);
-  for(const side of ['PLAYER','AI'])for(const lane of laneOrder)renderHero(side,lane,sideHeroes(s,side)?.[lane],s);
+  slideHeroFaces(presentationPlan.moved);
+  for(const side of ['PLAYER','AI'])for(const lane of laneOrder)if(!heldSwapCards.has(heroCardEl(side,lane)))renderHero(side,lane,sideHeroes(s,side)?.[lane],s);
   E()?.syncBattleFeedbackGeometry?.();
   updateMobileStatusTip();
   if(phonePrototype()&&heroActionTipOwner&&!heroActionTipOwner.isConnected)closeHeroActionTip();
-  renderHand(s);renderOpponentHand(s);syncExpButtonLock();renderExpInspector();renderMana();renderCenterChoiceStage(s);renderPhase(s);renderPay(s);renderInteractionFocus(s);renderResponseRouteGuide(s);renderDeckActions(s);renderSidebar(s,chain);renderAttackLine(s,chain);renderAllowedModal(s);renderRails(s);syncSoundButton();syncMatchActionButton(s);preparePresentationTargets(presentationPlan);showGameResult(s);renderStatusReminder(s);renderSwapCancellationNotice(s);syncPhoneOverlays();renderTouchResponse(s);fitTouchExpInspector();
+  renderHand(s);renderOpponentHand(s);syncExpButtonLock();renderExpInspector();renderMana();renderCenterChoiceStage(s);renderPhase(s);renderPay(s);renderInteractionFocus(s);renderResponseRouteGuide(s);renderDeckActions(s);renderSidebar(s,chain);renderAttackLine(s,chain);renderAllowedModal(s);renderRails(s);syncSoundButton();syncMatchActionButton(s);preparePresentationTargets(presentationPlan);showGameResult(s);renderSwapCancellationNotice(s);syncPhoneOverlays();renderTouchResponse(s);fitTouchExpInspector();
     requestAnimationFrame(()=>{
     syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();
     layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);

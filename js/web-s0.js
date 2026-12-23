@@ -55,7 +55,7 @@ function readyToShow(image){
   image.draggable=false;image.decoding='async';
   image.fetchPriority=i===0&&r===0?'high':'low';
   image.alt=`${c.hero} — ${rankNames[i][r]}, Rank ${['I','II','III'][r]}`;
-  image.src=i===0&&r===0?card.dataset.fullSrc:`card-art/S0-${c.group}-H${String(c.start+r).padStart(3,'0')}.webp?v=artwork-v2-20261214`;
+  image.src=i===0&&r===0?card.dataset.fullSrc:`card-art/S0-${c.group}-H${String(c.start+r).padStart(3,'0')}.webp?v=artwork-v21-20261223`;
   return image;
  }
  const images=classes.map((c,i)=>rankNames[i].map((_,r)=>{

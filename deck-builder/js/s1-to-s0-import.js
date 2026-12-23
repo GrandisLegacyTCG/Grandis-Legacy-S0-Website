@@ -80,3 +80,175 @@
  }
  global.GL_S1_TO_S0_IMPORT={isSeason1,migrate};
 })(typeof window==='object'?window:globalThis);
+
+/* Season 0 JSON import for both editors. Validate the original snapshot before
+   converting any IDs. Only the caller can identify a built-in starter or draft. */
+(function(global){
+ 'use strict';
+ const lanes=['LEFT','CENTER','RIGHT'];
+ const moves=new Map([
+  ['ARC-029','ARC-028'],
+  ['CLE-007','CLE-014'],['CLE-008','CLE-007'],['CLE-009','CLE-008'],
+  ['CLE-010','CLE-009'],['CLE-011','CLE-010'],['CLE-012','CLE-011'],
+  ['CLE-013','CLE-012'],['CLE-014','CLE-013'],['CLE-015','CLE-017'],
+  ['WAR-012','WAR-011'],['WAR-013','WAR-012'],['WAR-014','WAR-013']
+ ].map(([a,b])=>['S0-'+a,'S0-'+b]));
+ const retired=new Map([
+  ['S0-ARC-027','Sleeping Dart'],['S0-ARC-028','Midnight Lullaby'],
+  ['S0-CLE-017','Lay on Hands'],['S0-CLE-023','Holy Light'],
+  ['S0-MAG-014','Glacial Spike'],['S0-WAR-011','Side Step']
+ ]);
+ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+ function check(pass,message){if(!pass)throw Error(message)}
+ function consistent(values,label,key=JSON.stringify){
+  if(!values.length)return undefined;
+  const first=key(values[0]);
+  check(values.every(v=>key(v)===first),'Conflicting '+label+' entries. Check the original JSON before importing.');
+  return values[0];
+ }
+ function sourceVersion(docs){
+  const hints=[];
+  for(const doc of docs){
+   const tag=String(doc.source_authority||'');
+   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[01])\b/i);
+   if(authority)hints.push(authority[1]==='2.0'?'old':'current');
+   if(/^R3\.\d+-MainDeck/i.test(tag))hints.push('old');
+   for(const val of [doc.cards_version,doc.card_version,doc.card_set_version,doc.artwork_version]){
+    if(/^v?2\.0(?:\.\d+)?$/i.test(val))hints.push('old');
+    if(/^v?2\.1(?:\.\d+)?$/i.test(val))hints.push('current');
+   }
+   const builder=String(doc.builder_version||'').trim().match(/^v?(\d+)\.(\d+)(?:\.\d+)?$/i);
+   if(builder){
+    if(+builder[1]===1)hints.push(+builder[2]<=73?'old':'current');
+    if(+builder[1]===2&&+builder[2]===0)hints.push('current');
+   }
+  }
+  return new Set(hints).size===1?hints[0]:null;
+ }
+ function mainRows(rows,state){
+  check(Array.isArray(rows),'Missing or invalid main_deck.');
+  const seen=new Set();
+  let total=0;
+  return rows.map(row=>{
+   check(record(row),'Invalid Main Deck entry.');
+   const id=consistent(['card_id','cardId','id'].filter(k=>own(row,k)).map(k=>row[k]),'card ID');
+   check(state.byId.has(id),'Unrecognized Season 0 card ID: '+String(id));
+   const q=consistent(['quantity','qty'].filter(k=>own(row,k)).map(k=>row[k]),'quantity');
+   check(Number.isSafeInteger(q)&&q>0,'Use a positive whole number for the quantity of '+id+'.');
+   check(!seen.has(id),'Repeated Main Deck ID: '+id+'. Use one row per card ID.');
+   seen.add(id);
+   total+=q;
+   check(total<=60,'Imported Main Deck exceeds the 60-card draft limit.');
+   return [id,q];
+  });
+ }
+ const byId=rows=>JSON.stringify([...rows].sort(([a],[b])=>a.localeCompare(b)));
+ function formationSlots(docs,state,internal){
+  const values=key=>docs.filter(doc=>own(doc,key)).map(doc=>doc[key]);
+  const packages=values('legacy_packages').map(entries=>{
+   check(Array.isArray(entries)&&entries.length<=3&&(internal||entries.length===3),'A 3v3 deck requires exactly three Hero packages.');
+   return entries.map(p=>{
+    const ids=p?.hero_rank_ids,hero=state.progressionById.get(ids?.[0]);
+    check(hero&&Array.isArray(ids)&&ids.length===3&&ids.every((id,i)=>hero.cardIds[i]===id),'Invalid Hero progression. Check all three ranks.');
+    return [hero.id,p.legacy_card_id??''];
+   });
+  });
+  const slots=['legacy_deck_package_slots','side_deck_package_slots','legacySlots'].flatMap(values).map(entries=>{
+   check(Array.isArray(entries)&&entries.length<=3&&(internal||entries.length===3),'A 3v3 deck requires exactly three Hero slots.');
+   return entries.map(s=>{
+    check(record(s),'Invalid Hero slot.');
+    return [s.progression??s.progressionId??'',s.legacy??s.legacyId??''];
+   });
+  });
+  const compact=rows=>rows.filter(([id])=>id);
+  const source=consistent([...packages,...slots.map(compact)],'Hero or Legacy',byId);
+  check(source&&(internal||source.length===3),'A 3v3 deck requires exactly three Heroes.');
+  const heroes=new Set(),legacies=new Set();
+  for(const [id,legacy] of source){
+   const hero=state.progressionById.get(id);
+   check(hero&&!heroes.has(id),'Unknown or duplicate Hero: '+id);
+   heroes.add(id);
+   if(internal&&legacy==='')continue;
+   const card=state.legacyById.get(legacy);
+   check(card?.family==='LegacyModeDefinition','Missing or unknown Legacy for '+id+'.');
+   check(card.classGroup===hero.baseClass,'Legacy '+legacy+' is incompatible with '+id+'.');
+   check(!legacies.has(legacy),'Duplicate Legacy: '+legacy+'.');
+   legacies.add(legacy);
+  }
+  const positions=consistent([...values('default_formation'),...values('formation')].map(f=>{
+   check(record(f),'Invalid formation.');
+   return lanes.map(pos=>f[pos]??f[pos.toLowerCase()]??'');
+  }),'formation');
+  let ordered=slots[0]||source;
+  if(positions){
+   check(positions.filter(Boolean).length===heroes.size&&[...heroes].every(id=>positions.includes(id)),'Formation does not match the selected Heroes.');
+   ordered=positions.map(id=>source.find(row=>row[0]===id)||['','']);
+  }
+  return lanes.map((_,i)=>({progressionId:ordered[i]?.[0]||'',legacyId:ordered[i]?.[1]||''}));
+ }
+ function checkResources(docs){
+  const values=k=>docs.filter(doc=>own(doc,k)).map(doc=>doc[k]);
+  const shards=values('shard_deck').map(rows=>{
+   check(Array.isArray(rows),'Invalid Mana Deck.');
+   return rows.map(s=>{
+    check(record(s)&&Number.isSafeInteger(s.quantity)&&s.quantity>0,'Invalid Mana quantity.');
+    check(s.kind==='MANA'||(s.kind==='CLASS'&&typeof s.class_name==='string'),'Invalid Mana entry.');
+    return [s.kind+':'+(s.class_name||''),s.quantity];
+   });
+  });
+  consistent(shards,'Mana Deck',byId);
+  const count=consistent(values('racial_tokens'),'Racial Token count');
+  check(count===undefined||count===3,'A deck starts with three Racial Tokens.');
+  const races=consistent(values('racial_token_races'),'Racial Token races');
+  check(races===undefined||(Array.isArray(races)&&races.length===3),'Invalid Racial Token races.');
+ }
+ function prepare(data,state,origin='file',choice=null){
+  check(record(data)&&(!own(data,'deck')||record(data.deck)),'Invalid deck JSON.');
+  const docs=data.deck?[data.deck,data]:[data];
+  const internal=origin==='workspace'||origin==='converted';
+  for(const doc of docs){
+   check(!doc.season||doc.season==='S0','Only Season 0 decks are supported.');
+   if(!internal){
+    for(const key of ['mode','format','game_mode','gameMode','match_format','deck_format']){
+     if(doc[key])check(/^3\s*(?:vs?\.?|x|×)\s*3$/i.test(String(doc[key]).trim()),'Only 3v3 decks are supported.');
+    }
+    check(!/tutorial|2\s*(?:vs?\.?|x|×)\s*2/i.test([doc.schema,doc.schema_version].join(' ')),'Only 3v3 decks are supported.');
+   }
+  }
+  const rows=consistent(docs.filter(d=>own(d,'main_deck')).map(d=>mainRows(d.main_deck,state)),'Main Deck',byId);
+  check(rows,'Missing main_deck.');
+  const slots=formationSlots(docs,state,internal);
+  checkResources(docs);
+  const version=origin==='file'?(choice||sourceVersion(docs)):'current';
+  if(!version&&rows.some(([id])=>moves.has(id)||retired.has(id)))return {needsVersion:true};
+  const deck={},removed=[];
+  // Always read the original ID once. A new ID may also be an old ID in the same file.
+  for(const [id,q] of rows){
+   if(version==='old'&&retired.has(id)){removed.push({id,name:retired.get(id),quantity:q});continue}
+   const target=version==='old'?(moves.get(id)||id):id;
+   check(state.byId.has(target)&&!own(deck,target),'Could not migrate '+id+' safely.');
+   deck[target]=q;
+  }
+  return {name:String(data.deck_name||data.deckName||data.name||'Imported Deck'),slots,deck,removed};
+ }
+ async function review(data,state,confirm){
+  let draft=prepare(data,state);
+  if(draft.needsVersion){
+   const choice=await confirm({eyebrow:'DECK IMPORT',title:'Which version created this deck?',
+    message:'Some card IDs changed between versions. Choose the version used to export this file.',
+    choices:[['old','Builder v1.73 or earlier (Cards v2.0)'],['current','Builder v1.74 or v2.0 (Cards v2.1)']],okLabel:'CONTINUE'});
+   if(choice!=='old'&&choice!=='current')return null;
+   draft=prepare(data,state,'file',choice);
+  }
+  if(draft.removed.length){
+   const count=Object.values(draft.deck).reduce((a,b)=>a+b,0);
+   const ok=await confirm({eyebrow:'DECK IMPORT',title:'Some cards have been removed',
+    message:'These cards are no longer available. Continue to load <b>'+count+' Main Deck cards</b> without replacements. Please update your deck before exporting.',
+    list:draft.removed.map(c=>({label:c.name+' ('+c.id+')',value:'×'+c.quantity})),okLabel:'CONTINUE'});
+   if(!ok)return null;
+  }
+  return draft;
+ }
+ global.GL_S0_IMPORT={prepare,review};
+})(window);

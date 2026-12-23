@@ -21,7 +21,6 @@
   menu.setAttribute('aria-hidden','true');
   menu.innerHTML='<strong>CHOOSE ACTION</strong><div class="gl-touch-action-buttons"><button type="button" class="gl-touch-action-play">PLAY</button><button type="button" class="gl-touch-action-tribute">TRIBUTE</button></div><button type="button" class="gl-touch-action-cancel" aria-label="Cancel drag action">CANCEL</button>';
   document.body.appendChild(menu);
-  const responseKey=()=>{const s=bridge.getSnapshot();return s?.responseWindow?JSON.stringify([s.round,s.phase,s.responseWindow]):'';};
   const playButton=menu.querySelector('.gl-touch-action-play');
   const tributeButton=menu.querySelector('.gl-touch-action-tribute');
   const cancelButton=menu.querySelector('.gl-touch-action-cancel');
@@ -117,7 +116,7 @@
     ghost.style.left=x+'px';ghost.style.top=y+'px';
   }
   function startDragging(d,e){
-    if(!d.card.isConnected||d.responseKey!==responseKey())return false;
+    if(!d.card.isConnected)return false;
     const now=computeTargets(d.index,d.cardId);
     if(!now.size)return false;
     // Do not switch an in-flight gesture from an effect choice to normal play.
@@ -145,7 +144,7 @@
   function commitChoice(mode){
     const selection=menuSelection;
     hideSelection();
-    if(!selection?.card?.isConnected||selection.responseKey!==responseKey())return;
+    if(!selection?.card?.isConnected)return;
     perform(selection.index,selection.cardId,selection.hit,mode);
   }
   playButton.addEventListener('click',()=>commitChoice('PLAY'));
@@ -161,13 +160,12 @@
     if(!Number.isInteger(index)||!cardId)return;
     const targets=computeTargets(index,cardId);
     if(!targets.size||(!touchProfile()&&![...targets.values()].some(x=>x.effectTribute||x.response)))return; // Ordinary desktop PLAY/TRIBUTE remains unchanged.
-    gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null,responseKey:responseKey()};
+    gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null};
   },true);
   document.addEventListener('dragstart',e=>{if(gesture)e.preventDefault();},true);
   document.addEventListener('pointermove',e=>{
     const d=gesture;
     if(!d||d.pointerId!==e.pointerId)return;
-    if(d.responseKey!==responseKey()){clearGesture();hideMenu();return;}
     if(!d.dragging){
       if(Math.hypot(e.clientX-d.downX,e.clientY-d.downY)<MOVE_PX)return;
       // Hold-to-enlarge wins if it has already fired. A movement before
@@ -188,12 +186,12 @@
     if(!d||d.pointerId!==e.pointerId)return;
     if(!d.dragging){gesture=null;return;}
     const hit=targetAt(e.clientX,e.clientY,d.targets);
-    const candidate=d.card.isConnected&&d.responseKey===responseKey()?(hit?.entry||null):null;
+    const candidate=d.card.isConnected?(hit?.entry||null):null;
     suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};
     clearGesture();
     if(!candidate){hideMenu();return;}
     if(candidate.play&&candidate.tribute&&!candidate.response){
-      menuSelection={card:d.card,index:d.index,cardId:d.cardId,hit:candidate,responseKey:d.responseKey};
+      menuSelection={card:d.card,index:d.index,cardId:d.cardId,hit:candidate};
       revealMenu(hit,false);
       playButton.focus({preventScroll:true});
       return;

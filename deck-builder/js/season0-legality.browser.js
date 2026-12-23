@@ -1,6 +1,6 @@
 /* Mirrors OSA season0-legality.cjs; deck-construction only. */
 'use strict';
-/* Player Rulebook v3.8 deck-construction validator for S0 draft decks.
+/* Player Rulebook v4.0 deck-construction validator for S0 draft decks.
    Separates explicitly codified deck rules from voluntary 'starter_safe' usability policy. */
 const build=()=>window.GL_S0_CATALOG;
 const classes={WAR:'Warrior',CLE:'Cleric',MAG:'Mage',THF:'Thief',ARC:'Archer'};
@@ -9,6 +9,12 @@ const colorName=c=>({Warrior:'Red',Cleric:'White',Mage:'Blue',Thief:'Yellow',Arc
 const rankExpected=['I','II','III'];
 const norm=s=>String(s||'').trim().toLowerCase();
 const getId=x=>typeof x==='string'?x:x?.card_id;
+// Match only the Hero's actual Classes and learned progression, never every specialization of a base class.
+function skillEligible(hero,card){
+ return !!hero&&Number.isFinite(Number(hero.rank))&&(card?.eligible_rows||[]).some(row=>
+  Number(hero.rank)>=Number(row.rank)&&
+  [...(hero.accessible_class_path||[]),...(hero.active_lineages||[])].some(cl=>norm(cl)===norm(row.class_name)));
+}
 function validateDeck(deck,catalog=build(),options={}){
  const strict=options.policy==='starter_safe';const errors=[],warnings=[];
  const err=m=>errors.push(m), warn=m=>warnings.push(m);
@@ -36,7 +42,7 @@ function validateDeck(deck,catalog=build(),options={}){
    if(owner)ultimateOwners.set(owner,(ultimateOwners.get(owner)||0)+qty);else err(`${id} has no Ultimate owner metadata`);
   }
  }
- // Rulebook v3.8 p.5: no more than one Ultimate per Hero or three Ultimates total.
+ // Rulebook v4.0 p.5: no more than one Ultimate per Hero or three Ultimates total.
  if(ultimateCount>3)err(`Main Deck may contain at most 3 Ultimate Cards, got ${ultimateCount}`);
  for(const [owner,qty] of ultimateOwners){
   if(qty>1)err(`Main Deck may contain at most 1 Ultimate for Hero ${owner}, got ${qty}`);
@@ -73,7 +79,7 @@ function validateDeck(deck,catalog=build(),options={}){
   }else err(`Invalid Shard kind: ${kind}`);
  }
  if(shTotal!==12)err(`Mana Deck must have exactly 12 Mana Shards, got ${shTotal}`);
- // Rulebook v3.8, p.5: a Mana Deck can contain any color, at most
+ // Rulebook v4.0, p.5: a Mana Deck can contain any color, at most
  // one Shard of each color, with Regular Mana Shards filling the other slots.
  // Do not force colors from selected Ultimate Skills or selected Heroes here.
  // Hero-derived colors are the Deck Builder's automatic composition policy.
@@ -84,9 +90,9 @@ function validateDeck(deck,catalog=build(),options={}){
   err(`Regular Mana Shards do not match the chosen Color Mana Shards`);
  // Usability advisories, not invented Rulebook deck restrictions.
  const chosenHeroes=goodPacks.flatMap(p=>p.heroes);
- const usableBy=h=>{return card=>card.eligible_rows.some(row=>h.rank>=row.rank&&h.accessible_class_path.some(cl=>norm(cl)===norm(row.class_name)));};
+ 
  for(const [id,qty] of qmap){const c=all.get(id);if(!c||c.family!=='Skill')continue;
-  const candidates=chosenHeroes.filter(h=>usableBy(h)(c));
+  const candidates=chosenHeroes.filter(h=>skillEligible(h,c));
   if(!candidates.length){const message=`${id} has no eligible Hero user in selected progressions`;if(strict)err(message);else warn(message);}
   if(c.is_ultimate){const required=c.ultimate_owner;
    if(!required){warn(`${id} owner text needs manual verification: ${c.ultimate_restriction}`);continue;}
@@ -117,4 +123,4 @@ function deriveShardDeck(main,catalog=build(),legacy_packages=[]){
  const heroColors=heroColorClasses(legacy_packages,catalog);
  return [{kind:'MANA',quantity:12-heroColors.length},...heroColors.map(class_name=>({kind:'CLASS',class_name,quantity:1}))];
 }
-window.GL_S0_LEGALITY={validateDeck,deriveShardDeck,heroColorClasses};
+window.GL_S0_LEGALITY={validateDeck,deriveShardDeck,heroColorClasses,skillEligible};

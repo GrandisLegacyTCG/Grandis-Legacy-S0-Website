@@ -161,8 +161,7 @@
 }
 
 :root[data-gl-tablet-landscape="true"] body:has(.deck-tools-bar) #mainView {
-  /* Bound the grid on the Website so its two card panes scroll independently. */
-  height: max(520px, calc(100dvh - 220px)) !important;
+  height: auto !important;
   min-height: max(520px, calc(100dvh - 220px)) !important;
 }
 :root[data-gl-tablet-landscape="true"] body:has(.deck-tools-bar) #mainView .library-panel,
