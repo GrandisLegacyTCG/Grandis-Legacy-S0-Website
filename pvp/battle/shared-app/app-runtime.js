@@ -90,7 +90,7 @@ const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenPlayedActio
 // VS AI's standard resolution feedback is 2 seconds. PvP holds it for one
 // additional second AFTER the committed result is received (never during RTT).
 const pvpNoticeMs=base=>Math.max(100,Number(base)||2000)+(window.GL_APP_MODE==='PVP'?1000:0);
-const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="/engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
+const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1></header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><p class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</p></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
@@ -357,7 +357,7 @@ function statusIcon(name){return '/engine/assets/status-icons/Icon-'+String(name
 function purifyStatusArt(name){
   const valid=['Bleed','Burn','Freeze','Poison','Stun'];
   if(valid.includes(name))return statusIcon(name);
-  const glyph=name==='Sleep'?'Zz':String(name||'?').slice(0,2).toUpperCase();
+  const glyph=String(name||'?').slice(0,2).toUpperCase();
   const xml='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect x="6" y="6" width="148" height="148" rx="30" fill="#193244" stroke="#eac874" stroke-width="5"/><text x="80" y="100" fill="#ffe1a5" font-size="58" font-family="sans-serif" text-anchor="middle" font-weight="bold">'+glyph+'</text></svg>';
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 }
@@ -510,7 +510,7 @@ function confirmPhoneAbility(){
 }
 function setPvpNoticeArtwork(img,id){
   if(!id||!cv(id)){img.hidden=true;img.removeAttribute('src');return;}
-  img.hidden=false;glPvpStableHeroArtwork(img,art(id),'/pvp/assets/ui/back-main.webp');
+  img.hidden=false;glPvpStableHeroArtwork(img,art(id),'/assets/ui/back-main.webp');
 }
 function initAbilityControls(){
   window.addEventListener('gl-phone-hand-drag-start',hideBattlefieldHoverPreview);
@@ -1182,7 +1182,7 @@ function lockPrimaryActionWidth(){
   if(w>0){primary.style.width=w+'px';phaseActionWidthMobile=mobile;}
   primary.textContent=label;primary.className=cls;
 }
-function negativeStatusName(name){return ['Bleed','Burn','Freeze','Poison','Sleep','Stun'].some(x=>x.toLowerCase()===String(name||'').toLowerCase())}
+function negativeStatusName(name){return ['Bleed','Burn','Freeze','Poison','Stun'].some(x=>x.toLowerCase()===String(name||'').toLowerCase())}
 
 function zoneEl(side,type){
   const map={
@@ -1358,7 +1358,7 @@ function openLobbyHeroProgression(side,rankOneId){
 }
 function deckFormationHtml(side){
   const view=E()?.getLobbyFormationView?.(side)||{rank:1,lanes:{}},parts=[];
-  laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+art(id)+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="/engine/assets/lobby/Swap.png" alt="" aria-hidden="true"></button>')}});
+  laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+art(id)+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="/engine/assets/lobby/Swap.webp" alt="" aria-hidden="true"></button>')}});
   return '<div class="gl-lobby-formation">'+parts.join('')+'</div><div class="gl-lobby-rank-control" data-lobby-rank-side="'+esc(side)+'"><button type="button" data-lobby-rank-delta="-1" data-lobby-rank-side="'+esc(side)+'" aria-label="Previous rank">‹</button><strong>RANK '+['I','II','III'][Math.max(1,Math.min(3,Number(view.rank||1)))-1]+'</strong><button type="button" data-lobby-rank-delta="1" data-lobby-rank-side="'+esc(side)+'" aria-label="Next rank">›</button></div>';
 }
 function renderLobby(){
@@ -1443,8 +1443,8 @@ function s0PvpCoinResult(info={}){
 function s0PvpCoinRelease(){coinOverlay.classList.remove('open','gl-pvp-coin-result');appRoot?.classList.remove('gl-lobby-hidden');}
 window.GL_S0_RC32_PVP_COIN={showChoice:s0PvpCoinChoice,showResult:s0PvpCoinResult,release:s0PvpCoinRelease};
 const rc44SeenFeedback=new Set();
-function resetRc44FeedbackHistory(board){E()?.resetBattleFeedback?.();rc44SeenFeedback.clear();for(const e of board?.pvpRc44FeedbackEvents||[])if(e?.id&&!e.await_cleanse)rc44SeenFeedback.add(e.id);}
-function resetPresentationState(){clearCenterChoiceFlights();document.querySelectorAll('.gl-pvp-transient-choice-flight').forEach(e=>e.remove());setPhoneSidebar(false);resetRc44FeedbackHistory(null);glPresentationEpoch++;for(const batch of [...glTrialReturnBatches])batch.cancel();glTrialHandFlightKeys.clear();if(expInspectorOverlay.classList.contains('open'))closeExpInspector();document.querySelectorAll('.gl-mana-loss-notice').forEach(el=>el.remove());pvpDeferredRankTransitions.length=0;pvpDeferredExpReturns.length=0;pvpPresentedExpReturnIds.clear();pvpPendingAttackVisual=null;pvpSeenCombatCommitIds.clear();seenCounterMessages.clear();shownCompletedCounterChains.clear();clearTimeout(counterChainHoldTimer);counterChainBanner.replaceChildren();counterChainBanner.classList.remove('show');seenRacialMessages.clear();seenPlayedActionEvents.clear();seenDiscardNotifications.clear();pvpSeenHealingResultKeys.clear();presentationNoticeQueue.length=0;presentationNoticeActive=false;currentPresentationNotice=null;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
+function resetRc44FeedbackHistory(board){visualExhaust.clear();E()?.resetBattleFeedback?.();rc44SeenFeedback.clear();for(const e of board?.pvpRc44FeedbackEvents||[])if(e?.id&&!e.await_cleanse)rc44SeenFeedback.add(e.id);}
+function resetPresentationState(){visualExhaust.clear();clearCenterChoiceFlights();document.querySelectorAll('.gl-pvp-transient-choice-flight').forEach(e=>e.remove());setPhoneSidebar(false);resetRc44FeedbackHistory(null);glPresentationEpoch++;for(const batch of [...glTrialReturnBatches])batch.cancel();glTrialHandFlightKeys.clear();if(expInspectorOverlay.classList.contains('open'))closeExpInspector();document.querySelectorAll('.gl-mana-loss-notice').forEach(el=>el.remove());pvpDeferredRankTransitions.length=0;pvpDeferredExpReturns.length=0;pvpPresentedExpReturnIds.clear();pvpPendingAttackVisual=null;pvpSeenCombatCommitIds.clear();seenCounterMessages.clear();shownCompletedCounterChains.clear();clearTimeout(counterChainHoldTimer);counterChainBanner.replaceChildren();counterChainBanner.classList.remove('show');seenRacialMessages.clear();seenPlayedActionEvents.clear();seenDiscardNotifications.clear();pvpSeenHealingResultKeys.clear();presentationNoticeQueue.length=0;presentationNoticeActive=false;currentPresentationNotice=null;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
 function startMatchFromLobby(){
   lobbyErrorText='';const r=E().prepareLocalMatch?.();if(!r?.ok){lobbyErrorText=r?.error||'Could not start match.';renderLobby();return}
   resetPresentationState();lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();
@@ -1497,12 +1497,12 @@ function runPairMotions(parts,duration,done){let left=parts.length;if(!left){don
 function runOpeningHandGroups(events,manaEvents,serial=null){
   const valid=()=>serial===null||(openingPresentationActive&&serial===pvpOpeningSerial);
   const groups=[];for(let i=0;i<5;i++)groups.push((events||[]).filter(e=>Number(e.group_index)===i));let gi=0;
-  const next=()=>{if(!valid())return;if(gi>=groups.length){runOpeningShardGroups(manaEvents,serial);return}const group=groups[gi++],parts=[];group.forEach(e=>{const side=e.side==='AI'?'AI':'PLAYER',hand=side==='PLAYER'?playerHandTrack:oppHandTrack,to=hand?.querySelector('.hand-card[data-hand-index="'+Number(e.hand_index)+'"]'),from=zoneEl(side,'Main Deck');parts.push({src:'/pvp/assets/ui/back-main.webp',from:from?.querySelector('.zoneCard')||from,to});});runPairMotions(parts,220,()=>{if(!valid())return;group.forEach(e=>glHiddenCommittedDrawSlots[e.side==='AI'?'AI':'PLAYER'].delete(Number(e.hand_index)));handRenderKey='';opponentHandRenderKey='';renderHand(st());renderOpponentHand(st());requestAnimationFrame(()=>setTimeout(next,20))})};next();
+  const next=()=>{if(!valid())return;if(gi>=groups.length){runOpeningShardGroups(manaEvents,serial);return}const group=groups[gi++],parts=[];group.forEach(e=>{const side=e.side==='AI'?'AI':'PLAYER',hand=side==='PLAYER'?playerHandTrack:oppHandTrack,to=hand?.querySelector('.hand-card[data-hand-index="'+Number(e.hand_index)+'"]'),from=zoneEl(side,'Main Deck');parts.push({src:'/assets/ui/back-main.webp',from:from?.querySelector('.zoneCard')||from,to});});runPairMotions(parts,220,()=>{if(!valid())return;group.forEach(e=>glHiddenCommittedDrawSlots[e.side==='AI'?'AI':'PLAYER'].delete(Number(e.hand_index)));handRenderKey='';opponentHandRenderKey='';renderHand(st());renderOpponentHand(st());requestAnimationFrame(()=>setTimeout(next,20))})};next();
 }
 function runOpeningShardGroups(events,serial=null){
   const valid=()=>serial===null||(openingPresentationActive&&serial===pvpOpeningSerial);
   const groups=[];for(let i=0;i<3;i++)groups.push((events||[]).filter(e=>Number(e.group_index)===i));let gi=0;
-  const next=()=>{if(!valid())return;if(gi>=groups.length){glOpeningHiddenShardUids.clear();manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(()=>{if(!valid())return;if(serial!==null)finishPvPOpeningPresentation(serial);else{previousVisualState=visualStateOf(st());presentationPrimed=true;openingPresentationActive=false;E().beginFirstTurn?.(openingFirstSide);setTimeout(renderNow,0)}},180));return}const group=groups[gi++],parts=[];group.forEach(e=>{const side=e.side==='AI'?'AI':'PLAYER',host=side==='PLAYER'?playerManaHost:aiManaHost,to=host?.querySelector('.mana-card[data-uid="'+CSS.escape(String(e.uid))+'"]'),from=zoneEl(side,'Shard Deck');parts.push({src:'/pvp/assets/ui/back-shard.webp',from:from?.querySelector('.zoneCard')||from,to});});runPairMotions(parts,220,()=>{if(!valid())return;group.forEach(e=>glOpeningHiddenShardUids.delete((e.side==='AI'?'AI':'PLAYER')+'|'+String(e.uid)));manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(next,20))})};next();
+  const next=()=>{if(!valid())return;if(gi>=groups.length){glOpeningHiddenShardUids.clear();manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(()=>{if(!valid())return;if(serial!==null)finishPvPOpeningPresentation(serial);else{previousVisualState=visualStateOf(st());presentationPrimed=true;openingPresentationActive=false;E().beginFirstTurn?.(openingFirstSide);setTimeout(renderNow,0)}},180));return}const group=groups[gi++],parts=[];group.forEach(e=>{const side=e.side==='AI'?'AI':'PLAYER',host=side==='PLAYER'?playerManaHost:aiManaHost,to=host?.querySelector('.mana-card[data-uid="'+CSS.escape(String(e.uid))+'"]'),from=zoneEl(side,'Shard Deck');parts.push({src:'/assets/ui/back-shard.webp',from:from?.querySelector('.zoneCard')||from,to});});runPairMotions(parts,220,()=>{if(!valid())return;group.forEach(e=>glOpeningHiddenShardUids.delete((e.side==='AI'?'AI':'PLAYER')+'|'+String(e.uid)));manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(next,20))})};next();
 }
 function visualStateOf(s){
   const hero={};for(const side of ['PLAYER','AI']){hero[side]={};for(const lane of laneOrder){const canonical=sideHeroes(s,side)?.[lane],h=E()?.getBattleLayoutHero?.(side,lane,canonical)||canonical,held=h===canonical?deferredLegacyArtId(s,side,lane,h):null;hero[side][lane]={card_id:h?.card_id||'',image_id:held||heroImageId(h)||'',legacy:!!h?.legacy_mode,artwork_legacy:!!h?.legacy_mode&&!held,hp:Number(h?.hp||0),exp_cards:Array.isArray(h?.exp_cards)?h.exp_cards.slice():[],statuses:(h?.statuses||[]).map(x=>({name:String(getStatusName(x)||''),duration:Number(x?.duration??1)})).filter(x=>x.name)}}}
@@ -1672,7 +1672,7 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
       const target=hand?.querySelector('.hand-card[data-hand-index="'+Number(item.hand_index)+'"]');
       const from=item.from,fr=pvpMeasuredPose(from),to=pvpMeasuredPose(target);
       if(!fr||!to||fr.width<1||fr.height<1||to.width<1||to.height<1){missing.push(item);continue;}
-      movements.push({src:item.src||((side==='AI')?'/pvp/assets/ui/back-main.webp':art(item.card_id)),fr,to});
+      movements.push({src:item.src||((side==='AI')?'/assets/ui/back-main.webp':art(item.card_id)),fr,to});
     }
     if(missing.length){
       // Recover the final Hand nodes if the periodic renderer replaced them.
@@ -1752,7 +1752,7 @@ function showNextPresentationNotice(){
     for(const cardId of item.cardIds){
       const img=document.createElement('img');img.className='gl-public-card-art';img.draggable=false;
       img.src=art(cardId);img.alt=cv(cardId)?.name||'Card';img.title=img.alt;
-      img.addEventListener('error',()=>{if(img.dataset.fallback==='1')return;img.dataset.fallback='1';img.src='/pvp/assets/ui/back-main.webp'});
+      img.addEventListener('error',()=>{if(img.dataset.fallback==='1')return;img.dataset.fallback='1';img.src='/assets/ui/back-main.webp'});
       gallery.appendChild(img);
     }
     counterBanner.append(header,gallery,desc);
@@ -1882,7 +1882,7 @@ function pvpAttackNewStatuses(before,after){
   const found=[];
   for(const x of after||[]){
     const name=String(x.name||'');
-    if(!['Poison','Burn','Bleed','Freeze','Stun','Sleep'].includes(name))continue;
+    if(!['Poison','Burn','Bleed','Freeze','Stun'].includes(name))continue;
     if(Number(x.duration||0)>(old.get(name)||0)&&!found.includes(name))found.push(name);
   }
   return found;
@@ -1899,7 +1899,7 @@ function pvpCommittedCombatBatches(cur) {
       ['PLAYER','AI'].includes(t?.side)&&['LEFT','CENTER','RIGHT'].includes(t?.lane)).map(t=>({
         side:t.side,lane:t.lane,damage:Math.max(0,Number(t.damage||0)),
         statuses:(Array.isArray(t.statuses)?t.statuses:[]).filter(x=>
-          ['Poison','Burn','Bleed','Freeze','Stun','Sleep'].includes(x))
+          ['Poison','Burn','Bleed','Freeze','Stun'].includes(x))
       }));
     if(!targets.length)continue;
     batches.push({attack:{card_id:String(e.card_id||''),
@@ -1978,7 +1978,7 @@ function playPvpCombatVisualBatch(batch){
   if(!layer){layer=document.createElement('div');layer.id='glBattleFeedbackLayer';
     layer.className='gl-battle-feedback-layer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
   const magic=/magical/i.test(String(batch.attack.damage_type||''));
-  const src=magic?'/engine/assets/battle/M.Attack.png':'/engine/assets/battle/P.Attack.png';
+  const src=magic?'/engine/assets/battle/M.Attack.webp':'/engine/assets/battle/P.Attack.webp';
   const cls=magic?'gl-battle-mattack':'gl-battle-pattack',created=[];
   let hpDamageVisuals=0;
   // No per-Hero stagger: all VFX, shakes, Status icons are appended immediately.
@@ -2003,13 +2003,6 @@ function playPvpCombatVisualBatch(batch){
       lane.classList.add('gl-battle-damage-card');setTimeout(()=>lane.classList.remove('gl-battle-damage-card'),550);}
     // RC7: no floating HP/damage numbers. HP bar and synchronized VFX convey impact.
     for(const status of target.statuses||[]){
-      if(status==='Sleep'){
-        for(const corner of ['first','second']){
-          const node=document.createElement('span');node.className='gl-battle-sleep-marker '+(corner==='second'?'second':'');
-          node.textContent='Z';clip.appendChild(node);
-        }
-        continue;
-      }
       const corners=/^(Poison|Burn)$/.test(status)?['first','second']:['first'];
       for(const corner of corners){
         const icon=document.createElement('img');icon.className='gl-battle-vfx gl-battle-status-icon gl-battle-status-twin '+
@@ -2129,7 +2122,7 @@ function playPvpHealingVisuals(targets){
     const clip=document.createElement('div');clip.className='gl-battle-vfx-clip';
     clip.style.left=box.left+'px';clip.style.top=box.top+'px';clip.style.width=box.width+'px';clip.style.height=box.height+'px';
     for(const corner of ['left','right']){
-      const image=document.createElement('img');image.src='/engine/assets/battle/Heal.png';image.alt='';image.draggable=false;
+      const image=document.createElement('img');image.src='/engine/assets/battle/Heal.webp';image.alt='';image.draggable=false;
       image.className='gl-battle-vfx gl-battle-heal gl-battle-heal--'+corner;
       image.style.left=corner==='left'?'4%':'50%';image.style.top='34%';
       image.style.width='46%';image.style.height='58%';clip.appendChild(image);
@@ -2177,7 +2170,7 @@ function presentPvpCommittedCardPlay(evt){
       clip.style.width=box.width+'px';clip.style.height=box.height+'px';
       const heroId=String(evt.source_hero_card_id||heroImageId(sideHeroes(st(),side)?.[evt.source_lane])||'');
       const magic=/^S0-(MAG|CLE)-/.test(heroId);
-      const img=document.createElement('img');img.src=magic?'/engine/assets/battle/M.Defense.png':'/engine/assets/battle/P.Defense.png';
+      const img=document.createElement('img');img.src=magic?'/engine/assets/battle/M.Defense.webp':'/engine/assets/battle/P.Defense.webp';
       img.className='gl-battle-vfx '+(magic?'gl-battle-mdef':'gl-battle-pdef');img.draggable=false;
       img.style.left='10%';img.style.top='10%';img.style.width='80%';img.style.height='80%';
       clip.appendChild(img);layer.appendChild(clip);setTimeout(()=>clip.remove(),1000);
@@ -2232,7 +2225,21 @@ function buildPresentationPlan(s){
     if(presentationPrimed&&!openingPresentationActive)plan.rc44Feedback.push(event);
   }
   while(rc44SeenFeedback.size>256)rc44SeenFeedback.delete(rc44SeenFeedback.values().next().value);
-  for(const event of plan.rc44Feedback){if(event.feedback?.kind==='attachment_discard')queueBattlefieldAttachmentDiscard(event.feedback);else E()?.enqueuePvpCommittedFeedback?.(event);}
+  for(let i=0;i<plan.rc44Feedback.length;i++){
+    const event=plan.rc44Feedback[i],hit=event.feedback;
+    if(hit?.kind==='attachment_discard'){queueBattlefieldAttachmentDiscard(hit);continue}
+    if(hit?.kind==='attack'&&hit.area){
+      const parallel=[hit];
+      while(parallel.length<3){
+        const next=plan.rc44Feedback[i+1]?.feedback;
+        if(next?.kind!=='attack'||!next.area||next.card_id!==hit.card_id||next.source_side!==hit.source_side||
+          parallel.some(e=>e.lane===next.lane))break;
+        parallel.push(next);i++;
+      }
+      if(parallel.length>1){E()?.enqueuePvpCommittedFeedback?.({id:event.id,feedback:{kind:'group',parallel}});continue}
+    }
+    E()?.enqueuePvpCommittedFeedback?.(event);
+  }
   const cur=visualStateOf(s);
   if(openingPresentationActive){
     (cur.presentation||[]).forEach(e=>{if(e?.id&&e.reason==='OPENING_HAND')seenPresentationEvents.add(e.id)});
@@ -2351,7 +2358,7 @@ function runPresentationPlan(plan,s){
     const x=shards[index],from=zoneEl(x.side,'Shard Deck'),host=x.side==='PLAYER'?playerManaHost:aiManaHost,to=host?.querySelector('.mana-card[data-uid="'+CSS.escape(String(x.uid))+'"]');
     if(to){to.classList.remove('gl-presentation-deferred');to.classList.add('gl-presentation-hidden');layoutManaPoolCards(host)}
     const done=()=>{if(to)to.classList.remove('gl-presentation-hidden');layoutManaPoolCards(host);requestAnimationFrame(()=>setTimeout(()=>runShardSequence(index+1),28))};
-    if(!flyBetween('/pvp/assets/ui/back-shard.webp',from?.querySelector('.zoneCard')||from,to,390,done))done();
+    if(!flyBetween('/assets/ui/back-shard.webp',from?.querySelector('.zoneCard')||from,to,390,done))done();
   }
   function runReturnSequence(index){
     if(index>=returns.length){runDrawSequence(0);return;}
@@ -2359,7 +2366,7 @@ function runPresentationPlan(plan,s){
     const from=zoneEl(side,'Discard Pile'),to=zoneEl(side,'Main Deck');
     const next=()=>requestAnimationFrame(()=>setTimeout(()=>runReturnSequence(index+1),22));
     // Main Deck card-back ghost only; zone movement was committed by the engine.
-    if(!flyBetween('/pvp/assets/ui/back-main.webp',from,to,300,next,index===0,true))next();
+    if(!flyBetween('/assets/ui/back-main.webp',from,to,300,next,index===0,true))next();
   }
   function runDrawSequence(index){
     if(index>=draws.length){runShardSequence(0);return;}
@@ -2374,7 +2381,7 @@ function runPresentationPlan(plan,s){
       if(to&&!glHiddenCommittedDrawSlots[side].has(idx))to.classList.remove('gl-presentation-hidden');
       requestAnimationFrame(()=>setTimeout(()=>runDrawSequence(index+1),28));
     };
-    if(!flyBetween('/pvp/assets/ui/back-main.webp',from?.querySelector('.zoneCard')||from,to,360,done,true,false,side==='PLAYER'&&e.card_id?art(e.card_id):null))done();
+    if(!flyBetween('/assets/ui/back-main.webp',from?.querySelector('.zoneCard')||from,to,360,done,true,false,side==='PLAYER'&&e.card_id?art(e.card_id):null))done();
   }
   // For each committed Rank Up, return selected EXP and discard the rest
   // TOGETHER, then put the new Rank Hero onto the field. A repeated Skill ID
@@ -2389,7 +2396,7 @@ function runPresentationPlan(plan,s){
       batchEvents.forEach(e=>{if(e.id)pvpPresentedExpReturnIds.add(e.id)});
       runAtomicTrialReturnBatch(side,batchEvents.map(e=>({
         side,hand_index:e.hand_index,card_id:e.card_id,from,
-        src:side==='AI'?'/pvp/assets/ui/back-main.webp':art(e.card_id)
+        src:side==='AI'?'/assets/ui/back-main.webp':art(e.card_id)
       })),()=>{if(--awaiting===0)onComplete()});
     }
   }
@@ -2449,8 +2456,8 @@ function responseOptionsForHand(rw,idx){
 // Source and protected recipient are two separate decisions for an allied
 // Defense. For a team-wide Defense only the source is chosen: its target is
 // ALL allied Heroes, never one arbitrarily selected Hero.
-const RESPONSE_ALLIED_SOURCE_CARDS=new Set(['S0-CLE-010','S0-CLE-022','S0-CLE-025','S0-WAR-004']);
-const RESPONSE_SINGLE_PROTECTED_CARDS=new Set(['S0-CLE-010','S0-WAR-004']);
+const RESPONSE_ALLIED_SOURCE_CARDS=new Set(['S0-CLE-009','S0-CLE-022','S0-CLE-025','S0-WAR-004']);
+const RESPONSE_SINGLE_PROTECTED_CARDS=new Set(['S0-CLE-009','S0-WAR-004']);
 function responseRouteFrame(s){
   const n=window.GL_S0_PVP_NETWORK?.state,rw=s?.responseWindow;
   if(!n?.connected||n.lastImportedRevision!==n.revision||n.role!=='player'||n.status!=='started'||n.inflight||s?.gameOver||rw?.response_owner!=='PLAYER')return null;
@@ -2960,7 +2967,7 @@ function renderPool(host,countEl,pool,side){
       (selectable.has(uid)||blindIdx>=0?' gl-class-choice':'')+
       (sh?.kind==='CLASS'&&blindIdx<0?' gl-class-shard':'')+
       (openingHidden?' gl-presentation-hidden':'');
-    const src=faceDown?'/pvp/assets/ui/back-shard.webp':shardArt(sh);
+    const src=faceDown?'/assets/ui/back-shard.webp':shardArt(sh);
     if(image.getAttribute('src')!==src){
       if(battlefieldHoverSource===image)hideBattlefieldHoverPreview();
       image.setAttribute('src',src);
@@ -3113,7 +3120,7 @@ function centerChoiceDestinationForZone(side,type){
   return zoneEl(side,type);
 }
 function centerChoiceCardHtml({key,front,back,faceUp=false,selected=false,clickable=false,label='',idx=-1,uid=''}) {
-  return '<button type="button" class="gl-center-choice-card'+(faceUp?' is-face-up':'')+(selected?' is-selected':'')+(clickable?' is-clickable':'')+'" data-choice-key="'+esc(key)+'" data-choice-index="'+idx+'" data-choice-uid="'+esc(uid)+'" '+(clickable?'':'tabindex="-1"')+' aria-label="'+esc(label||'Card')+'"><span class="gl-center-choice-flip"><span class="gl-center-choice-face gl-center-choice-back"><img src="'+esc(back||'/pvp/assets/ui/back-main.webp')+'" alt=""></span><span class="gl-center-choice-face gl-center-choice-front"><img src="'+esc(front||back||'/pvp/assets/ui/back-main.webp')+'" alt="'+esc(label||'Card')+'"></span></span></button>';
+  return '<button type="button" class="gl-center-choice-card'+(faceUp?' is-face-up':'')+(selected?' is-selected':'')+(clickable?' is-clickable':'')+'" data-choice-key="'+esc(key)+'" data-choice-index="'+idx+'" data-choice-uid="'+esc(uid)+'" '+(clickable?'':'tabindex="-1"')+' aria-label="'+esc(label||'Card')+'"><span class="gl-center-choice-flip"><span class="gl-center-choice-face gl-center-choice-back"><img src="'+esc(back||'/assets/ui/back-main.webp')+'" alt=""></span><span class="gl-center-choice-face gl-center-choice-front"><img src="'+esc(front||back||'/assets/ui/back-main.webp')+'" alt="'+esc(label||'Card')+'"></span></span></button>';
 }
 // P88: independent flight plane in the existing logical viewport coordinates.
 // No network commit, ACK, card custody or legality depends on its lifetime.
@@ -3248,7 +3255,7 @@ function playPvpBlindManaFlight(selectedKeys,target){
   const dest=target?.querySelector?.('.zoneCard')||target;
   centerChoiceStage.querySelectorAll('.gl-center-choice-card').forEach(card=>{
     if(!selectedKeys.has(String(card.dataset.choiceKey||'')))return;
-    pvpTransientChoiceFlight('/pvp/assets/ui/back-shard.webp',card,dest);
+    pvpTransientChoiceFlight('/assets/ui/back-shard.webp',card,dest);
   });
 }
 /* Direct action card geometry shared by all center modes and the optional
@@ -3408,7 +3415,7 @@ function renderCenterChoiceStage(s){
     helperText=defeatedName+' was defeated. Choose a matching Base Class Legacy.';
     statusText=(selected==null?0:1)+' / 1 SELECTED';
     cards=candidates.map((raw,i)=>{const id=typeof raw==='string'?raw:(raw.card_id||raw.id);
-      return{key:String(i),idx:i,card_id:id,front:art(id),back:'/pvp/assets/ui/back-legacy.webp',faceUp:true,selected:i===selected,clickable:!p.committing,label:cv(id)?.name||id};});
+      return{key:String(i),idx:i,card_id:id,front:art(id),back:'/assets/ui/back-legacy.webp',faceUp:true,selected:i===selected,clickable:!p.committing,label:cv(id)?.name||id};});
     selectedTarget=heroCardEl(side,p.lane);otherTarget=zoneEl(side,'Legacy Deck');
   }else if(mode==='purify'){
     const choices=p.status_choices||[],selected=p.selected_status_choice==null?-1:Number(p.selected_status_choice);
@@ -3430,7 +3437,7 @@ function renderCenterChoiceStage(s){
     titleText=String(p.ability_name|| (draw>1?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
     helperText='Discard 1 card, then draw '+draw+' card'+(draw===1?'':'s')+'. Or SKIP.';
     statusText=chosen.size+' / '+max+' SELECTED';
-    cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:true,label:cv(id)?.name||id}));
+    cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:true,label:cv(id)?.name||id}));
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
   }else if(mode==='discard'){
     const response=p.type==='response_payment_choice';
@@ -3463,7 +3470,7 @@ function renderCenterChoiceStage(s){
       'Choose the required Hand card to discard.';
     statusText=selected.size+' / '+required+' SELECTED';
     cards=available.map((c,i)=>({key:String(i),idx:i,card_id:c.card_id,front:art(c.card_id),
-      back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:selected.has(i),clickable:true,
+      back:'/assets/ui/back-main.webp',faceUp:true,selected:selected.has(i),clickable:true,
       label:cv(c.card_id)?.name||c.card_id}));
     selectedTarget=centerChoiceDestinationForZone(scouting?(p.target_side||'AI'):'PLAYER',expReturn?'Hand':'Discard Pile');
     otherTarget=scouting?heroCardEl(p.target_side||'AI',p.target_lane):centerChoiceDestinationForZone('PLAYER',expReturn?'Discard Pile':'Hand');
@@ -3474,7 +3481,7 @@ function renderCenterChoiceStage(s){
     titleText=String(p.abilityName||'DRAW REVIEW').toUpperCase();
     helperText='Review the card you just drew. Choose to keep it or put it at the bottom of the Main Deck and redraw.';
     statusText='1 CARD DRAWN';
-    cards=id?[{key:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
+    cards=id?[{key:id,front:art(id),back:'/assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
     otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
   }else if(mode==='pay'){
@@ -3495,29 +3502,29 @@ function renderCenterChoiceStage(s){
     sig+='|'+JSON.stringify(outgoing);
     titleText='PAY MANA';helperText=responsePay&&discardNeed>0?'Select the additional Hand cost, then confirm exact Mana.':'Class Mana can also be selected.';const surge=info?.surge,extra=surge?.selected&&surge?.surge_mana_uid?Number(surge.cost||1):0;statusText='MANA '+(Number(plan.value||0)+extra)+' / '+(cost+extra)+(extra?' (+'+extra+' '+surge.name+')':'');
     if(info?.surge?.selected&&info.surge.surge_mana_uid)spentUids.add(String(info.surge.surge_mana_uid));
-    cards=pool.map((sh,i)=>({key:String(sh.uid),uid:String(sh.uid),idx:i,front:shardArt(sh),back:'/pvp/assets/ui/back-shard.webp',faceUp:true,selected:spentUids.has(String(sh.uid)),clickable:true,label:(sh.class_name?sh.class_name+' Mana':'Mana')}));
+    cards=pool.map((sh,i)=>({key:String(sh.uid),uid:String(sh.uid),idx:i,front:shardArt(sh),back:'/assets/ui/back-shard.webp',faceUp:true,selected:spentUids.has(String(sh.uid)),clickable:true,label:(sh.class_name?sh.class_name+' Mana':'Mana')}));
     spentUids.forEach(x=>selectedKeys.add(String(x)));pool.forEach(x=>clickableKeys.add(String(x.uid)));
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Shard Deck');otherTarget=centerChoiceDestinationForZone('PLAYER','Shard Pool');
   }else if(mode==='opponent-shard'){
     const target=p.target_side||'AI',pool=target==='PLAYER'?(s.playerManaPoolCards||[]):s.aiManaPoolCards||[],selectedIdx=new Set((p.selected_indices||[]).map(Number)),required=Math.min(Number(p.required_count||1),(p.candidates||[]).length);
     identity='opp-shard|'+target+'|'+(p.candidates||[]).map(x=>x.uid).join('|')+'|'+required;
     sig=identity+'|'+[...selectedIdx].join(',');
-    titleText='DISCARD COLOR MANA';helperText='Choose your Color Mana to return to your Mana Deck.';statusText=selectedIdx.size+' / '+required+' SELECTED';
-    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid))||c;const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'/pvp/assets/ui/back-shard.webp',faceUp:true,selected:selectedIdx.has(i),clickable:true,label:String(sh.class_name||'Color')+' Mana Shard'}});
+    titleText='DISCARD MANA';helperText='Choose your Mana to return to your Mana Deck.';statusText=selectedIdx.size+' / '+required+' SELECTED';
+    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid))||c;const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'/assets/ui/back-shard.webp',faceUp:true,selected:selectedIdx.has(i),clickable:true,label:String(sh.class_name||'Color')+' Mana Shard'}});
     selectedTarget=centerChoiceDestinationForZone(target,'Shard Deck');otherTarget=centerChoiceDestinationForZone(target,'Shard Pool');
   }else if(mode==='opponent-hand'){
     const target=p.opponent_side||'AI',sel=p.selected_index!=null&&Number.isInteger(Number(p.selected_index))&&Number(p.selected_index)>=0?Number(p.selected_index):null,revealed=!!p.reveal_cards;
     identity='opp-hand|'+target+'|'+(p.candidates||[]).map(x=>x.card_id+':'+x.hand_index).join('|')+'|'+String(p.resolve_to||'');
     sig=identity+'|'+String(sel)+'|'+String(revealed);
     titleText=p.resolve_to==='opponent_deck'?'CHOOSE OPPONENT CARD':'CHOOSE A CARD TO DISCARD';helperText=revealed?'Cards are revealed by the current effect.':'Choose one face-down card.';statusText=(sel==null?0:1)+' / 1 SELECTED';
-    cards=(p.candidates||[]).map((c,i)=>{const key=String(i);if(sel===i)selectedKeys.add(key);return{key,idx:i,front:art(c.card_id),back:'/pvp/assets/ui/back-main.webp',faceUp:revealed,selected:sel===i,clickable:true,label:revealed?(cv(c.card_id)?.name||'Opponent card'):'Face-down opponent card'}});
+    cards=(p.candidates||[]).map((c,i)=>{const key=String(i);if(sel===i)selectedKeys.add(key);return{key,idx:i,front:art(c.card_id),back:'/assets/ui/back-main.webp',faceUp:revealed,selected:sel===i,clickable:true,label:revealed?(cv(c.card_id)?.name||'Opponent card'):'Face-down opponent card'}});
     selectedTarget=p.resolve_to==='opponent_deck'?centerChoiceDestinationForZone(target,'Main Deck'):centerChoiceDestinationForZone(target,'Discard Pile');otherTarget=centerChoiceDestinationForZone(target,'Hand');
   }else{
     const ids=p.revealed_cards||[];
     identity='magic-scope|'+ids.join('|')+'|'+String(p.commit_token||'');
     sig=identity+'|'+String(centerChoiceMagicRevealed);
     titleText='OPPONENT HAND REVEALED';helperText='Review the revealed cards, then close.';statusText=ids.length+' CARDS';
-    cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:centerChoiceMagicRevealed,selected:false,clickable:false,label:cv(id)?.name||id}));
+    cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'/assets/ui/back-main.webp',faceUp:centerChoiceMagicRevealed,selected:false,clickable:false,label:cv(id)?.name||id}));
     otherTarget=centerChoiceDestinationForZone('AI','Hand');
   }
 
@@ -3895,6 +3902,19 @@ expInspectorOverlay.querySelector('.gl-exp-inspector-close').addEventListener('c
 expInspectorOverlay.addEventListener('click',e=>{if(e.target===expInspectorOverlay)closeExpInspector()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expInspectorOverlay.classList.contains('open')){e.stopPropagation();closeExpInspector()}});
 
+// Track newly exhausted Heroes across lane changes. Only their presentation waits.
+const visualExhaust=new Map();
+function showExhaust(side,h,s){
+  if(!h)return false;
+  const key=side+'|'+(h.instance_id||h.card_id);
+  if(!h.exhausted){visualExhaust.set(key,false);return false}
+  if(visualExhaust.get(key)===false&&!s.preGame){
+    if(s.responseWindow||s.pending?.incoming_response_window||
+       ['optional_swap','optional_target_swap','response_payment_choice','status_removal_choice','saint_purify_choice'].includes(s.pending?.type)||
+       battlefieldPresentationBusy()||E()?.isEffectMotionBusy?.())return false;
+  }
+  visualExhaust.set(key,true);return true;
+}
 function renderHero(side,lane,h,s){
   const laneEl=uiLaneElement(side,lane),hc=heroCardEl(side,lane);if(!laneEl||!hc)return;
   laneEl.classList.add('hero-panel');laneEl.dataset.side=side;laneEl.dataset.lane=lane;hc.classList.add('hero-main');
@@ -3930,7 +3950,7 @@ function renderHero(side,lane,h,s){
   laneEl.inert=layoutHeld;laneEl.classList.toggle('gl-layout-feedback-held',layoutHeld);
   const heldArtworkId=layoutHeld?null:deferredLegacyArtId(s,side,lane,h),holdArtwork=!!heldArtworkId;
   const id=heldArtworkId||heroImageId(visualHero),v=cv(id);let img=hc.querySelector(':scope > img');if(!img){img=document.createElement('img');hc.prepend(img)}
-  if(id)glPvpStableHeroArtwork(img,art(id),visualHero?.legacy_mode&&!holdArtwork?'/pvp/assets/ui/back-legacy.webp':'/pvp/assets/ui/back-main.webp');img.alt=v?.name||'Hero';img.classList.add('heroImg');bindBattlefieldPreview(img,'hero',hc);
+  if(id)glPvpStableHeroArtwork(img,art(id),visualHero?.legacy_mode&&!holdArtwork?'/assets/ui/back-legacy.webp':'/assets/ui/back-main.webp');img.alt=v?.name||'Hero';img.classList.add('heroImg');bindBattlefieldPreview(img,'hero',hc);
   // HP/state UI belongs to the lane overlay and never rotates with the physical Hero package.
   // Legacy is not a Hero and has no HP. Match the VS AI renderer: never show an HP bar / 0/0 in Legacy Mode.
   hc.querySelector(':scope > .hp')?.remove();
@@ -4006,7 +4026,7 @@ function renderHero(side,lane,h,s){
   }:null;
   if(id)hc.dataset.glReviewId=id;else delete hc.dataset.glReviewId;hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
   img.draggable=false;
-  const delayExhaust=false,exhaustedVisual=!!visualHero?.exhausted;
+  const exhaustedVisual=showExhaust(side,visualHero,s),delayExhaust=!!visualHero?.exhausted&&!exhaustedVisual;
   pack.classList.toggle('is-exhausted',exhaustedVisual);
   pack.classList.toggle('is-ready',!exhaustedVisual);
   renderExpStack(pack,visualHero,exhaustedVisual);
@@ -4170,9 +4190,7 @@ function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
   negative.forEach(({x:stt,idx,name})=>{
     const holder=document.createElement('div');holder.className='gl-negative-status';
     const b=document.createElement('button');b.type='button';b.className='gl-status';b.setAttribute('aria-label',name);
-    if(name==='Sleep'){
-      const mark=document.createElement('span');mark.className='gl-sleep-status-glyph';mark.textContent='Zz';mark.setAttribute('aria-hidden','true');b.appendChild(mark);
-    }else{
+    {
       const im=document.createElement('img');im.src=statusIcon(name);im.alt=name;b.appendChild(im);
     }
     const dur=Number(stt?.duration||0);if(dur>0){const sm=document.createElement('small');sm.textContent=dur;b.appendChild(sm)}
@@ -4728,7 +4746,7 @@ function renderHand(s){
     if(!slot){
       slot=document.createElement('div');slot.className='hand-card gl-draw-reservation-slot gl-presentation-hidden';
       slot.dataset.drawReservationId=drawId;
-      const im=document.createElement('img');im.className='hand-art';im.src='/pvp/assets/ui/back-main.webp';im.alt='Incoming card';slot.appendChild(im);
+      const im=document.createElement('img');im.className='hand-art';im.src='/assets/ui/back-main.webp';im.alt='Incoming card';slot.appendChild(im);
     }
     slot.dataset.handIndex=idx;desiredHandCards.push(slot);
   });
@@ -4779,7 +4797,7 @@ function renderOpponentHand(s){
       let card=previous[i];
       if(!card||card.dataset.glOpponentHidden!=='1'||card.classList.contains('gl-draw-reservation-slot')){
         card=document.createElement('div');card.className='hand-card';card.dataset.glOpponentHidden='1';
-        const im=document.createElement('img');im.className='hand-art';im.src='/pvp/assets/ui/back-main.webp';card.appendChild(im);
+        const im=document.createElement('img');im.className='hand-art';im.src='/assets/ui/back-main.webp';card.appendChild(im);
       }
       card.dataset.handIndex=i;
       card.classList.toggle('gl-presentation-hidden',glHiddenCommittedDrawSlots.AI.has(i));
@@ -4790,7 +4808,7 @@ function renderOpponentHand(s){
       let card=previous.find(el=>el.dataset.drawReservationId===drawId);
       if(!card){card=document.createElement('div');card.className='hand-card gl-draw-reservation-slot gl-presentation-hidden';
         card.dataset.drawReservationId=drawId;
-        const im=document.createElement('img');im.className='hand-art';im.src='/pvp/assets/ui/back-main.webp';im.alt='Incoming card';card.appendChild(im)}
+        const im=document.createElement('img');im.className='hand-art';im.src='/assets/ui/back-main.webp';im.alt='Incoming card';card.appendChild(im)}
       card.dataset.handIndex=idx;wanted.push(card);
     });
     wanted.forEach((node,i)=>{if(oppHandTrack.children[i]!==node)oppHandTrack.insertBefore(node,oppHandTrack.children[i]||null)});
@@ -4800,12 +4818,12 @@ function renderOpponentHand(s){
   // Only deliberate opponent Hand reveal and blind-choice modes rebuild here.
   oppHandTrack.innerHTML='';
   if(choice){
-    (p.candidates||[]).forEach((x,i)=>{const card=document.createElement('div');card.className='hand-card';card.dataset.handIndex=i;const im=document.createElement('img');im.className='hand-art';im.src=reveal?art(x.card_id):'/pvp/assets/ui/back-main.webp';card.appendChild(im);card.style.cursor='pointer';card.onclick=e=>{if(e.detail>1)return;intent('selectOpponentHandChoice',[i])};if(reveal)card.ondblclick=e=>{e.preventDefault();e.stopPropagation();openCardReview(x.card_id)};oppHandTrack.appendChild(card);if(reveal)bindPreview(im)});
+    (p.candidates||[]).forEach((x,i)=>{const card=document.createElement('div');card.className='hand-card';card.dataset.handIndex=i;const im=document.createElement('img');im.className='hand-art';im.src=reveal?art(x.card_id):'/assets/ui/back-main.webp';card.appendChild(im);card.style.cursor='pointer';card.onclick=e=>{if(e.detail>1)return;intent('selectOpponentHandChoice',[i])};if(reveal)card.ondblclick=e=>{e.preventDefault();e.stopPropagation();openCardReview(x.card_id)};oppHandTrack.appendChild(card);if(reveal)bindPreview(im)});
   }else if(scopeReveal){
     (p.revealed_cards||[]).forEach((id,i)=>{const card=document.createElement('div');card.className='hand-card';card.dataset.handIndex=i;const im=document.createElement('img');im.className='hand-art';im.src=art(id);card.appendChild(im);card.ondblclick=e=>{e.preventDefault();e.stopPropagation();openCardReview(id)};oppHandTrack.appendChild(card);bindPreview(im)});
   }else{
-    (s.aiHand||[]).forEach((_,i)=>{const card=document.createElement('div');card.className='hand-card';card.dataset.handIndex=i;if(glHiddenCommittedDrawSlots.AI.has(i))card.classList.add('gl-presentation-hidden');const im=document.createElement('img');im.className='hand-art';im.src='/pvp/assets/ui/back-main.webp';card.appendChild(im);oppHandTrack.appendChild(card)});
-    pendingDraws.forEach((r,i)=>{const idx=(s.aiHand||[]).length+i,slot=document.createElement('div');slot.className='hand-card gl-draw-reservation-slot gl-presentation-hidden';slot.dataset.handIndex=idx;slot.dataset.drawReservationId=String(r.id||'');const im=document.createElement('img');im.className='hand-art';im.src='/pvp/assets/ui/back-main.webp';im.alt='Incoming card';slot.appendChild(im);oppHandTrack.appendChild(slot)});
+    (s.aiHand||[]).forEach((_,i)=>{const card=document.createElement('div');card.className='hand-card';card.dataset.handIndex=i;if(glHiddenCommittedDrawSlots.AI.has(i))card.classList.add('gl-presentation-hidden');const im=document.createElement('img');im.className='hand-art';im.src='/assets/ui/back-main.webp';card.appendChild(im);oppHandTrack.appendChild(card)});
+    pendingDraws.forEach((r,i)=>{const idx=(s.aiHand||[]).length+i,slot=document.createElement('div');slot.className='hand-card gl-draw-reservation-slot gl-presentation-hidden';slot.dataset.handIndex=idx;slot.dataset.drawReservationId=String(r.id||'');const im=document.createElement('img');im.className='hand-art';im.src='/assets/ui/back-main.webp';im.alt='Incoming card';slot.appendChild(im);oppHandTrack.appendChild(slot)});
   }
   applyHandFan(oppHandTrack,'AI');
   requestAnimationFrame(syncOpponentHand);
@@ -4857,7 +4875,7 @@ function renderSwap(s){
     swapRenderKey=sig;swapLayer.innerHTML='';
     descriptors.forEach((d,i)=>{
       const btn=document.createElement('button');btn.type='button';btn.className='gl-swap-button';btn.setAttribute('aria-label','Swap '+d.a+' with '+d.b);btn.title='Swap '+d.a+' with '+d.b;btn.dataset.swapIndex=String(i);
-      const im=document.createElement('img');im.src='/engine/assets/lobby/Swap.png';im.alt='Swap';btn.appendChild(im);
+      const im=document.createElement('img');im.src='/engine/assets/lobby/Swap.webp';im.alt='Swap';btn.appendChild(im);
       btn.onclick=()=>intent('performManualReposition',[d.a+'|'+d.b]);
       swapLayer.appendChild(btn);
     });
@@ -5381,7 +5399,7 @@ function renderAllowedModal(s){
       role.textContent=isSource?(isTargetSwap?'HIT OPPONENT · ':'YOUR HERO · ')+from:lane;
       const frame=document.createElement('div');frame.className='gl-swap-choice-frame';
       if(!isSource&&lane===from){
-        const back=document.createElement('img');back.src='/pvp/assets/ui/back-legacy.webp';
+        const back=document.createElement('img');back.src='/assets/ui/back-legacy.webp';
         back.alt='Current position is not selectable';frame.appendChild(back);
       }else if(id){
         const img=document.createElement('img');img.src=window.GL_PVP_ARTWORK?.thumb?.(id)||art(id);
@@ -5474,17 +5492,16 @@ function renderAllowedModal(s){
 function autoSpecialChoices(s){
   // RC46 mandatory Color decisions are created only by the authority when a choice is meaningful.
 }
-function renderRacialTokens(s){const set=(sel,n)=>{
-  const row=document.querySelector(sel);if(!row)return;
-  const count=Math.max(0,Math.min(3,Number(n)||0));
-  if(row.dataset.glTokens===String(count)&&row.children.length===3)return;
-  row.dataset.glTokens=String(count);
-  for(let i=0;i<3;i++){
-    let im=row.children[i];if(!im){im=document.createElement('img');im.className='racial-token';row.appendChild(im)}
-    const src=i<count?'/assets/ui/Racial-Token-Head.webp':'/assets/ui/Racial-Token-Tail.webp';
-    if(im.getAttribute('src')!==src)im.src=src;
+function renderRacialTokens(s){
+  for(const [side,sel] of [['PLAYER','.player-right-rail .racial-row'],['AI','.opponent-left-rail .racial-row']]){
+    const row=document.querySelector(sel);if(!row)continue;
+    window.glS0RacialFaces(s,side).forEach((face,i)=>{
+      let im=row.children[i];if(!im){im=document.createElement('img');im.className='racial-token';row.appendChild(im)}
+      if(im.getAttribute('src')!==face.src)im.src=face.src;
+      im.alt=face.label;
+    });
   }
-};set('.player-right-rail .racial-row',Number(s.racial||0));set('.opponent-left-rail .racial-row',Number(s.aiRacial||0))}
+}
 function renderRegenCounter(side,value,debt){
   const zone=zoneEl(side,'Shard Deck');if(!zone)return;
   let badge=zone.querySelector(':scope > .gl-regen-counter');
@@ -5511,8 +5528,8 @@ function renderRails(s){
   if(document.querySelector('.opponent-right-rail .zone:nth-child(1) .count'))document.querySelector('.opponent-right-rail .zone:nth-child(1) .count').textContent=(s.aiManaDeck||[]).length;
   if(document.querySelector('.opponent-right-rail .zone:nth-child(2) .count'))document.querySelector('.opponent-right-rail .zone:nth-child(2) .count').textContent=(s.aiLegacy||[]).length;
   const setTop=(selector,arr,back,{emptyBlank=false}={})=>{const zone=document.querySelector(selector),im=zone?.querySelector('img.zoneCard, img');if(!im)return;const id=arr?.[arr.length-1];if(!id&&emptyBlank){im.removeAttribute('src');im.style.visibility='hidden';zone?.classList.add('gl-empty-discard');return}im.style.visibility='';zone?.classList.remove('gl-empty-discard');im.src=id?art(id):back;};
-  setTop('.player-right-rail .zone:nth-child(1)',s.playerDiscard,'/pvp/assets/ui/back-main.webp',{emptyBlank:true});
-  setTop('.opponent-left-rail .zone:nth-child(3)',s.aiDiscard,'/pvp/assets/ui/back-main.webp',{emptyBlank:true});
+  setTop('.player-right-rail .zone:nth-child(1)',s.playerDiscard,'/assets/ui/back-main.webp',{emptyBlank:true});
+  setTop('.opponent-left-rail .zone:nth-child(3)',s.aiDiscard,'/assets/ui/back-main.webp',{emptyBlank:true});
   renderRegenCounter('PLAYER',s.manaRegen,s.manaDebt);renderRegenCounter('AI',s.aiManaRegen,s.aiManaDebt);renderRacialTokens(s);
 }
 function repairBlockingStateIfNeeded(s){
@@ -5579,10 +5596,10 @@ function showGameResult(s){
   body.querySelector('.gl-result-back').onclick=returnToLobbyAfterResult;
   resultOverlay.classList.add('open');refreshPostMatchCountdown();
 }
-let glStatusPhaseSeen='',glFreezeWindowSeen='';
+let glFreezeWindowSeen='';
 function queuePvpSwapNotices(s){
   if(window.GL_APP_MODE!=='PVP'||!s)return;
-  const session=String(window.GL_S0_PVP_NETWORK?.state?.roomId||s.matchId||'current');
+  const session=String(window.GL_S0_PVP_NETWORK?.state?.matchId||s.matchId||'current');
   if(session!==glSwapNoticeGameRef){glSwapNoticeGameRef=session;glSwapNoticeSeen=0;}
   for(const notice of s.cardSwapNotices||[]){
     const seq=Number(notice?.sequence||0);
@@ -5599,15 +5616,6 @@ function queuePvpSwapNotices(s){
 }
 function renderStatusReminder(s){
   if(!s||s.gameOver)return;
-  const battleKey=s.phase==='Battle'?(s.turn+'|'+s.round+'|Battle'):'';
-  if(battleKey&&battleKey!==glStatusPhaseSeen){
-    glStatusPhaseSeen=battleKey;
-    for(const lane of laneOrder){
-      const h=sideHeroes(s,s.turn)?.[lane];
-      if((h?.statuses||[]).some(x=>getStatusName(x)==='Sleep'&&Number(x.duration??1)>0))
-        E().showBattleSleepHint?.(s.turn,lane);
-    }
-  }
   const rw=s.responseWindow;
   const freezeKey=rw?.kind==='incoming_attack'?(String(rw.response_window_token||rw.commit_token||rw.card_id||'')+'|'+rw.target_side+'|'+rw.target_lane+'|'+rw.source_side+'|'+rw.source_lane+'|'+s.round):'';
   if(freezeKey&&freezeKey!==glFreezeWindowSeen){
@@ -5659,7 +5667,7 @@ function queueBattlefieldReservedDraw(reservation,commit){
   const run=()=>new Promise(resolve=>{requestAnimationFrame(()=>requestAnimationFrame(()=>{
     const from=zoneEl(side,'Main Deck'),hand=side==='PLAYER'?playerHandTrack:oppHandTrack,to=hand?.querySelector('.gl-draw-reservation-slot[data-draw-reservation-id="'+CSS.escape(String(reservation.id||''))+'"]');
     const finish=()=>{try{commit()}finally{markReservedDrawEventHandled(reservation);const at=list.findIndex(x=>String(x.id)===String(reservation.id));if(at>=0)list.splice(at,1);invalidateHandRender(side);renderNow();resolve()}};
-    if(!flyBetween('/pvp/assets/ui/back-main.webp',from?.querySelector('.zoneCard')||from,to,360,finish,true,false,side==='PLAYER'&&reservation.card_id?art(reservation.card_id):null))finish();
+    if(!flyBetween('/assets/ui/back-main.webp',from?.querySelector('.zoneCard')||from,to,360,finish,true,false,side==='PLAYER'&&reservation.card_id?art(reservation.card_id):null))finish();
   }))});
   glExternalDrawSequence=glExternalDrawSequence.then(run,run);return true;
 }
@@ -5673,10 +5681,10 @@ function queueBattlefieldReservedManaDraw(reservation,commit){
       const placeholder=document.createElement('div');
       placeholder.className='mana-card gl-mana-draw-reservation-slot gl-presentation-hidden';
       placeholder.dataset.manaDrawReservationId=String(reservation.id||'');
-      const image=document.createElement('img');image.src='/pvp/assets/ui/back-shard.webp';image.alt='Incoming Shard';placeholder.appendChild(image);host.appendChild(placeholder);layoutManaPoolCards(host);
+      const image=document.createElement('img');image.src='/assets/ui/back-shard.webp';image.alt='Incoming Shard';placeholder.appendChild(image);host.appendChild(placeholder);layoutManaPoolCards(host);
       requestAnimationFrame(()=>{
         const from=zoneEl(side,'Shard Deck'),finish=()=>{let committed=false;try{const result=commit();committed=!!result;if(committed&&reservation.uid)glExternallyPresentedShardUids.add(side+'|'+String(reservation.uid));}finally{placeholder.remove();manaRenderKey='';renderNow();resolve()}};
-        if(!flyBetween('/pvp/assets/ui/back-shard.webp',from?.querySelector('.zoneCard')||from,placeholder,390,finish))finish();
+        if(!flyBetween('/assets/ui/back-shard.webp',from?.querySelector('.zoneCard')||from,placeholder,390,finish))finish();
       });
     }));
   });

@@ -447,7 +447,7 @@
     try{var base=primeAudioAsset(src),a=(base&&typeof base.cloneNode==='function')?base.cloneNode(true):new Audio(src);a.preload='auto';a.volume=Number(volume||.55);a.currentTime=0;var release=function(){GL_ACTIVE_AUDIO_POOL.delete(a);if(a&&typeof a.removeEventListener==='function'){a.removeEventListener('ended',release);a.removeEventListener('error',release);}};GL_ACTIVE_AUDIO_POOL.add(a);if(typeof a.addEventListener==='function'){a.addEventListener('ended',release,{once:true});a.addEventListener('error',release,{once:true});}var pr=a.play();if(pr&&typeof pr.catch==='function')pr.catch(function(){release();});return true;}catch(e){return false;}
   }
   function cardMotionSoundLabel(){ return GL_CARD_SOUND_ENABLED?'Sound ON':'Sound OFF'; }
-  function setCardMotionSoundEnabled(enabled){ GL_CARD_SOUND_ENABLED=!!enabled; try{ if(window.localStorage) window.localStorage.setItem(GL_CARD_SOUND_STORAGE_KEY,GL_CARD_SOUND_ENABLED?'on':'off'); }catch(e){} ['soundToggleButton','mobileSoundToggleButton'].forEach(function(id){ var b=$(id); if(b){ b.textContent=cardMotionSoundLabel(); b.setAttribute('aria-pressed',GL_CARD_SOUND_ENABLED?'true':'false'); } }); }
+  function setCardMotionSoundEnabled(enabled){ GL_CARD_SOUND_ENABLED=!!enabled; if(!enabled&&GL_BATTLE_AUDIO_STAGES)Array.from(GL_BATTLE_AUDIO_STAGES).forEach(stage=>stage.stop()); try{ if(window.localStorage) window.localStorage.setItem(GL_CARD_SOUND_STORAGE_KEY,GL_CARD_SOUND_ENABLED?'on':'off'); }catch(e){} ['soundToggleButton','mobileSoundToggleButton'].forEach(function(id){ var b=$(id); if(b){ b.textContent=cardMotionSoundLabel(); b.setAttribute('aria-pressed',GL_CARD_SOUND_ENABLED?'true':'false'); } }); }
   function toggleCardMotionSound(){ setCardMotionSoundEnabled(!GL_CARD_SOUND_ENABLED); }
   function playCardMotionSound(){
     if(!animationDocumentReady())return false;
@@ -785,30 +785,20 @@
   }
   function playBattleAudioStage(src,owner){
     if(!src||!GL_CARD_SOUND_ENABLED||(SUPPRESS_RENDER&&!EXTERNAL_HUMAN_UI)||typeof Audio==='undefined')return Promise.resolve(false);
-    // Every phase owns its audio, including the bounded fade for a queued successor.
+    // Preview R5: each voice plays independently of the visual timeline.
     return new Promise(function(resolve){
-      var a=null,done=false,timer=null,fadeTimers=[],fadeDeadline=null;
-      var known={'P.Atk.mp3':1698,'M.Atk.mp3':1680,'P.Def.mp3':1698,'M.Def.mp3':1992,'Dodge.mp3':3000,'Heal.mp3':2769,'Invincible.mp3':1464,'Negate.mp3':1104,'Reflect.mp3':840,'ReviveR7.wav':1250};
-      var stage={stop:function(){if(done)return;try{if(a)a.pause();}catch(_){}finish(false);},fadeStopAt:function(deadline){
-        if(done||(fadeDeadline!==null&&fadeDeadline<=deadline))return;fadeDeadline=deadline;
-        fadeTimers.forEach(clearTimeout);fadeTimers=[];
-        var remaining=Math.max(0,deadline-Date.now());if(!remaining){stage.stop();return;}
-        var fade=Math.min(80,remaining),volume=a?Number(a.volume||0):0;
-        for(var step=1;step<=4;step++)(function(n){fadeTimers.push(setTimeout(function(){
-          if(done)return;if(a)a.volume=volume*(1-n/4);if(n===4)stage.stop();
-        },Math.max(0,remaining-fade+fade*n/4)));})(step);
-      }};
-      function finish(ok){if(done)return;done=true;if(timer)clearTimeout(timer);fadeTimers.forEach(clearTimeout);GL_BATTLE_AUDIO_STAGES.delete(stage);if(owner&&owner._audio_stages)owner._audio_stages=owner._audio_stages.filter(function(s){return s!==stage;});if(a){GL_ACTIVE_AUDIO_POOL.delete(a);a.removeEventListener('ended',ended);a.removeEventListener('error',failed);}resolve(ok);}
+      var a=null,done=false,watchdog=null;
+      var stage={stop:function(){if(done)return;try{if(a)a.pause();}catch(_){}finish(false);}};
+      function finish(ok){if(done)return;done=true;if(watchdog)clearTimeout(watchdog);GL_BATTLE_AUDIO_STAGES.delete(stage);if(owner&&owner._audio_stages)owner._audio_stages=owner._audio_stages.filter(function(s){return s!==stage;});if(a){GL_ACTIVE_AUDIO_POOL.delete(a);a.removeEventListener('ended',ended);a.removeEventListener('error',failed);}resolve(ok);}
       function ended(){finish(true);}function failed(){finish(false);}
       try{
         var base=primeAudioAsset(src);a=base&&base.cloneNode?base.cloneNode(true):new Audio(src);
         a.preload='auto';a.volume=src===GL_BATTLE_AUDIO.heal?.52:src===GL_BATTLE_AUDIO.revive?.62:.6;a.currentTime=0;
         a.addEventListener('ended',ended,{once:true});a.addEventListener('error',failed,{once:true});
         GL_BATTLE_AUDIO_STAGES.add(stage);GL_ACTIVE_AUDIO_POOL.add(a);if(owner)(owner._audio_stages||(owner._audio_stages=[])).push(stage);
-        // A media failure/background interruption cannot lock a completed rules action.
-        timer=setTimeout(function(){stage.stop();},(known[src.split('/').pop()]||4000)+1500);
+        // Release stalled media on failure even when no ended event arrives.
+        watchdog=setTimeout(function(){if(!done)stage.stop();},10000);
         var played=a.play();if(played&&played.catch)played.catch(failed);
-        if(owner&&owner._chain_deadline!=null)stage.fadeStopAt(owner._chain_deadline);
       }catch(_){failed();}
     });
   }
@@ -859,7 +849,7 @@
       // leaving a long animation running under a removed overlay.
       nodes.forEach(function(node){fitAnimation(node,1000);var host=node._battleHost;if(host)Array.prototype.slice.call(host.children).forEach(function(child){if(child!==node&&child.classList&&child.classList.contains('gl-battle-invincible-glint'))fitAnimation(child,1000);});});
       if(!visualFinished)scheduleVisual(Math.min(startedAt+visualMs,evt._chain_deadline));
-      (evt._audio_stages||[]).slice().forEach(function(stage){stage.fadeStopAt(evt._chain_deadline);});
+
     },cancel:function(){finishVisual(false);(evt._audio_stages||[]).slice().forEach(function(stage){stage.stop();});}};
     scheduleVisual(startedAt+visualMs);evt._stage_control=control;return control;
   }
@@ -1307,7 +1297,7 @@ function previewStage(evt,rect){
    load('Hero','card-art/'+evt.hero_id+'.webp');load('Legacy','card-art/'+evt.legacy_card_id+'.webp');
    evt.preview_revive=true;
  }else if(!stone){
-   load(icon,'engine/assets/'+(evt.status?'status-icons/':'battle/')+icon+'.png');
+   load(icon,evt.status?'engine/assets/status-icons/'+icon+'.png':GL_BATTLE_VFX[icon.toLowerCase()]);
    if(evt.cleanse)load('Cleanse',GL_BATTLE_VFX.cleanse);
  }
  const epoch=GL_BATTLE_FEEDBACK_EPOCH,start=performance.now();
@@ -1610,6 +1600,11 @@ function showAppliedStatus(hero,n){
     activeStrikeCleanups.add(cleanup);timer=setTimeout(cleanup,(lead+600)/speed);
     evt.strike_motion=true;frame(started);return lead/speed;
   }
+  function settleBattleStage(subjects,visual,audio){
+    if(subjects.every(e=>e.sound_only)||subjects.some(e=>e.kind==='revive'))return Promise.all([visual,audio]);
+    audio.catch(function(){});
+    return Promise.all([visual]);
+  }
   function runBattleFeedback(stageEvt,eager){
     var evt=stageEvt;
     if(!evt||(SUPPRESS_RENDER&&!EXTERNAL_HUMAN_UI)||!animationDocumentReady())return Promise.resolve(false);
@@ -1691,7 +1686,8 @@ function showAppliedStatus(hero,n){
         });
         // A failed presentation bridge must settle the outer stage as well.
         var presentationSettled=presentationDone.then(function(){return true;},function(){return false;});
-        Promise.all([presentationSettled,audioDone]).then(function(done){resolve(done[0]&&epoch===GL_BATTLE_FEEDBACK_EPOCH);},function(){resolve(false);});
+        // Audio-only cues and Revive retain their own sequencing.
+        settleBattleStage(subjects,presentationSettled,audioDone).then(function(done){resolve(done[0]&&epoch===GL_BATTLE_FEEDBACK_EPOCH);},function(){resolve(false);});
       }
       function lead(){
         if(epoch!==GL_BATTLE_FEEDBACK_EPOCH){resolve(false);return;}
@@ -1899,7 +1895,7 @@ function showAppliedStatus(hero,n){
       if(!(evt.after&&evt.after.length))finishBattleHp(evt);if(evt._release_parent)finishBattleHp(evt._release_parent);if(evt.kind==='revive')delete GL_BATTLE_REVIVE_VIEWS[evt._revive_key];
       GL_BATTLE_FEEDBACK_ACTIVE=0;GL_BATTLE_CURRENT_EVENT=null;
       if(evt.after&&evt.after.length){
-        // Follow-ups start only after BOTH stage-owned sound and visuals settle.
+        // Follow-ups advance on the presentation clock.
         evt.after[evt.after.length-1]._release_parent=evt;
         var rest=GL_BATTLE_FEEDBACK_QUEUE.splice(0);evt.after.forEach(function(child){
           if(child._accepted_epoch===epoch){GL_BATTLE_FEEDBACK_QUEUE.push(child);warmBattleFeedback(child);}
