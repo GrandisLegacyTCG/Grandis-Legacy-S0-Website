@@ -120,7 +120,11 @@ function bridge(){return window.GL_LOCAL_AI_BRIDGE||null}
 function nativeEngine(){return window.GL_GAME_ENGINE||null}
 function presentation(){return window.GL_V6914_PVP_PRESENTATION||null}
 function starters(){return window.GL_ACTIVE_STARTER_DECKS||{}}
-function optionKeys(){return Object.keys(starters())}
+function optionKeys(){
+  const decks=starters();
+  const number=k=>Number(/^Starter\s+(\d+)/i.exec(decks[k]?.label)?.[1]??Infinity);
+  return Object.keys(decks).sort((a,b)=>number(a)-number(b));
+}
 function starterDeck(k){return starters()?.[k]?.deck||null}
 function local(){return state.snapshot?.local||null}
 function match(){return state.snapshot?.match||null}
@@ -393,7 +397,7 @@ function syncPresentation(prevStatus,opts={}){
 function syncPvpTabTitle(snapshot){
   const status=snapshot?.match?.status;
   const active=['coin-flip','coin-result','started','finished'].includes(status);
-  const title=(active?(snapshot?.local?.role==='spectator'?'PvP v2.0 · Spectator':'PvP v2.0 · Match'):'PvP v2.0 · Lobby')+' · Grandis Legacy';
+  const title=active?(snapshot?.local?.role==='spectator'?'PvP v2.0 · Spectator':'PvP v2.0 · Match')+' · Grandis Legacy':'PvP Lobby';
   if(document.title!==title)document.title=title;
 }
 function onSnapshot(msg,opts={}){
@@ -582,8 +586,8 @@ function ensureLobby(){
 function syncLobbyScale(){const wrap=$('pvpSetupOverlay');wrap?.style.removeProperty('--pvp-lobby-scale')}
 const BATTLE_PREFETCH=[
   '/pvp/battle/engine/js/static-data.js','/pvp/battle/engine/shared-app/app.bundle.js',
-  '/pvp/battle/engine/js/runtime-authority.js','/pvp/battle/shared-app/app-runtime.js',
-  '/pvp/battle/engine/shared-ui/battlefield-ui.js'
+  '/engine/js/runtime-authority.js','/pvp/battle/shared-app/app-runtime.js',
+  '/engine/shared-ui/battlefield-ui.js'
 ];
 let battlePrefetchStarted=false;
 function isConstrainedMobile(){

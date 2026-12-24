@@ -3,13 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <script src="../js/s0-tablet-landscape-gate.js?v=20261223-clean"></script>
+  <script src="../js/s0-tablet-landscape-gate.js?v=20261224"></script>
   <meta name="color-scheme" content="dark">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <title>Grandis Legacy — Public Deck Builder v2.0</title>
+  <title>Deck Builder · Grandis Legacy</title>
+<script>
+if (/^https?:$/.test(location.protocol) && location.pathname.endsWith('/index.html')) {
+  const cleanPageURL = new URL(location.href);
+  cleanPageURL.pathname = cleanPageURL.pathname.slice(0, -10);
+  history.replaceState(history.state, '', cleanPageURL.href);
+}
+</script>
   <link rel="stylesheet" href="css/app-v1.31.css?v=20261223-clean">
   <link rel="icon" href="/assets/site/web-s0/favicon.png">
   <link rel="stylesheet" href="css/s0-enhancements-v1.32.2.css?v=20261223-clean">

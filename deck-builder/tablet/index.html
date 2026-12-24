@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <title>Grandis Legacy — Deck Builder v2.0</title>
+  <title>Deck Builder · Grandis Legacy</title>
+<script>
+if (/^https?:$/.test(location.protocol) && location.pathname.endsWith('/index.html')) {
+  const cleanPageURL = new URL(location.href);
+  cleanPageURL.pathname = cleanPageURL.pathname.slice(0, -10);
+  history.replaceState(history.state, '', cleanPageURL.href);
+}
+</script>
   <style>
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
@@ -44,7 +51,7 @@
     const params = new URLSearchParams(location.search);
     const style = params.get('style') === '2' ? '2' : '1';
     const appRoot = new URL('../', location.href);
-    const source = new URL(style === '2' ? 'style-2/index.html' : 'index.html', appRoot);
+    const source = new URL(style === '2' ? (location.protocol==='file:'?'style-2/index.html':'style-2/') : (location.protocol==='file:'?'index.html':'./'), appRoot);
     const originalQuery = new URLSearchParams(params.get('query') || '');
     originalQuery.delete('gl_tablet_frame');
     originalQuery.set('gl_tablet_frame', '1');

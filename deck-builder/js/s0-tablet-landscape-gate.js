@@ -70,7 +70,7 @@
   const script = document.currentScript;
   if (!script || !script.src) return;
   const appRoot = new URL('../', script.src);
-  const wrapper = new URL('tablet/index.html', appRoot);
+  const wrapper = new URL(location.protocol==='file:'?'tablet/index.html':'tablet/', appRoot);
   const style2 = /(?:^|\/)style-2(?:\/|$)/.test(window.location.pathname);
   wrapper.searchParams.set('style', style2 ? '2' : '1');
   if (window.location.search) wrapper.searchParams.set('query', window.location.search.substring(1));

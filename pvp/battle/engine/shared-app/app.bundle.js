@@ -13556,7 +13556,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(names.length) lines.push('Source: '+names.join(', '));
     return lines.join('\n') || ('Duration: '+duration);
   }
-  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return '/engine/assets/counters/Counter-'+value+'.png';}
+  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return '/engine/assets/counters/Counter-'+value+'.webp';}
   function glCounterHtml(value,label,cls){value=Number(value||0);if(value<1)return '';var face=Math.min(6,value);return '<span class="gl-die-counter '+esc(cls||'')+'" title="'+esc(label||('Counter '+face))+'" aria-label="'+esc(label||('Counter '+face))+'"><img src="'+esc(glCounterAsset(face))+'" alt="'+esc(String(face))+'"></span>'; }
   function glDieCounterAsset(value){return glCounterAsset(value);}
   function glDieCounterHtml(value,label,cls){return glCounterHtml(value,label,cls);}
