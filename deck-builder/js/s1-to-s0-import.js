@@ -111,17 +111,17 @@
   const hints=[];
   for(const doc of docs){
    const tag=String(doc.source_authority||'');
-   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[01])\b/i);
+   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[012])\b/i);
    if(authority)hints.push(authority[1]==='2.0'?'old':'current');
    if(/^R3\.\d+-MainDeck/i.test(tag))hints.push('old');
    for(const val of [doc.cards_version,doc.card_version,doc.card_set_version,doc.artwork_version]){
     if(/^v?2\.0(?:\.\d+)?$/i.test(val))hints.push('old');
-    if(/^v?2\.1(?:\.\d+)?$/i.test(val))hints.push('current');
+    if(/^v?2\.[12](?:\.\d+)?$/i.test(val))hints.push('current');
    }
    const builder=String(doc.builder_version||'').trim().match(/^v?(\d+)\.(\d+)(?:\.\d+)?$/i);
    if(builder){
     if(+builder[1]===1)hints.push(+builder[2]<=73?'old':'current');
-    if(+builder[1]===2&&+builder[2]===0)hints.push('current');
+    if(+builder[1]===2&&+builder[2]<=2)hints.push('current');
    }
   }
   return new Set(hints).size===1?hints[0]:null;
@@ -237,7 +237,7 @@
   if(draft.needsVersion){
    const choice=await confirm({eyebrow:'DECK IMPORT',title:'Which version created this deck?',
     message:'Some card IDs changed between versions. Choose the version used to export this file.',
-    choices:[['old','Builder v1.73 or earlier (Cards v2.0)'],['current','Builder v1.74 or v2.0 (Cards v2.1)']],okLabel:'CONTINUE'});
+    choices:[['old','Builder v1.73 or earlier (Cards v2.0)'],['current','Builder v1.74–v2.2 (Cards v2.1–v2.2)']],okLabel:'CONTINUE'});
    if(choice!=='old'&&choice!=='current')return null;
    draft=prepare(data,state,'file',choice);
   }

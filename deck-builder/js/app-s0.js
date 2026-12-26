@@ -1020,7 +1020,7 @@ function s0Export(style){
  const deck={...s0Draft(),racial_tokens:3,
   racial_token_races:POSITIONS.map((_,i)=>state.progressionById.get(state.slots[i]?.progressionId)?.race||null)},validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'S0-Card-Artwork-v2.1-PlayerRulebook-v4.0',rulebook:'v4.0',season:'S0',builder_version:'2.0',format:'3v3',style,
+  source_authority:'S0-Card-Artwork-v2.2-PlayerRulebook-v4.0',rulebook:'v4.0',season:'S0',builder_version:'2.2',format:'3v3',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
   racial_tokens:deck.racial_tokens,racial_token_races:deck.racial_token_races,

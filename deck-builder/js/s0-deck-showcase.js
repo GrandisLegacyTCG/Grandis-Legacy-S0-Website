@@ -15,7 +15,7 @@
       const id=MANA_IDS[color];
       return {id,name:color==='Regular'?'Regular Mana Shard':`${color} Mana Shard`,
         short:color==='Regular'?'REGULAR MANA':`${entry.class_name.toUpperCase()} · SPECIAL`,
-        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=s0-v21-20261221`,color};
+        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=s0-v22-20261226`,color};
     }).filter(Boolean);
   }
   function stack(card,qty,opts={}){
@@ -76,7 +76,7 @@
   /* Fixed-resolution PNG drawing uses the exact same deck model as the preview.
      It never captures the visible viewport or scrollbars, and includes all cards. */
   // Local files have opaque origins in Firefox. Decode embedded copies only for offline export.
-  const bundleURL=new URL('s0-png-art.js?v=2.0-token-20261222-dual',document.currentScript.src);
+  const bundleURL=new URL('s0-png-art.js?v=2.2-token-20261226-dual',document.currentScript.src);
   let pendingArt;
   function offlineArt(){
     if(!pendingArt)pendingArt=new Promise((resolve,reject)=>{

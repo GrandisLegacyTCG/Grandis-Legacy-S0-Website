@@ -100,7 +100,7 @@ const counterBanner=document.createElement('div');counterBanner.className='gl-co
 const counterChainBanner=document.createElement('div');counterChainBanner.className='gl-counter-chain-banner';counterChainBanner.setAttribute('role','status');counterChainBanner.setAttribute('aria-live','polite');counterChainBanner.setAttribute('aria-atomic','true');document.body.appendChild(counterChainBanner);
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
 const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false,currentPresentationNotice=null;
-const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="challenge">Challenge</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
+const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
@@ -837,7 +837,7 @@ function renderInteractionFocus(s){
   const p=s?.pending,responseOwned=s?.responseWindow?.response_owner==='PLAYER';
   const payment=pendingOwner(p)==='PLAYER'&&['mana_shard_payment_choice','mana_spend_choice','response_payment_choice'].includes(p?.type)&&Number(p?.mana_cost??p?.selected_mana??1)>0;
   const centerOnly=pendingOwner(p)==='PLAYER'&&['opponent_mana_selection','opponent_hand_choice','magic_scope_reveal'].includes(p?.type);
-  const bardSelecting=pendingOwner(p)==='PLAYER'&&p?.type==='s0_bard_draw_choice'&&p.selection_active===true;
+  const bardSelecting=false; // Bard v2.2 uses the center choice, not the Hand
   const mode=payment?'payment':(responseOwned?'response':(centerOnly?'center-choice':(bardSelecting?'bard':'')));
   BF.classList.toggle('gl-focus-bard',mode==='bard');
   for(const lane of laneOrder)uiLaneElement('PLAYER',lane)?.classList.toggle('gl-bard-ability-source',mode==='bard'&&lane===p?.source_lane);
@@ -1410,7 +1410,7 @@ function reportImportError(side,message){
   if(previous)previous.remove();
   const dlg=document.createElement('dialog');
   dlg.id='glImportError';dlg.setAttribute('aria-labelledby','glImportHeading');dlg.setAttribute('aria-describedby','glImportDetails');
-  dlg.innerHTML='<h2 id="glImportHeading"></h2><div id="glImportDetails"></div><p>Your current deck is unchanged. Update the deck in Deck Builder v2.0 and export it again.</p><div class="gl-import-actions"><button type="button" autofocus>Close</button><a target="_blank" rel="noopener noreferrer" href="https://grandislegacytcg.web.id/deck-builder/">Open Deck Builder</a></div>';
+  dlg.innerHTML='<h2 id="glImportHeading"></h2><div id="glImportDetails"></div><p>Your current deck is unchanged. Update the deck in Deck Builder v2.2 and export it again.</p><div class="gl-import-actions"><button type="button" autofocus>Close</button><a target="_blank" rel="noopener noreferrer" href="https://grandislegacytcg.web.id/deck-builder/">Open Deck Builder</a></div>';
   dlg.querySelector('h2').textContent=(side==='AI'?'AI':'Player')+' deck import rejected';
   dlg.querySelector('#glImportDetails').textContent=message;
   const close=()=>{if(typeof dlg.close==='function')dlg.close();dlg.remove();document.querySelector('[data-lobby-import="'+side+'"]')?.focus()};
@@ -1444,7 +1444,7 @@ function renderLobby(){
   syncS0MusicForGameState();
   if(!lobbyIsOpen){lobbyOverlay.classList.remove('open');return}
   lobbyOverlay.classList.add('open');appRoot?.classList.add('gl-lobby-hidden');
-  const opts=B()?.getStarterDeckOptions?.()||{},state=E()?.getDeckSetupState?.()||{},difficulty=String(state.difficulty||E()?.getAIDifficulty?.()||'beginner'),keys=Object.keys(opts).slice(0,difficulty==='beginner'?3:5);
+  const opts=B()?.getStarterDeckOptions?.()||{},state=E()?.getDeckSetupState?.()||{},difficulty=String(state.difficulty||E()?.getAIDifficulty?.()||'beginner'),keys=Object.keys(opts).slice(0,difficulty==='beginner'?4:5);
   const host=document.getElementById('glLobbyDecks'),err=document.getElementById('glLobbyError');if(!host||!err)return;err.textContent=lobbyErrorText||'';err.classList.toggle('show',!!lobbyErrorText);
   const sideBlock=(side,data)=>{
     if(difficulty==='challenge'&&side==='AI'){
@@ -1666,11 +1666,11 @@ function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=f
   setTimeout(()=>{flyer.remove();glPresentationActive=Math.max(0,glPresentationActive-1);glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);if(typeof onFinish==='function')onFinish(true)},duration+20);return true;
 }
 
-function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,playSound=true){
+function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,playSound=true,rankExhausted=null){
   if(!src||!fromEl||!toEl)return false;
   const fr=uiRect(fromEl),tr=uiRect(toEl);
   if(fr.width<1||fr.height<1||tr.width<1||tr.height<1)return false;
-  const h=sideHeroes(st(),side)?.[lane],exhausted=!!h?.exhausted;
+  const h=sideHeroes(st(),side)?.[lane],exhausted=rankExhausted==null?!!h?.exhausted:!!rankExhausted;
   const launch=flightPose(fromEl,fr),dest=flightPose(toEl,tr);
   // Destination may still be animating its own rotation. Use the actual card
   // state's final angle and the unrotated card dimensions, not a device flag.
@@ -1679,6 +1679,10 @@ function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,pl
   const w=Math.min(toEl.offsetWidth||dest.width/appScale,(toEl.offsetHeight||dest.height/appScale)*5/7)*appScale,hgt=w*7/5;
   dest.width=w;dest.height=hgt;dest.left=tr.left+(tr.width-w)/2;dest.top=tr.top+(tr.height-hgt)/2;
   dest.angle=Math.atan2(appMatrix.b,appMatrix.a)*180/Math.PI+(exhausted?-90:0);
+  // Rank Up overlays a Hero already on the battlefield. The new rank must
+  // match that committed orientation from launch through landing, not rotate
+  // at the end. Tribute and ordinary EXP flights keep their existing motion.
+  if(rankExhausted!=null)launch.angle=dest.angle;
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);
   const im=document.createElement('img');
   im.className='gl-flying-card';setCardArtwork(im,src);writeFlightPose(im,launch);im.style.transformOrigin='center center';
@@ -2078,7 +2082,7 @@ function buildPresentationPlan(s){
     else if(e.type==='TRIAL_EXP_RETURNED_TO_HAND')plan.expReturns.push(e);
     else if(e.type==='RANK_UP_COMMITTED'&&e.side&&e.lane&&e.to_card_id)
       plan.heroTransitions.push({side:e.side,lane:e.lane,id:e.to_card_id,
-        fromId:e.from_card_id||'',kind:'rank',rankUpId:e.id,
+        fromId:e.from_card_id||'',kind:'rank',rankUpId:e.id,exhausted:typeof e.exhausted==='boolean'?e.exhausted:!!sideHeroes(s,e.side)?.[e.lane]?.exhausted,
         expCardIds:Array.isArray(e.exp_card_ids)?e.exp_card_ids.slice():[]});
   });
   if(prev&&presentationPrimed){
@@ -2228,7 +2232,7 @@ function runPresentationPlan(plan,s){
       return {id,returned:eventIndex>=0?expReturns.splice(eventIndex,1)[0]:null};
     });
     const reveal=()=>{const lane=uiLaneElement(x.side,x.lane),pack=hero?.closest('.gl-hero-physical-stack');pack?.querySelector(':scope > .gl-rank-old-hero')?.remove();hero?.classList.remove('gl-presentation-hidden');lane?.classList.remove('gl-rank-transitioning');requestAnimationFrame(()=>setTimeout(()=>runRankTransition(index+1),36))};
-    const bringRank=()=>{if(!flyToHeroOrientation(art(x.id),legacy?.querySelector('.zoneCard')||legacy,hero,x.side,x.lane,350,reveal,true))reveal()};
+    const bringRank=()=>{if(!flyToHeroOrientation(art(x.id),legacy?.querySelector('.zoneCard')||legacy,hero,x.side,x.lane,350,reveal,true,x.exhausted))reveal()};
     if(!moves.length){bringRank();return;}
     // Discard-only EXP is animated alongside eligible Returns. Returned cards
     // are revealed together only once the complete batch has landed.
@@ -2707,7 +2711,7 @@ function centerChoiceModeFor(s){
   if(p.type==='trial_rankup_return_exp'||p.type==='scouting_exp_selection')return'discard';
   if(p.type==='legacy_defeat_choice')return'legacy';
   if(p.type==='saint_purify_choice')return'purify';
-  if(p.type==='s0_bard_draw_choice')return'bard';
+  if(p.type==='s0_bard_top_choice')return'bard';
   if(p.type==='draw_replacement_choice')return'draw-replacement';
   if(p.type==='racial_stoneblood')return'stoneblood';
   if(p.type==='mana_shard_payment_choice'||(p.type==='response_payment_choice'&&Number(p.mana_cost||0)>0))return'pay';
@@ -2735,7 +2739,8 @@ function centerChoiceOrigin(mode,p){
   if(mode==='discard'&&p?.type==='trial_rankup_return_exp')return heroCardEl(p.side||'PLAYER',p.lane);
   if(mode==='discard'&&p?.type==='scouting_exp_selection')return heroCardEl(p.target_side||'AI',p.target_lane);
   if(mode==='legacy')return zoneEl(p?.side||'PLAYER','Legacy Deck');
-  if(mode==='bard'||mode==='discard'||mode==='draw-replacement')return document.querySelector('.hand.bottom');
+  if(mode==='bard')return p?.selection_active?zoneEl('PLAYER','Main Deck'):heroCardEl('PLAYER',p?.source_lane);
+  if(mode==='discard'||mode==='draw-replacement')return document.querySelector('.hand.bottom');
   if(mode==='purify')return heroCardEl(p?.target_side||'PLAYER',p?.target_lane);
   if(mode==='stoneblood')return document.querySelector('.battlefield .player-heroes');
   if(mode==='pay')return document.querySelector('.player-mana-pool');
@@ -3056,15 +3061,17 @@ function renderCenterChoiceStage(s){
     selectedTarget=heroCardEl(side,p.lane);
     otherTarget=zoneEl(side,'Legacy Deck');
   }else if(mode==='bard'){
-    const ids=s.playerHand||[],chosen=new Set((p.selected_indices||[]).map(Number));
-    const max=Number(p.max_count||1),rank=max>1?'MAESTRO':'BARD';
-    identity='bard|'+p.source_lane+'|'+rank+'|'+ids.join('|');
+    const active=!!p.selection_active,ids=active?(p.revealed_ids||[]):[],chosen=new Set((p.selected_indices||[]).map(Number));
+    const isNote=id=>['S0-ARC-026','S0-CLE-026','S0-CLE-027'].includes(id);
+    const topCount=Number(p.max_count||3),heroId=s.playerHeroes?.[p.source_lane]?.card_id;
+    identity='bard-top|'+p.source_lane+'|'+topCount+'|'+String(active)+'|'+ids.join('|');
     sig=identity+'|'+[...chosen].sort().join(',');
-    titleText=String(p.ability_name|| (max>1?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
-    helperText=max>1?'Discard up to 2 cards, then draw the same number.':'Discard up to 1 card, then draw 1 card.';
-    statusText=chosen.size+' / '+max+' SELECTED';
-    cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:true,label:cv(id)?.name||id}));
-    selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
+    titleText=String(p.ability_name||(topCount===5?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
+    helperText=active?'Choose any Zol, Lun, or Vae cards to discard. All other cards go to bottom of the deck in original order.':'Activate to look at the top '+topCount+' cards of your Main Deck, or skip.';
+    statusText=active?chosen.size+' SELECTED FOR DISCARD · '+(ids.length-chosen.size)+' TO BOTTOM':'OPTIONAL CLASS ABILITY';
+    cards=active?ids.map((id,i)=>({key:String(i),idx:i,card_id:id,front:art(id),back:'assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:isNote(id),label:cv(id)?.name||id})):
+      heroId?[{key:'hero',idx:-1,card_id:heroId,front:art(heroId),back:'assets/ui/back-legacy.webp',faceUp:true,selected:false,clickable:false,label:cv(heroId)?.name||'Hero'}]:[];
+    selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
   }else if(mode==='discard'){
     const response=p.type==='response_payment_choice';
     const legacy=p.type==='legacy_cost_selection';
@@ -3074,11 +3081,11 @@ function renderCenterChoiceStage(s){
     const scouting=p.type==='scouting_exp_selection';
     const available=scouting?(p.exp_choices||[]):expReturn?(p.candidates||[]):legacy?(p.cost_candidates||[]):response?(p.candidates||[]):
       search?(p.candidates||[]):(s.playerHand||[]).map((card_id,hand_index)=>({card_id,hand_index}));
-    const chosen=scouting?(p.selected_exp_choice==null?[]:[Number(p.selected_exp_choice)]):expReturn?(p.selected_indices||[]):legacy?(p.selected_cost_indices||[]):response?(p.selected_indices||[]):
+    const chosen=scouting?(p.selected_exp_choices||[]):expReturn?(p.selected_indices||[]):legacy?(p.selected_cost_indices||[]):response?(p.selected_indices||[]):
       cleanup?(p.selected||[]):(p.multi_select?(p.selected_indices||[]):
       p.selected_index==null?[]:[Number(p.selected_index)]);
     const selected=new Set(chosen.map(Number));
-    const required=scouting?1:expReturn?Math.min(Number(p.quota||0),available.length):legacy?Number(p.required_cost||1):response?Number(p.required_discard_count||1):
+    const required=scouting?Math.min(2,available.length):expReturn?Math.min(Number(p.quota||0),available.length):legacy?Number(p.required_cost||1):response?Number(p.required_discard_count||1):
       cleanup?Number(p.required||1):Number(p.required_count||1);
     const legacyMin=legacy?Math.max(1,Number(p.min_cost??required)):required;
     const responseCard=response?cv(p.response_option?.card_id):null;
@@ -3089,7 +3096,7 @@ function renderCenterChoiceStage(s){
     sig=identity+'|'+[...selected].sort((a,b)=>a-b).join(',');
     titleText=scouting?'SCOUTING — DISCARD OPPONENT EXP':expReturn?'RANK '+(Number(p.rank)===2?'II':'III')+' — RETURN EXP':cleanup?'HAND LIMIT — DISCARD':(legacy?'LEGACY — '+name.toUpperCase():
       response?name.toUpperCase()+' — DISCARD COST':name.toUpperCase()+' — CHOOSE DISCARD');
-    helperText=scouting?'Select 1 normal Skill EXP Card from opponent '+String(p.target_lane||'')+'. Ultimate EXP cannot be discarded.':
+    helperText=scouting?'Select exactly '+required+' normal Skill EXP Card'+(required===1?'':'s')+' from opponent '+String(p.target_lane||'')+'. Ultimate EXP cannot be discarded.':
       expReturn?'Select exactly '+required+' normal EXP Skill Card'+(required===1?'':'s')+' to return to Hand. Confirm unlocks only after all required cards are selected. Remaining EXP goes to Discard. Return is NOT Draw.':
       cleanup?'Discard exactly '+required+' card(s) to meet the Hand limit.':
       legacy?(rawCardDef(p.card_id)?.ability?.text||p.ability?.text||'Choose the required Skill Card to discard.'):
@@ -3208,18 +3215,24 @@ function renderCenterChoiceStage(s){
       if(!centerChoiceBusy)intent('handleChoiceConfirm',[]);
     });
   }else if(mode==='bard'){
-    cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{const id=cards[i]?.card_id||p.candidates?.[i]?.card_id||s.playerHand?.[i];if(id)bindClassChoiceHoverPreview(c,id)});
-    cardsHost.querySelectorAll('.gl-center-choice-card').forEach(c=>c.onclick=()=>{if(!centerChoiceBusy)intent('toggleS0BardDrawIndex',[Number(c.dataset.choiceIndex)])});
-    makeBtn('SKIP','gl-center-choice-cancel',false,()=>{
-      if(centerChoiceBusy)return;
-      // Skip is allowed even after a tentative selection, without committing it.
-      intent('cancelS0BardDrawChoice',[]);intent('commitS0BardDrawChoice',[true]);
+    cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{
+      const entry=cards[i],id=entry?.card_id;if(id)bindClassChoiceHoverPreview(c,id);
+      if(p.selection_active&&entry?.clickable)c.onclick=()=>{if(!centerChoiceBusy)intent('toggleS0BardDrawIndex',[i])};
+      else c.onclick=null;
+      if(p.selection_active){const tag=document.createElement('span');tag.className='gl-purify-status-caption';tag.textContent=entry?.selected?'DISCARD':'BOTTOM';c.appendChild(tag);}
     });
-    makeBtn('DISCARD & DRAW','gl-center-choice-primary',!(p.selected_indices||[]).length,async()=>{
-      if(centerChoiceBusy)return;
-      const keys=new Set((p.selected_indices||[]).map(String));
-      if(await animateCenterChoiceExit(keys,selectedTarget,otherTarget))intent('commitS0BardDrawChoice',[false]);
-    });
+    if(!p.selection_active){
+      makeBtn('SKIP','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('commitS0BardDrawChoice',[true]);});
+      makeBtn('ACTIVATE','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[]);});
+    }else{
+      makeBtn('CONFIRM','gl-center-choice-primary',false,async()=>{
+        if(centerChoiceBusy)return;
+        const keys=new Set((p.selected_indices||[]).map(String));
+        if(await animateCenterChoiceExit(keys,selectedTarget,otherTarget)){
+          const committed=intent('commitS0BardDrawChoice',[false]);if(committed===false||st()?.pending?.type==='s0_bard_top_choice'){resetCenterChoiceVisualState();centerChoiceRenderSig='';renderCenterChoiceStage(st());}
+        }
+      });
+    }
   }else if(mode==='discard'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{
       const id=cards[i]?.card_id;if(id)bindClassChoiceHoverPreview(c,id);
@@ -3234,10 +3247,10 @@ function renderCenterChoiceStage(s){
       };
     });
     const legacy=p.type==='legacy_cost_selection',cleanup=p.type==='hand_limit_discard',response=p.type==='response_payment_choice',expReturn=p.type==='trial_rankup_return_exp',scouting=p.type==='scouting_exp_selection';
-    const selectedCount=scouting?(p.selected_exp_choice==null?0:1):expReturn?(p.selected_indices||[]).length:legacy?(p.selected_cost_indices||[]).length:cleanup?(p.selected||[]).length:
+    const selectedCount=scouting?(p.selected_exp_choices||[]).length:expReturn?(p.selected_indices||[]).length:legacy?(p.selected_cost_indices||[]).length:cleanup?(p.selected||[]).length:
       response?(p.selected_indices||[]).length:p.multi_select?(p.selected_indices||[]).length:
       p.selected_index==null?0:1;
-    const need=scouting?1:expReturn?Math.min(Number(p.quota||0),(p.candidates||[]).length):legacy?Number(p.required_cost||1):cleanup?Number(p.required||1):
+    const need=scouting?Math.min(2,(p.exp_choices||[]).length):expReturn?Math.min(Number(p.quota||0),(p.candidates||[]).length):legacy?Number(p.required_cost||1):cleanup?Number(p.required||1):
       response?Number(p.required_discard_count||1):Number(p.required_count||1);
     const minNeed=legacy?Math.max(1,Number(p.min_cost??need)):need;
     const canCancel=legacy||response||(p.type==='card_search_choice'&&p.resolve_to==='gods_blessing_precommit');
@@ -3247,7 +3260,7 @@ function renderCenterChoiceStage(s){
       else intent('cancelPendingAction',[]);
     });
     const needsMana=response&&Number(p.mana_cost||0)>0;
-    makeBtn(scouting?'DISCARD '+selectedCount+' / 1 EXP':expReturn?'RETURN '+selectedCount+' / '+need+' EXP':needsMana?'CONTINUE TO MANA':(cleanup?'DISCARD SELECTED':legacy?'DISCARD & ACTIVATE':'DISCARD & CONFIRM'),
+    makeBtn(scouting?'DISCARD '+selectedCount+' / '+need+' EXP':expReturn?'RETURN '+selectedCount+' / '+need+' EXP':needsMana?'CONTINUE TO MANA':(cleanup?'DISCARD SELECTED':legacy?'DISCARD & ACTIVATE':'DISCARD & CONFIRM'),
       'gl-center-choice-primary',selectedCount<minNeed||selectedCount>need,async()=>{
         if(centerChoiceBusy)return;
         if(needsMana){
@@ -3469,6 +3482,7 @@ function showExhaust(side,h,s){
   if(!h)return false;
   const key=side+'|'+(h.instance_id||heroImageId(h));
   const prior=visualExhaust.get(key);
+  if(h._gl_revive_orientation_owned){visualExhaust.set(key,!!h.exhausted);return !!h.exhausted;}
   if(!h.exhausted){visualExhaust.set(key,false);return false;}
   if(prior===false&&!s.preGame){
     const pending=s.pending;
@@ -3502,6 +3516,7 @@ function renderHero(side,lane,h,s){
   }
   const pack=ensureHeroPhysicalStack(laneEl,hc);pack.classList.add('hero-card-anchor');
   hc.classList.toggle('gl-revive-return-hidden',!!h?._gl_revive_return);
+  pack.classList.toggle('gl-revive-canvas-owned',!!h?._gl_revive_canvas_owned);
   // A canceled/interrupted Rank Up animation must never leave a stale lane
   // transition class behind and conceal the attacked Hero's HP overlay.
   if(laneEl.classList.contains('gl-rank-transitioning') &&
@@ -3929,7 +3944,7 @@ function renderHeroActions(laneEl,side,lane,s){
     });
   }
 
-  if(pendingOwner(p)==='PLAYER'&&p?.source_side==='PLAYER'&&p?.type!=='s0_bard_draw_choice'&&p?.source_lane===lane){
+  if(pendingOwner(p)==='PLAYER'&&p?.source_side==='PLAYER'&&p?.type!=='s0_bard_top_choice'&&p?.source_lane===lane){
     if(p.type==='optional_magical_surge'){
       classReady=glowKey==='LUCIEN';const ability=heroClassAbilityName(hero)||(String(rawCardDef(hero?.card_id)?.identity?.class||'').toLowerCase()==='arcane duelist'?'Arcane Surge':'Mana Surge');
       items.push({kind:'class',key:'magical-surge:use',label:ability||'MANA SURGE',tooltip:heroActionHelp('class',hero)||'Spend 1 additional Mana Shard to increase this Magical Attack damage.',fn:()=>intent('commitMagicalSurgeChoice',[true])},{key:'magical-surge:skip',label:'SKIP',tooltip:'Continue without activating this Surge ability.',fn:()=>intent('commitMagicalSurgeChoice',[false])});
@@ -3938,15 +3953,7 @@ function renderHeroActions(laneEl,side,lane,s){
       // No duplicate inline redraw / SKIP buttons on the Hero during this decision.
     }else if(p.type==='racial_stoneblood'){
       // The defeated Hero's Stoneblood decision lives exclusively in the center stage.
-    }else if(p.type==='s0_bard_draw_choice'){
-      // Only the ability buttons and Hand are spotlighted, not the full Hero lane.
-      if(p.selection_active){
-        items.push({key:'bard:confirm:'+String((p.selected_indices||[]).length),label:'CONFIRM',disabled:!(p.selected_indices||[]).length,fn:()=>intent('commitS0BardDrawChoice',[false])});
-        items.push({key:'bard:cancel',label:'CANCEL',fn:()=>intent('cancelS0BardDrawChoice',[])});
-      }else{
-        items.push({kind:'class',key:'bard:activate',label:p.ability_name||heroClassAbilityName(hero)||'CLASS ABILITY',fn:()=>intent('activateS0BardDrawChoice',[])});
-        items.push({key:'bard:skip',label:'SKIP',fn:()=>intent('commitS0BardDrawChoice',[true])});
-      }
+
     }
   }
 
@@ -4257,7 +4264,7 @@ function renderHand(s){
     if(p.type==='response_payment_choice')(p.candidates||[]).forEach(x=>discardSet.add(Number(x.hand_index)));
     if(p.type==='legacy_cost_selection')(p.cost_candidates||[]).forEach(x=>discardSet.add(Number(x.hand_index??x.index)));
   }
-  const bardSelection=p?.type==='s0_bard_draw_choice'&&pendingOwner(p)==='PLAYER'&&p.selection_active===true;
+  const bardSelection=false; // no Hand card selection for Bard v2.2
   const bardSelected=new Set(bardSelection?(p.selected_indices||[]):[]);
   const directChoice=isDirectHandCardSearch(p)&&pendingOwner(p)==='PLAYER';
   const directCandidates=new Map();
@@ -4932,7 +4939,7 @@ function liveOptionalSwapDestinations(s,p){
   const neighbors=p.source_lane==='LEFT'?['CENTER']:p.source_lane==='RIGHT'?['CENTER']:['LEFT','RIGHT'];
   // When an older pending snapshot is restored, a source-front Attack may
   // choose only the struck facing position, never another adjacent ally.
-  const sourceFront=['S0-THF-002','S0-THF-020','S0-THF-026','S0-THF-024','S0-WAR-015','S0-WAR-025','S0-WAR-030'].includes(p.card_id);
+  const sourceFront=['S0-THF-002','S0-THF-020','S0-THF-024','S0-WAR-015','S0-WAR-025','S0-WAR-030'].includes(p.card_id);
   return [...new Set(requested)].filter(lane=>neighbors.includes(lane)&&lane!==p.source_lane&&
     (!sourceFront||lane===p.target_lane)&&
     !!heroes[lane]&&(swapPreviewIsLegacy(heroes[lane])||swapPreviewIsActive(heroes[lane]))&&
@@ -4995,7 +5002,7 @@ function renderAllowedModal(s){
   }
   const candidateZone=candidateSourceZone(p),swapHeroSig=['optional_swap','optional_target_swap'].includes(p.type)?
     laneOrder.map(l=>{const h=sideHeroes(s,p.type==='optional_target_swap'?p.target_side:p.source_side)?.[l];return[l,heroImageId(h)||'',Number(h?.hp||0),!!swapPreviewIsLegacy(h),swapPreviewStatus(h)];}):null,
-    modalSig=JSON.stringify({type:p.type,choice_id:p.choice_id||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:(x.card_id||x.id||x.hand_index||'')),exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choice:p.selected_exp_choice??null,selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:p.source_lane||p.target_lane||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig});
+    modalSig=JSON.stringify({type:p.type,choice_id:p.choice_id||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:(x.card_id||x.id||x.hand_index||'')),exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choices:p.selected_exp_choices||[],selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:p.source_lane||p.target_lane||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig});
   activeModalType=p.type;choiceOverlay.classList.add('open');
   const handSearch=isReturnToHandSearch(p),swapChoice=['optional_swap','optional_target_swap'].includes(p.type);
   // F24: `st()` reads a CLONED engine snapshot every render. `pending===oldPending`
@@ -5134,7 +5141,7 @@ function renderAllowedModal(s){
   const listHost=body;
   const instruction=document.createElement('p');instruction.className='choice-instruction';
   if(p.type==='trial_rankup_return_exp')instruction.textContent='Choose exactly '+Math.min(Number(p.quota||0),(p.candidates||[]).length)+' normal EXP Skill Cards to return to Hand. Ultimate EXP and unselected cards remain in Discard. This is NOT a Draw; Mana Regen +1 is already applied.';
-  else if(p.type==='scouting_exp_selection')instruction.textContent='Scouting was paid and committed. Choose exactly 1 opponent normal Skill EXP Card to DISCARD. Ultimate EXP Cards cannot be chosen.';
+  else if(p.type==='scouting_exp_selection')instruction.textContent='Scouting was paid and committed. Choose exactly '+Math.min(2,(p.exp_choices||[]).length)+' opponent normal Skill EXP Card(s) to DISCARD. Ultimate EXP Cards cannot be chosen.';
   else if(p.type==='legacy_defeat_choice')instruction.textContent=(cv(p.defeated_card_id)?.name||'Hero')+' was defeated. Choose which Legacy card will replace this Hero.';
   else if(p.type==='card_search_choice')instruction.textContent=p.instruction||'Select the required card choice.';
   else if(p.type==='legacy_card_choice')instruction.textContent='Choose exactly '+Number(p.required_choices||1)+' card(s).';
@@ -5147,10 +5154,10 @@ function renderAllowedModal(s){
     confirm.textContent='Return '+selected.size+' / '+maximum+' EXP Card'+(selected.size===1?'':'s');
     confirm.disabled=selected.size!==maximum;
   }else if(p.type==='scouting_exp_selection'){
-    const choices=p.exp_choices||[],selected=p.selected_exp_choice===null?-1:Number(p.selected_exp_choice);
-    choices.forEach((x,i)=>grid.appendChild(choiceCardTile(x.card_id,i,selected===i,()=>intent('selectScoutingExpChoice',[i]),'contextual')));
-    confirm.textContent='Discard Selected EXP';
-    confirm.disabled=selected<0||!choices[selected];
+    const choices=p.exp_choices||[],selected=new Set((p.selected_exp_choices||[]).map(Number)),need=Math.min(2,choices.length);
+    choices.forEach((x,i)=>grid.appendChild(choiceCardTile(x.card_id,i,selected.has(i),()=>intent('selectScoutingExpChoice',[i]),'contextual')));
+    confirm.textContent='Discard '+selected.size+' / '+need+' EXP';
+    confirm.disabled=selected.size!==need;
   }else if(p.type==='legacy_defeat_choice'){
     (p.candidates||[]).forEach((raw,i)=>{const id=typeof raw==='string'?raw:(raw.card_id||raw.id);grid.appendChild(choiceCardTile(id,i,selectedChoiceIndex(p)===i,()=>intent('selectLegacyDefeatChoice',[i]),'contextual'))});
     const legacySelected=selectedChoiceIndex(p);confirm.textContent=p.committing?'Entering Legacy Mode…':'Enter Legacy Mode';confirm.disabled=!!p.committing||legacySelected==null||!(p.candidates||[])[legacySelected];
