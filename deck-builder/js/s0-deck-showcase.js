@@ -82,7 +82,7 @@
     if(!pendingArt)pendingArt=new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       script.src=bundleURL.href;
-      script.onload=()=>window.GL_PNG_ART?resolve(window.GL_PNG_ART):script.onerror();
+      script.onload=()=>{if(!window.GL_PNG_ART)return script.onerror();const patch=document.createElement('script');patch.src=new URL('s0-png-art-card4.js?v=card4-20261228',bundleURL.href).href;patch.onload=()=>resolve(window.GL_PNG_ART);patch.onerror=()=>reject(Error('Updated card export artwork could not load.'));document.head.appendChild(patch);};
       script.onerror=()=>{
         pendingArt=null;
         script.remove();

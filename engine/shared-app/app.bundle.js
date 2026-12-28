@@ -11053,7 +11053,7 @@ function showAppliedStatus(hero,n){
         continue;
       }
       if(effect.kind==='response_draw'){
-        drawOne(state,effect.side,false);f77AppendEvent(state,effect.side,findPlayedEventStrict(state,effect.side,effect.event_id),['Elusive Escape draws 1 card after successful DODGE.']);continue;
+        drawOne(state,effect.side,false);f77AppendEvent(state,effect.side,findPlayedEventStrict(state,effect.side,effect.event_id),['Dodge Instinct draws 1 card after successful DODGE.']);continue;
       }
       if(effect.kind==='response_search'){
         var found=addPrintedNamedCardFromDeck(state,effect.side,card(effect.card_id),'S0-CLE-027');f77AppendEvent(state,effect.side,findPlayedEventStrict(state,effect.side,effect.event_id),[found?'Swift Movement adds 1 Vae to Hand after DODGE.':'Swift Movement searched for Vae; none remains.']);continue;
@@ -11340,9 +11340,9 @@ function showAppliedStatus(hero,n){
         if(f77Seq){if((rc.effect||[]).some(function(e){return e.kind==='self_status'||e.kind==='inflict_status'&&e.target==='attacking_hero';})||['S0-MAG-011','S0-MAG-012'].includes(rc.card_id))f77ResponseEffects.push({kind:'response_status',card_id:rc.card_id,source:f77HeroRef(rw.source_side,rw.source_lane,source),target:f77HeroRef(rw.target_side,rw.target_lane,target)});}
         else sideEffects=applyResponseSideEffects(rc,source,target);
       }
-      if(rc&&rc.card_id==='S0-THF-012'&&kind==='dodge'&&dodged){
+      if(rc&&rc.card_id==='S0-THF-027'&&kind==='dodge'&&dodged){
         if(f77Seq)f77ResponseEffects.push({kind:'response_draw',card_id:rc.card_id,side:rw.target_side});
-        else{drawOne(appState,rw.target_side,false);sideEffects.push('Elusive Escape draws 1 card after successful DODGE');}
+        else{drawOne(appState,rw.target_side,false);sideEffects.push('Dodge Instinct draws 1 card after successful DODGE');}
       }
       if(rc&&rc.card_id==='S0-ARC-028'&&kind==='dodge'&&dodged){
         if(f77Seq)f77ResponseEffects.push({kind:'response_search',card_id:rc.card_id,side:rw.target_side});
@@ -14499,14 +14499,26 @@ function getActivatedHeroAbilities(state, side, lane){
         assert(side+' Maestro top5 offered',opt&&opt.max_count===5);
         if(opt){opt.draw_opts={deferAnimation:true};resolveS0BardDrawExchange(s,side,opt,[],true);}
         assert(side+' Maestro skip preserves deck',JSON.stringify(deck)===JSON.stringify(['S0-ARC-026','S0-WAR-001','S0-CLE-026','S0-MAG-001','S0-CLE-027','S0-WAR-002']));
-        s=fresh();s.turn=opp;s.aiDifficulty='intermediate';var attacker=sideHeroes(s,opp).CENTER;attacker.card_id='S0-THF-H003';var defender=sideHeroes(s,side).CENTER;defender.card_id='S0-THF-H002';defender.hp=20;defender.statuses=[];s.playerHand=[];s.aiHand=[];sideHand(s,side).push('S0-THF-012');deck=deckForSide(s,side);deck.splice(0,deck.length,'S0-WAR-001','S0-WAR-002');manaPoolCardsForSide(s,side).splice(0);drawManaCards(s,side,5,'QA payment');syncManaCountForSide(s,side);
-        openMultiTargetResponseWindow(s,{card_id:'S0-THF-011',source_side:opp,source_lane:'CENTER',target_side:side},{},['CENTER','RIGHT'],0,0);
-        var choice=(s.responseWindow.options||[]).find(function(o){return o.card_id==='S0-THF-012';});
-        assert(side+' Elusive Escape offered in Area Response',!!choice);
-        if(choice){resolveResponseWindow(choice);if(s.pending&&s.pending.type==='response_payment_choice')commitResponsePaymentChoice();}
-        assert(side+' Elusive waits through Area targets',s.responseWindow?sideHand(s,side).length===0:sideHand(s,side).length===1);
-        if(s.responseWindow&&s.responseWindow.target_lane==='RIGHT')resolveResponseWindow(null);
-        assert(side+' Elusive successful Dodge draws after full Area',sideHand(s,side).length===1&&sideHand(s,side).includes('S0-WAR-001')&&defender.hp===20&&!hasStatus(defender,'Poison'));
+        // Both Defense cards remain DODGE; only Dodge Instinct draws, on each
+        // successful Attack response, and Area draw is deferred to the full
+        // Attack's Secondary Effects rather than the first protected target.
+        ['S0-THF-012','S0-THF-027'].forEach(function(defId){
+          var draws=defId==='S0-THF-027',defName=cardName(card(defId)),heroId=draws?'S0-ARC-H008':'S0-THF-H002';
+          ['single','area'].forEach(function(scope){
+            s=fresh();s.turn=opp;s.aiDifficulty='intermediate';var attacker=sideHeroes(s,opp).CENTER;attacker.card_id=scope==='area'?'S0-THF-H003':'S0-WAR-H001';var defender=sideHeroes(s,side).CENTER;defender.card_id=heroId;defender.hp=20;defender.statuses=[];s.playerHand=[];s.aiHand=[];sideHand(s,side).push(defId);deck=deckForSide(s,side);deck.splice(0,deck.length,'S0-WAR-001','S0-WAR-002');manaPoolCardsForSide(s,side).splice(0);drawManaCards(s,side,5,'QA payment');syncManaCountForSide(s,side);
+            var action={card_id:scope==='area'?'S0-THF-011':'S0-WAR-001',source_side:opp,source_lane:'CENTER',target_side:side,target_lane:'CENTER'};
+            if(scope==='area')openMultiTargetResponseWindow(s,action,{},['CENTER','RIGHT'],0,0);
+            else openAttackResponseWindow(s,action,{damage:30,persistent:false,attachmentSlot:-1});
+            var choice=(s.responseWindow.options||[]).find(function(o){return o.card_id===defId;});
+            assert(side+' '+defName+' offered in '+scope+' Response',!!choice&&choice.response_kind==='dodge');
+            if(choice){resolveResponseWindow(choice);if(s.pending&&s.pending.type==='response_payment_choice')commitResponsePaymentChoice();}
+            if(scope==='area'){
+              assert(side+' '+defName+' waits through Area targets',s.responseWindow?sideHand(s,side).length===0:sideHand(s,side).length===(draws?1:0));
+              if(s.responseWindow&&s.responseWindow.target_lane==='RIGHT')resolveResponseWindow(null);
+            }
+            assert(side+' '+defName+' successful '+scope+' Dodge: exact draw and HP preserved',sideHand(s,side).length===(draws?1:0)&&(!draws||sideHand(s,side).includes('S0-WAR-001'))&&deckForSide(s,side).length===(draws?1:2)&&defender.hp===20&&!hasStatus(defender,'Poison'));
+          });
+        });
 
       });
       return {ok:tests.every(function(t){return t.ok;}),tests:tests};
