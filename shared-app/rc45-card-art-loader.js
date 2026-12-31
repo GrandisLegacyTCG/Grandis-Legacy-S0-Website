@@ -20,7 +20,7 @@
     const m=pattern.exec(v);const id=m?.[1]?.toUpperCase();return id&&thumbs[id]?id:null;
   }
   function first(value){const id=idOf(value);return id?thumbs[id]:String(value||'');}
-  function url(id){return 'card-art/'+id+'.webp?v=gl-vs-ai-s0-v23-20261231'+(/^S0-CLE-H00[89]$/.test(id)?'-barddraw1':'');}
+  function url(id){return 'card-art/'+id+'.webp?v=gl-vs-ai-s0-v23-20261231'+(/^S0-CLE-H00[89]$/.test(id)?'-barddraw1':/^(?:S0-MAG-02[023]|S0-THF-H00[89])$/.test(id)?'-lucien0101':'');}
   function original(img){
     const raw=img?.getAttribute('src')||'', state=states.get(img);
     return state&&raw===state.display?url(state.id):(idOf(raw)?url(idOf(raw)):raw);

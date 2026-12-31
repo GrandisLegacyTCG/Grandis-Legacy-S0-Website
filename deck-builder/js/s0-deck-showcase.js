@@ -86,7 +86,13 @@
         if(!window.GL_PNG_ART)return script.onerror();
         const melody=document.createElement('script');
         melody.src=new URL('s0-png-art-melody.js?v=barddraw1',bundleURL.href).href;
-        melody.onload=()=>resolve(window.GL_PNG_ART);
+        melody.onload=()=>{
+          const lucien=document.createElement('script');
+          lucien.src=new URL('s0-png-art-lucien.js?v=lucien0101',bundleURL.href).href;
+          lucien.onload=()=>resolve(window.GL_PNG_ART);
+          lucien.onerror=()=>{pendingArt=null;lucien.remove();melody.remove();script.remove();reject(Error('Updated Lucien artwork could not load.'));};
+          document.head.appendChild(lucien);
+        };
         melody.onerror=()=>{pendingArt=null;melody.remove();script.remove();reject(Error('Updated Melody artwork could not load.'));};
         document.head.appendChild(melody);
       };
