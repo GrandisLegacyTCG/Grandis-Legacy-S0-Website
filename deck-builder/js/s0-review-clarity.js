@@ -16,11 +16,11 @@
   'REACTION':'May be used as a Response when its stated trigger occurs, in any Phase. Does not Exhaust the Hero; card requirements still apply.',
   'HEAL':'Restores HP as stated on the card.',
   'REVIVE':'Return the Legacy Card to the Legacy Deck. The Hero regains HP as stated on the Revive Card.',
-  'INVINCIBLE':'The Active Hero cannot take damage or receive new Status from an opponent. Existing Status remains active and its duration decreases normally. This prevents Poison damage from an opponent while INVINCIBLE lasts.',
+  'INVINCIBLE':"The Active Hero cannot take damage or receive new Status from an opponent. Existing Status remains active and its duration decreases normally. This prevents Poison damage from an opponent while INVINCIBLE lasts, but does not prevent Instantly Defeat.",
   'ALL OPPONENTS':'Affects all opposing active Heroes, ignoring normal Area of Attack.',
-  'REFLECT':'When an opposing Hero would deal damage to this Hero during the Battle Phase, deal the stated damage back to that Hero. Reflected damage cannot be reflected.',
-  'MANA BURN':"Your opponent chooses and discards X Mana Shards. Missing shards become Mana Debt, deducted from their Mana draw.",
-  'MANA STEAL':"Your opponent chooses and discards X Mana Shards, and you draw X Mana Cards. Missing shards become Mana Debt on the opponent’s side.",
+  'REFLECT':"When an opposing Hero would deal damage to this Hero during the Battle Phase, deal the stated damage back to that Hero. Reflected damage cannot be reflected.",
+  'MANA BURN':"Your opponent chooses and discards X Mana Shards. Any shortfall becomes Mana Debt (up to their Mana Regen), deducted from their next Mana draw.",
+  'MANA STEAL':"Your opponent chooses and discards X Mana Shards, and you draw X Mana Cards, subject to availability. Any shortfall becomes Mana Debt on the opponent’s side (up to their Mana Regen), deducted from their next Mana draw.",
   'MANA COST +1':'Increase this card’s Mana Cost by 1.',
   'MANA COST +2':'Increase this card’s Mana Cost by 2.',
   'DRAW PHASE':'Use during your Draw Phase.',
@@ -59,9 +59,9 @@ function applyItemPrintedMetric(card,rootNode){
  const STATUSES=Object.freeze({
   'Bleed':'Prevents the affected Hero from receiving Healing. Does not deal damage.',
   'Burn':'Increases damage taken by the affected Hero by 10 when hit by an Attack or when taking damage from a Card or Ability.',
-  'Freeze':'Prevents the affected Hero from using DODGE or swapping positions. Passive effects remain active while Stunned.',
+  'Freeze':"Prevents the affected Hero from using DODGE or swapping positions.",
   'Poison':"Deals 10 damage to the affected Hero during that Hero's owner's End Phase.",
-  'Stun':'Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits or Class Abilities, using BLOCK or DODGE, or swapping positions. Passive effects remain active while Stunned.'
+  'Stun':"Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits or Class Abilities, using BLOCK or DODGE, or swapping positions. Passive effects remain active while Stunned."
  });
  const STATUS_COLORS=Object.freeze({Bleed:'#e46b6b',Burn:'#f6a24b',Freeze:'#79d7f6',Poison:'#a5d65a',Stun:'#f2d72e'});
  const STATUS_NAME_PATTERN=/\b(Bleed|Burn|Freeze|Poison|Stun)\b/g;
@@ -81,6 +81,7 @@ function applyItemPrintedMetric(card,rootNode){
   for(const textNode of nodes){
    const fragment=document.createDocumentFragment();const value=textNode.nodeValue;
    let last=0;for(const m of value.matchAll(/\b(Bleed|Burn|Freeze|Poison|Stun)\b/gi)){
+    if(m[0].toLowerCase()==='burn'&&/\bMANA\s+$/i.test(value.slice(0,m.index)))continue;
     if(m.index>last)fragment.append(document.createTextNode(value.slice(last,m.index)));
     const status=Object.keys(STATUSES).find(k=>k.toLowerCase()===m[0].toLowerCase());
     const n=node('strong','review-status-highlight',m[0]);n.style.color=STATUS_COLORS[status];fragment.append(n);last=m.index+m[0].length;
@@ -200,7 +201,7 @@ function applyItemPrintedMetric(card,rootNode){
  }
  function enhanceHero(card,rootNode){
   if(card?.family!=='Hero'||!rootNode)return;
-  const allKeywords=new Set();
+  const allKeywords=new Set(),allStatuses=new Set();
   // Some older unchanged Hero records still store "Range Attack" for a RANGE
   // badge; latest R3.9 Archer Hero transcriptions already store RANGE.
   // This is a display-only fallback for untouched historical card records.
@@ -209,9 +210,11 @@ function applyItemPrintedMetric(card,rootNode){
     p.textContent=p.textContent.replace(/\bRange Attack\b/g,'RANGE');
    }
    for(const keyword of tags(p.textContent||''))allKeywords.add(keyword);
-   inlineKeywords(p);
+   for(const status of statusTags(p.textContent||''))allStatuses.add(status);
+   inlineKeywords(p);emphasizeStatus(p);
   }
   if(allKeywords.size)rootNode.append(renderExplanation([...allKeywords]));
+  if(allStatuses.size)rootNode.append(renderStatuses([...allStatuses]));
  }
  function syncPrintedFooterRules(card,rootNode){
   const rule=PRINTED_FOOTER_RULES[card?.id];

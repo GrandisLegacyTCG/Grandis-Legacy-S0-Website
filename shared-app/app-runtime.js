@@ -3289,7 +3289,7 @@ function renderCenterChoiceStage(s){
   }else if(mode==='draw-replacement'){
     // The displayed card is not a choice target. Only the two decision buttons are interactive.
     makeBtn('KEEP CARD','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('commitDrawReplacementChoice',[false])});
-    makeBtn('SHUFFLE & REDRAW','gl-center-choice-primary',false,async()=>{
+    makeBtn('RETURN & REDRAW','gl-center-choice-primary',false,async()=>{
       if(centerChoiceBusy)return;
       const current=cardsHost.querySelector('.gl-center-choice-card');
       centerChoiceBusy=true;centerChoiceStage.classList.add('is-busy');
