@@ -160,3 +160,19 @@ table{table-layout:fixed}table.columns-2 th,table.columns-2 td{width:50%}th,td{t
 .mana-cost-card{grid-column:1/-1}
 .mana-cost-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .mana-cost-badges .keyword-badge{max-width:100%;flex:0 1 auto}
+
+/* Player PDF AoA: exact panels stacked on narrow screens. */
+.aoa-mobile{display:none}
+@media(max-width:600px){
+ .rule-illustration .aoa-wide{display:none}
+ .rule-illustration .aoa-mobile{display:grid;gap:12px;max-width:420px;margin-inline:auto}
+ .rule-illustration .aoa-mobile img{display:block;width:100%;height:auto}
+}
+
+/* Player Rulebook: three Rank I examples, responsive at card proportions. */
+.setup-position-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,3vw,30px);max-width:620px;margin:28px auto}
+.setup-position-grid figure{margin:0;text-align:center}
+.setup-position-grid img{display:block;width:100%;height:auto;border-radius:8px}
+.setup-position-grid figcaption{font-weight:700;color:var(--gold,#efd183);font-size:clamp(10px,2.5vw,15px);margin-top:8px}
+.legacy-anchor{display:block;scroll-margin-top:140px}
+.player-status-icon{vertical-align:middle;margin-right:6px}

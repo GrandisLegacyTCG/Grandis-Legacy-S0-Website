@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   const thumbMap = root.GL_S0_CARD_THUMBNAILS || {};
-  const CARD_SRC = /(?:^|\/)card-art\/(S0-[A-Z0-9-]+)\.webp(?:[?#]|$)/i;
+  const CARD_SRC = /(?:^|\/)(?:card-art|assets\/season0\/cards)\/(S0-[A-Z0-9-]+)\.webp(?:[?#]|$)/i;
   const MAX_CONCURRENT = 4; // Bound image decode/network work while navigating.
   const MAX_ATTEMPTS = 3;
   const RETRY_MS = [300, 1200];

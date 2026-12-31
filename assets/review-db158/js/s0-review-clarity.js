@@ -22,7 +22,14 @@ if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function
   'MANA BURN':"Your opponent discards X Mana Shards. Any shortfall becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
   'MANA STEAL':"Your opponent discards X Mana Shards and you gain X Mana Shards from your Mana Deck, subject to availability. Any shortfall on the opponent's side becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
   'MANA COST +1':'Increase this card’s Mana Cost by 1.',
-  'MANA COST +2':'Increase this card’s Mana Cost by 2.'
+  'MANA COST +2':'Increase this card’s Mana Cost by 2.',
+  'DRAW PHASE':'Use during your Draw Phase.',
+  'DEPLOY PHASE':'Use during your Deploy Phase.',
+  'BATTLE PHASE':'Use during your Battle Phase.',
+  'PASSIVE':'Applies automatically.',
+  'RACIAL COIN ×1':'Spend 1 Racial Coin.',
+  'MANA SHARD ×1':'Spend 1 Mana Shard.',
+  'DURATION +1':'Extend the specified Status by 1 turn.'
  });
  // These 18 RULES bands are present on the printed Main Deck artwork,
  // separate from card effects and from the Legacy artwork RULES already in data-s0.
@@ -108,7 +115,7 @@ function applyItemPrintedMetric(card,rootNode){
  function keywordImg(k){
   const name=k.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   const img=node('img','review-keyword-image');
-  img.src=(root.GL_DECK_BUILDER_BASE||'')+'assets/keywords-review/'+name+'.png';
+  img.src=(root.GL_DECK_BUILDER_BASE||'')+'assets/keywords-review/'+name+'.svg';
   img.alt=k;img.title=k;img.loading='lazy';
   return img;
  }

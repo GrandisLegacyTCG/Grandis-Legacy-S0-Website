@@ -1,5 +1,5 @@
 /* Grandis Legacy Season 0 — Card Review: keyword/status explanations from
-   Player Rulebook v4.0 EN, pp. 10, 16–17.
+   Development Rulebook S0 v2.3 EN, pp. 10, 16–17.
    Printed card RULES footer descriptions remain sourced from approved artwork.
    MANA COST +1/+2 are the printed values of the MANA COST +X keyword.
    Display only; no changes to deck legality, card effects, gameplay or OSA. */
@@ -18,11 +18,18 @@
   'REVIVE':'Return the Legacy Card to the Legacy Deck. The Hero regains HP as stated on the Revive Card.',
   'INVINCIBLE':'The Active Hero cannot take damage or receive new Status from an opponent. Existing Status remains active and its duration decreases normally. This prevents Poison damage from an opponent while INVINCIBLE lasts.',
   'ALL OPPONENTS':'Affects all opposing active Heroes, ignoring normal Area of Attack.',
-  'REFLECT':'When this Hero is hit by an Attack, deal damage to the attacker as stated on the card.',
-  'MANA BURN':"Your opponent discards X Mana Shards. Any shortfall becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
-  'MANA STEAL':"Your opponent discards X Mana Shards and you gain X Mana Shards from your Mana Deck, subject to availability. Any shortfall on the opponent's side becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
+  'REFLECT':'When an opposing Hero would deal damage to this Hero during the Battle Phase, deal the stated damage back to that Hero. Reflected damage cannot be reflected.',
+  'MANA BURN':"Your opponent chooses and discards X Mana Shards. Missing shards become Mana Debt, deducted from their Mana draw.",
+  'MANA STEAL':"Your opponent chooses and discards X Mana Shards, and you draw X Mana Cards. Missing shards become Mana Debt on the opponent’s side.",
   'MANA COST +1':'Increase this card’s Mana Cost by 1.',
-  'MANA COST +2':'Increase this card’s Mana Cost by 2.'
+  'MANA COST +2':'Increase this card’s Mana Cost by 2.',
+  'DRAW PHASE':'Use during your Draw Phase.',
+  'DEPLOY PHASE':'Use during your Deploy Phase.',
+  'BATTLE PHASE':'Use during your Battle Phase.',
+  'PASSIVE':'Applies automatically.',
+  'RACIAL COIN ×1':'Spend 1 Racial Coin.',
+  'MANA SHARD ×1':'Spend 1 Mana Shard.',
+  'DURATION +1':'Extend the specified Status by 1 turn.'
  });
  // These 18 RULES bands are present on the printed Main Deck artwork,
  // separate from card effects and from the Legacy artwork RULES already in data-s0.
@@ -48,13 +55,13 @@ function applyItemPrintedMetric(card,rootNode){
  effectCell.classList.remove('full-span');
 }
  const KEYS=Object.keys(EXPLANATIONS);
- // Player Rulebook v4.0 EN, p.17: Status-effect perspective; display only, no mechanics changes.
+ // Development Rulebook S0 v2.3 EN, p.17: Status-effect perspective; display only, no mechanics changes.
  const STATUSES=Object.freeze({
   'Bleed':'Prevents the affected Hero from receiving Healing. Does not deal damage.',
   'Burn':'Increases damage taken by the affected Hero by 10 when hit by an Attack or when taking damage from a Card or Ability.',
-  'Freeze':'Prevents the affected Hero from using DODGE or swapping positions.',
+  'Freeze':'Prevents the affected Hero from using DODGE or swapping positions. Passive effects remain active while Stunned.',
   'Poison':"Deals 10 damage to the affected Hero during that Hero's owner's End Phase.",
-  'Stun':'Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits or Class Abilities, using BLOCK or DODGE, or swapping positions.'
+  'Stun':'Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits or Class Abilities, using BLOCK or DODGE, or swapping positions. Passive effects remain active while Stunned.'
  });
  const STATUS_COLORS=Object.freeze({Bleed:'#e46b6b',Burn:'#f6a24b',Freeze:'#79d7f6',Poison:'#a5d65a',Stun:'#f2d72e'});
  const STATUS_NAME_PATTERN=/\b(Bleed|Burn|Freeze|Poison|Stun)\b/g;
@@ -104,7 +111,7 @@ function applyItemPrintedMetric(card,rootNode){
  function keywordImg(k){
   const name=k.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   const img=node('img','review-keyword-image');
-  img.src='/assets/keywords-review/'+name+'.png';
+  img.src='/assets/keywords-review/'+name+'.svg';
   img.alt=k;img.title=k;img.loading='lazy';
   return img;
  }
@@ -228,7 +235,7 @@ function applyItemPrintedMetric(card,rootNode){
   return box;
  }
  function enhance(card,rootNode){
-  if(!card||!rootNode||card.family==='Hero'||card.family==='LegacyModeDefinition')return;
+  if(!card||!rootNode||card.family==='Hero'||card.family==='LegacyModeDefinition'||card.family==='Mana')return;
   applyItemPrintedMetric(card,rootNode);
   const rows=Array.isArray(card.rows)&&card.rows.length?card.rows:[{effect_text:card.text||''}];
   const originalChunks=[...rootNode.children];

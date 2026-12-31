@@ -55,7 +55,7 @@ function toast(message,kind='info',durationMs=500){
   clearTimeout(toast.timer);
   toast.timer=setTimeout(()=>el.classList.remove('show'),durationMs);
 }
-function cardById(id){return state.byId.get(id)||state.legacyById.get(id)}
+function cardById(id){return state.byId.get(id)||state.legacyById.get(id)||window.GL_DECK_BUILDER_DATA?.manaCards?.find(c=>c.id===id)}
 function idSort(a,b){return String(a?.id||'').localeCompare(String(b?.id||''),undefined,{numeric:true})}
 // Match Style 2 Deck View order: Skills first, then Events, then Items.
 const MAIN_DECK_FAMILY_ORDER={Skill:0,Event:1,Item:2};
@@ -708,7 +708,7 @@ function effectMetric(card,row={}){
   if(!/^[+\-]?\d+$/.test(number))return null;
   const value=String(Math.abs(Number(number)));
   const kind=String(card.classification||'');
-  const source=[row.effect_text,row.text,card.text].filter(Boolean).join(' ');
+  const source=[row.effect_text,row.text,card.text,card.printedConditionText].filter(Boolean).join(' ');
   let label='';
   if(/^(?:Physical Attack|Magical Attack|Area Attack|Casting Attack)$/i.test(kind)){
    if(/^Physical Attack$/i.test(kind))label='PHYSICAL DAMAGE';
@@ -805,6 +805,10 @@ function heroReviewHtml(card){
   $('reviewRows').innerHTML=detailBlocks.join('');
 }
 function standardReviewHtml(card){
+ if(card.family==='Mana'){
+ $('reviewStats').innerHTML=`<div class="review-summary"><div class="review-summary-item"><span>CARD TYPE</span><strong>MANA</strong></div><div class="review-summary-item"><span>SUBTYPE</span><strong>${esc(card.classification)}</strong></div></div>`;
+ $('reviewRows').innerHTML=(card.text?`<div class="review-generic-row"><span>MANA EFFECT</span><p>${esc(card.text)}</p></div>`:'')+(card.rules?`<div class="review-generic-row"><span>RULES</span><p>${esc(card.rules)}</p></div>`:'');return;
+ }
   // Presentation-only metadata; preserve printed card type/subtype and all gameplay data.
   const stats=[];
   if(card.family==='Skill')stats.push(
@@ -875,7 +879,7 @@ function updateExportButton(){const valid=validationIssues().length===0&&countDe
 
 function askConfirm(options){return window.GL_S0_MODAL.askConfirm(options,esc)}
 
-function blankDeck(){
+function blankDeck(){state.manaOverride=null;state.manaHeroKey=null;
   state.deck={};state.slots=[emptySlot(),emptySlot(),emptySlot()];state.rankView=1;$('deckName').value='New Deck';syncPoolGate();setLibraryTab('heroes');renderAll();
 }
 function normalizeImportedDeck(data,origin='file'){
@@ -883,7 +887,7 @@ function normalizeImportedDeck(data,origin='file'){
   if(result.needsVersion)throw Error('Select a source version before importing.');
   return result;
 }
-function applyDeck(normalized){
+function applyDeck(normalized){state.manaOverride=normalized.mana||null;state.manaHeroKey=normalized.slots.map(x=>x.progressionId).filter(Boolean).sort().join("|");
   const previousComplete=hasSelectedHeroes();state.deck={...normalized.deck};state.slots=clone(normalized.slots);while(state.slots.length<3)state.slots.push(emptySlot());$('deckName').value=normalized.name||'New Deck';state.rankView=1;syncPoolGate();setLibraryTab('heroes');renderAll();
 }
 function starterCover(starter,index){
@@ -910,6 +914,7 @@ async function openNewDeckFlow(){
 }
 async function importDeckFile(file){
   try{
+    if(!file||file.size>1024*1024)throw Error('Deck JSON exceeds the 1 MB limit.');
     const original=JSON.parse(await file.text());let draft;
     const converter=window.GL_S1_TO_S0_IMPORT;
     if(converter?.isSeason1(original)){
@@ -1007,7 +1012,7 @@ function s0Draft(){
    return p?{hero_rank_ids:p.cardIds.slice(),legacy_card_id:slot.legacyId||''}:null;
  }).filter(Boolean);
  let shard_deck;
- try{shard_deck=window.GL_S0_LEGALITY.deriveShardDeck(main_deck,window.GL_S0_CATALOG,legacy_packages)}
+ try{const key=state.slots.map(x=>x.progressionId).filter(Boolean).sort().join("|");if(state.manaHeroKey!==key){state.manaOverride=null;state.manaHeroKey=key;}shard_deck=state.manaOverride?clone(state.manaOverride):window.GL_S0_LEGALITY.deriveShardDeck(main_deck,window.GL_S0_CATALOG,legacy_packages)}
  catch(e){shard_deck=[{kind:'MANA',quantity:12}];}
  return {main_deck,legacy_packages,shard_deck};
 }
@@ -1017,13 +1022,14 @@ function s0Validation(){
  return v;
 }
 function s0Export(style){
- const deck={...s0Draft(),racial_tokens:3,
+ const deck={...s0Draft(),racial_coins:3,racial_tokens:3,
+  racial_coin_races:POSITIONS.map((_,i)=>state.progressionById.get(state.slots[i]?.progressionId)?.race||null),
   racial_token_races:POSITIONS.map((_,i)=>state.progressionById.get(state.slots[i]?.progressionId)?.race||null)},validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'S0-Card-Artwork-v2.2-PlayerRulebook-v4.0',rulebook:'v4.0',season:'S0',builder_version:'2.2',format:'3v3',style,
+  source_authority:'S0-Card-Artwork-v2.3-DevelopmentRulebook-v2.3',rulebook:'v2.3',season:'S0',builder_version:'2.3',format:'3v3',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
-  racial_tokens:deck.racial_tokens,racial_token_races:deck.racial_token_races,
+  racial_coins:deck.racial_coins,racial_coin_races:deck.racial_coin_races,racial_tokens:deck.racial_tokens,racial_token_races:deck.racial_token_races,
   main_deck:deck.main_deck,shard_deck:deck.shard_deck,
   legacy_packages:deck.legacy_packages,
   legacy_deck_package_slots:state.slots.map(slot=>({progression:slot.progressionId,legacy:slot.legacyId})),

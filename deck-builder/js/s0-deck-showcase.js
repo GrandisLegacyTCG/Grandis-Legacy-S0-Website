@@ -15,7 +15,7 @@
       const id=MANA_IDS[color];
       return {id,name:color==='Regular'?'Regular Mana Shard':`${color} Mana Shard`,
         short:color==='Regular'?'REGULAR MANA':`${entry.class_name.toUpperCase()} · SPECIAL`,
-        quantity:positive(entry.quantity),image:`/card-art/${id}.webp?v=s0-v22-20261226`,color};
+        quantity:positive(entry.quantity),thumb:window.GL_S0_CARD_THUMBNAILS?.[id],image:`/card-art/${id}.webp?v=s0-v23-20261231`,color};
     }).filter(Boolean);
   }
   function stack(card,qty,opts={}){
@@ -57,7 +57,7 @@
       const last=`<div class="gls-hero-card">${pkg.legacy?stack(pkg.legacy,1):'<div class="gls-placeholder">No Legacy</div>'}<span class="gls-hero-rank">LEGACY</span></div>`;
       return `<div class="gls-package"><div class="gls-package-header"><strong title="${escapeHtml(pkg.name)}">${escapeHtml(pkg.name)}</strong><small>${escapeHtml(pkg.baseClass)}</small></div><div class="gls-progression">${heroCards}${last}</div></div>`;
     }).join('');
-    const manaHtml=m.mana.map(card=>`<div class="gls-mana-item">${stack(card,card.quantity,{quantity:true,clickable:false})}<div class="gls-mana-name" title="${escapeHtml(card.name)}">${escapeHtml(card.name)}</div><div class="gls-mana-kind">${escapeHtml(card.short)}</div></div>`).join('')||'<div class="gls-empty-msg">No Mana cards</div>';
+    const manaHtml=m.mana.map(card=>`<div class="gls-mana-item">${stack(card,card.quantity,{quantity:true})}<div class="gls-mana-name" title="${escapeHtml(card.name)}">${escapeHtml(card.name)}</div><div class="gls-mana-kind">${escapeHtml(card.short)}</div></div>`).join('')||'<div class="gls-empty-msg">No Mana cards</div>';
     const mainHtml=m.main.map(card=>`<div class="gls-main-item">${stack(card,card.quantity,{quantity:true})}</div>`).join('')||'<div class="gls-empty-msg">No Main Deck cards yet.</div>';
     const statusClass=m.valid?'':m.complete?'invalid':'incomplete';
     root.innerHTML=`<div class="gls-header">
@@ -76,7 +76,7 @@
   /* Fixed-resolution PNG drawing uses the exact same deck model as the preview.
      It never captures the visible viewport or scrollbars, and includes all cards. */
   // Local files have opaque origins in Firefox. Decode embedded copies only for offline export.
-  const bundleURL=new URL('s0-png-art.js?v=2.2-token-20261226-dual',document.currentScript.src);
+  const bundleURL=new URL('s0-png-art.js?v=s0-v23-20261231',document.currentScript.src);
   let pendingArt;
   function offlineArt(){
     if(!pendingArt)pendingArt=new Promise((resolve,reject)=>{
@@ -115,7 +115,7 @@
     const art=new Map();let next=0;
     async function worker(){while(next<unique.length){const e=unique[next++];
       const key=new URL(e.image,document.baseURI).pathname.split('/').pop();
-      const src=embedded?embedded[key==='logo-transparent.webp'?'grandis-legacy-logo.webp':key]:e.image;
+      const src=embedded?embedded[key]:e.image;
       if(!src)throw Error('Missing export artwork: '+key);
       art.set(e.image,await loadImage(src,e.thumb));
     }}
@@ -167,7 +167,7 @@
     txt(ctx,'DECK VIEW',198,30,10,'#e5be73','900');fitLabel(ctx,m.name||'New Deck',198,60,760,27,'#fff');
     txt(ctx,'Legacy Deck  ·  Mana Deck  ·  Main Deck',198,78,11,'#aeb4c3','600');
     // Starting resources are separate from the deck's card count.
-    txt(ctx,'RACIAL TOKENS',1045,32,11,'#e5be73','900');
+    txt(ctx,'RACIAL COINS',1045,32,11,'#e5be73','900');
     for(let i=0;i<3;i++)ctx.drawImage(art.get(m.tokenImage),1044+i*46,38,42,42);
     rounded(ctx,1260,31,132,31,16,m.valid?'#173421':m.complete?'#401e23':'#3b301b',m.valid?'#397451':m.complete?'#b3665b':'#9a7a3b');
     txt(ctx,m.status,1272,51,12,m.valid?'#9deab3':m.complete?'#ffb2a4':'#efd28a','800',113);

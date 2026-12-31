@@ -1,6 +1,6 @@
 /* Grandis Legacy Website-only VS AI asset URL adapter.
    Standalone engine is shared at Website root; game state and rules untouched.
-   Artwork query follows the current v2.2 card-front revision. */
+   Artwork query follows the current v2.3 card-front revision. */
 (()=>{
   'use strict';
   const bridge=window.GL_GAME_ENGINE;
@@ -8,7 +8,7 @@
   const root=new URL('../',window.location.href);
   const nestedPath=new URL('vs-ai/',root).pathname;
   const cardPath=new URL('card-art/',root).pathname;
-  const artworkRevision='gl-s0-v22-20261227';
+  const artworkRevision='gl-s0-v23-20261231';
   const fix=value=>{
     if(typeof value!=='string'||!value)return value;
     let original;

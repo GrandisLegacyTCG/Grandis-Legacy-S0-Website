@@ -191,7 +191,7 @@
     max-height: none;
     border-radius: clamp(18px, 3vw, 36px);
     background: linear-gradient(90deg,#181a29 26%,#181a29ee 37%,#181a29aa 56%,#181a2915 100%),
-      url('../assets/site/web-s0/battle.webp') right center / auto 100% no-repeat;
+      url('../assets/site/web-s0/battle.webp?v=20261231-v23') right center / auto 100% no-repeat;
   }
   .play-copy {
     position: relative;

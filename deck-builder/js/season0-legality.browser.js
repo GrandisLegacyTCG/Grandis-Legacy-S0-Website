@@ -1,6 +1,6 @@
 /* Mirrors OSA season0-legality.cjs; deck-construction only. */
 'use strict';
-/* Player Rulebook v4.0 deck-construction validator for S0 draft decks.
+/* Player Development Rulebook v2.3 deck-construction validator for S0 draft decks.
    Separates explicitly codified deck rules from voluntary 'starter_safe' usability policy. */
 const build=()=>window.GL_S0_CATALOG;
 const classes={WAR:'Warrior',CLE:'Cleric',MAG:'Mage',THF:'Thief',ARC:'Archer'};
@@ -24,8 +24,8 @@ function validateDeck(deck,catalog=build(),options={}){
  if(!Array.isArray(packages))err('legacy_packages must be array');
  if(!Array.isArray(shards))err('shard_deck must be array');
  const qmap=new Map();let sum=0;
- for(const entry of Array.isArray(main)?main:[]){const id=getId(entry),qty=typeof entry==='string'?1:Number(entry?.quantity);
-  if(!id||!Number.isInteger(qty)||qty<=0){err('Main entry requires card_id and positive integer quantity');continue;}
+ for(const entry of Array.isArray(main)?main:[]){const id=getId(entry),qty=typeof entry==='string'?1:entry?.quantity;
+  if(!id||!Number.isSafeInteger(qty)||qty<=0){err('Main entry requires card_id and positive integer quantity');continue;}
   qmap.set(id,(qmap.get(id)||0)+qty);sum+=qty;
  }
  if(sum!==50)err(`Main Deck must have exactly 50 cards, got ${sum}`);
@@ -42,12 +42,12 @@ function validateDeck(deck,catalog=build(),options={}){
    if(owner)ultimateOwners.set(owner,(ultimateOwners.get(owner)||0)+qty);else err(`${id} has no Ultimate owner metadata`);
   }
  }
- // Rulebook v4.0 p.5: no more than one Ultimate per Hero or three Ultimates total.
+ // Development Rulebook v2.3 p.5: no more than one Ultimate per Hero or three Ultimates total.
  if(ultimateCount>3)err(`Main Deck may contain at most 3 Ultimate Cards, got ${ultimateCount}`);
  for(const [owner,qty] of ultimateOwners){
   if(qty>1)err(`Main Deck may contain at most 1 Ultimate for Hero ${owner}, got ${qty}`);
  }
- const goodPacks=[],usedHeroIds=new Set(),usedProgressions=new Set();
+ const goodPacks=[],usedHeroIds=new Set(),usedProgressions=new Set(),usedLegacyIds=new Set();
  const pk=Array.isArray(packages)?packages:[];
  if(pk.length!==3)err(`Legacy Deck requires exactly 3 Hero progression packages, got ${pk.length}`);
  for(let k=0;k<pk.length;k++){
@@ -61,6 +61,7 @@ function validateDeck(deck,catalog=build(),options={}){
   const line=heroes[0].progression_id,base=heroes[0].base_class;
   if(heroes.some(h=>h.progression_id!==line||h.base_class!==base))err(`Package ${k+1}: Hero ranks must be same progression/Base Class`);
   if(usedProgressions.has(line))err(`Duplicate progression package: ${line}`);usedProgressions.add(line);
+  if(usedLegacyIds.has(legacy))err(`Duplicate Legacy Card: ${legacy}`);usedLegacyIds.add(legacy);
   const lc=all.get(legacy);
   if(!lc||lc.family!=='Legacy')err(`Package ${k+1}: unknown Legacy ${legacy}`);
   else if(norm(lc.legacy_required_class)!==norm(base))err(`Package ${k+1}: Legacy ${legacy} requires ${lc.legacy_required_class}, selected Hero is ${base}`);
@@ -68,22 +69,24 @@ function validateDeck(deck,catalog=build(),options={}){
  }
  // Exactly 12 Legacy cards is implied by 3 well-formed 4-card packages; fail if not.
  if(goodPacks.length!==3)err(`Legacy Deck cannot form twelve valid cards from ${goodPacks.length} packages`);
- const shardMap=new Map();let shTotal=0,mana=0;
- for(const s of Array.isArray(shards)?shards:[]){const q=Number(s?.quantity);
-  if(!Number.isInteger(q)||q<1){err('Shard quantity must be positive integer');continue;}shTotal+=q;
+ const shardMap=new Map();let shTotal=0,mana=0,regularEntries=0;
+ for(const s of Array.isArray(shards)?shards:[]){const q=s?.quantity;
+  if(!Number.isSafeInteger(q)||q<1){err('Shard quantity must be positive integer');continue;}shTotal+=q;
   const kind=String(s.kind||'').toUpperCase();
-  if(kind==='MANA')mana+=q;
+  if(kind==='MANA'){mana+=q;regularEntries++;if(regularEntries>1)err('Duplicate Regular Mana entry');}
   else if(kind==='CLASS'){
    const cl=Object.values(classes).find(x=>norm(x)===norm(s.class_name));if(!cl){err(`Invalid Color Mana Shard Class ${s.class_name}`);continue;}
    shardMap.set(cl,(shardMap.get(cl)||0)+q);
   }else err(`Invalid Shard kind: ${kind}`);
  }
  if(shTotal!==12)err(`Mana Deck must have exactly 12 Mana Shards, got ${shTotal}`);
- // Rulebook v4.0, p.5: a Mana Deck can contain any color, at most
+ // Development Rulebook v2.3, p.5: a Mana Deck can contain any color, at most
  // one Shard of each color, with Regular Mana Shards filling the other slots.
  // Do not force colors from selected Ultimate Skills or selected Heroes here.
  // Hero-derived colors are the Deck Builder's automatic composition policy.
+ const allowedColors=new Set(heroColorClasses(pk,catalog));
  for(const [c,q] of shardMap){
+  if(!allowedColors.has(c))err(`${colorName(c)} Mana Shard is not a color of this deck`);
   if(q>1)err(`${colorName(c)} Mana Shard exceeds 1`);
  }
  if(mana!==12-[...shardMap.values()].reduce((sum,q)=>sum+q,0))

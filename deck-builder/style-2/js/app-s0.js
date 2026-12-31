@@ -3,7 +3,7 @@
 const POSITIONS=['LEFT','CENTER','RIGHT'];
 const MAIN_DECK_LEGAL_LIMIT=50;
 const MAIN_DECK_WORKSPACE_LIMIT=60; // Draft workspace only; Rulebook export remains exactly 50.
-const DECK_BUILDER_RELEASE='1.32.6-S0';
+const DECK_BUILDER_RELEASE='2.3-S0';
 function defaultFilterSet(family=''){return {search:'',family,className:'',skillType:'',attackStyle:'',keyword:'',effect:''}}
 function resetAllFilterSets(){
   // Explicit RESET clears all type-specific upper filters and global lower-row filters.
@@ -42,7 +42,7 @@ function heroFormationComplete(slots=state.slots){return selectedProgressions(sl
 function legacyUniqueComplete(slots=state.slots){const ids=slots.map(slot=>slot.legacyId).filter(Boolean);return ids.length===3&&new Set(ids).size===3}
 function legacyCardCount(slots=state.slots){return slots.reduce((sum,slot)=>sum+(slot.progressionId?3:0)+(slot.legacyId?1:0),0)}
 function legacyReady(slots=state.slots){return heroFormationComplete(slots)&&legacyUniqueComplete(slots)&&legacyCardCount(slots)===12}
-function cardById(id){return state.byId.get(id)||state.legacyById.get(id)}
+function cardById(id){return state.byId.get(id)||state.legacyById.get(id)||window.GL_DECK_BUILDER_DATA?.manaCards?.find(c=>c.id===id)}
 function isDeckDirty(){return countDeck()>0||state.slots.some(slot=>slot.progressionId||slot.legacyId)||$('deckName').value.trim()!=='New Deck'}
 function toast(message,kind='info',durationMs=500){
   const el=$('toast');if(!el)return;
@@ -395,7 +395,7 @@ function effectMetric(card,row={}){
   if(!/^[+\-]?\d+$/.test(number))return null;
   const value=String(Math.abs(Number(number)));
   const kind=String(card.classification||'');
-  const source=[row.effect_text,row.text,card.text].filter(Boolean).join(' ');
+  const source=[row.effect_text,row.text,card.text,card.printedConditionText].filter(Boolean).join(' ');
   let label='';
   if(/^(?:Physical Attack|Magical Attack|Area Attack|Casting Attack)$/i.test(kind)){
    if(/^Physical Attack$/i.test(kind))label='PHYSICAL DAMAGE';
@@ -489,6 +489,10 @@ function heroReviewHtml(card){
   $('reviewRows').innerHTML=detailBlocks.join('');
 }
 function standardReviewHtml(card){
+ if(card.family==='Mana'){
+ $('reviewStats').innerHTML=`<div class="review-summary"><div class="review-summary-item"><span>CARD TYPE</span><strong>MANA</strong></div><div class="review-summary-item"><span>SUBTYPE</span><strong>${esc(card.classification)}</strong></div></div>`;
+ $('reviewRows').innerHTML=(card.text?`<div class="review-generic-row"><span>MANA EFFECT</span><p>${esc(card.text)}</p></div>`:'')+(card.rules?`<div class="review-generic-row"><span>RULES</span><p>${esc(card.rules)}</p></div>`:'');return;
+ }
   // Presentation-only metadata; preserve printed card type/subtype and all gameplay data.
   const stats=[];
   if(card.family==='Skill')stats.push(
@@ -565,13 +569,13 @@ function oldValidationIssues(){
 }
 function askConfirm(options){return window.GL_S0_MODAL.askConfirm(options,esc)}
 
-function blankDeck(){state.deck={};state.slots=[emptySlot(),emptySlot(),emptySlot()];state.rankView=1;$('deckName').value='New Deck';setTab('legacy');renderLegacy();renderMain()}
+function blankDeck(){state.manaOverride=null;state.manaHeroKey=null;state.deck={};state.slots=[emptySlot(),emptySlot(),emptySlot()];state.rankView=1;$('deckName').value='New Deck';setTab('legacy');renderLegacy();renderMain()}
 function normalizeImportedDeck(data,origin='file'){
   const result=window.GL_S0_IMPORT.prepare(data,state,origin);
   if(result.needsVersion)throw Error('Select a source version before importing.');
   return result;
 }
-function applyDeck(normalized){state.deck={...normalized.deck};state.slots=clone(normalized.slots);$('deckName').value=normalized.name||'New Deck';state.rankView=1;setTab('legacy');renderLegacy();renderMain()}
+function applyDeck(normalized){state.manaOverride=normalized.mana||null;state.manaHeroKey=normalized.slots.map(x=>x.progressionId).filter(Boolean).sort().join("|");state.deck={...normalized.deck};state.slots=clone(normalized.slots);$('deckName').value=normalized.name||'New Deck';state.rankView=1;setTab('legacy');renderLegacy();renderMain()}
 function starterCover(starter,index){const centerHero=starter.default_formation?.CENTER||starter.default_formation?.center;const slots=starter.legacy_deck_package_slots||starter.side_deck_package_slots||[];const middle=slots[1]?.progression;const progressionId=centerHero||middle||slots[0]?.progression;return state.progressionById.get(progressionId)?.coverImage||state.legacyById.get(progressionId)?.image||''}
 function renderStarterDialog(){
   const root=$('starterList');
@@ -583,6 +587,7 @@ async function openStarter(){if(isDeckDirty()){const ok=await askConfirm({eyebro
 async function clearDeck(){if(!isDeckDirty()){blankDeck();return}const ok=await askConfirm({eyebrow:'CLEAR DECK',title:'Clear the current deck?',message:'This removes every selected Hero, Legacy, and Main Deck card.',okLabel:'CLEAR DECK',danger:true});if(ok){blankDeck();toast('Deck cleared','success')}}
 async function importDeckFile(file){
   try{
+    if(!file||file.size>1024*1024)throw Error('Deck JSON exceeds the 1 MB limit.');
     const original=JSON.parse(await file.text());let draft;
     const converter=window.GL_S1_TO_S0_IMPORT;
     if(converter?.isSeason1(original)){
@@ -681,7 +686,7 @@ function s0Draft(){
    return p?{hero_rank_ids:p.cardIds.slice(),legacy_card_id:slot.legacyId||''}:null;
  }).filter(Boolean);
  let shard_deck;
- try{shard_deck=window.GL_S0_LEGALITY.deriveShardDeck(main_deck,window.GL_S0_CATALOG,legacy_packages)}
+ try{const key=state.slots.map(x=>x.progressionId).filter(Boolean).sort().join("|");if(state.manaHeroKey!==key){state.manaOverride=null;state.manaHeroKey=key;}shard_deck=state.manaOverride?clone(state.manaOverride):window.GL_S0_LEGALITY.deriveShardDeck(main_deck,window.GL_S0_CATALOG,legacy_packages)}
  catch(e){shard_deck=[{kind:'MANA',quantity:12}];}
  return {main_deck,legacy_packages,shard_deck};
 }
@@ -691,13 +696,14 @@ function s0Validation(){
  return v;
 }
 function s0Export(style){
- const deck={...s0Draft(),racial_tokens:3,
+ const deck={...s0Draft(),racial_coins:3,racial_tokens:3,
+  racial_coin_races:POSITIONS.map((_,i)=>state.progressionById.get(state.slots[i]?.progressionId)?.race||null),
   racial_token_races:POSITIONS.map((_,i)=>state.progressionById.get(state.slots[i]?.progressionId)?.race||null)},validation=s0Validation(),name=$('deckName').value.trim()||'New Deck';
  return {schema:'GL-SEASON0-DECK-DRAFT-1',schema_version:'GL-SEASON0-DECK-DRAFT-1',
-  source_authority:'S0-Card-Artwork-v2.2-PlayerRulebook-v4.0',rulebook:'v4.0',season:'S0',builder_version:'2.2',format:'3v3',style,
+  source_authority:'S0-Card-Artwork-v2.3-DevelopmentRulebook-v2.3',rulebook:'v2.3',season:'S0',builder_version:'2.3',format:'3v3',style,
   exported_at:new Date().toISOString(),name,deck_name:name,
   deck,validation,is_valid:validation.ok,validation_issues:validation.errors,validation_warnings:validation.warnings,
-  racial_tokens:deck.racial_tokens,racial_token_races:deck.racial_token_races,
+  racial_coins:deck.racial_coins,racial_coin_races:deck.racial_coin_races,racial_tokens:deck.racial_tokens,racial_token_races:deck.racial_token_races,
   main_deck:deck.main_deck,shard_deck:deck.shard_deck,
   legacy_packages:deck.legacy_packages,
   legacy_deck_package_slots:state.slots.map(slot=>({progression:slot.progressionId,legacy:slot.legacyId})),

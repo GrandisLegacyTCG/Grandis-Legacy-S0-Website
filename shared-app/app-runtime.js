@@ -100,7 +100,7 @@ const counterBanner=document.createElement('div');counterBanner.className='gl-co
 const counterChainBanner=document.createElement('div');counterChainBanner.className='gl-counter-chain-banner';counterChainBanner.setAttribute('role','status');counterChainBanner.setAttribute('aria-live','polite');counterChainBanner.setAttribute('aria-atomic','true');document.body.appendChild(counterChainBanner);
 const shownCompletedCounterChains=new Set();let currentCounterChainId='',counterChainRenderedSig='',counterChainHoldTimer=null;
 const seenCounterMessages=new Set(),seenRacialMessages=new Set(),seenManaLossMessages=new Set(),seenDiscardMessages=new Set(),presentationNoticeQueue=[];let counterBannerTimer=null,presentationNoticeActive=false,currentPresentationNotice=null;
-const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
+const lobbyOverlay=document.createElement('div');lobbyOverlay.className='gl-lobby-overlay';lobbyOverlay.innerHTML='<section class="gl-lobby-panel" role="dialog" aria-modal="true" aria-labelledby="glLobbyTitle"><header class="gl-lobby-head"><img class="gl-lobby-logo" src="engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"><h1 id="glLobbyTitle">VS AI LOBBY</h1>'+(window.GL_SITE_CONTEXT==='website'||document.querySelector('base[href="../"]')?'':'<nav class="gl-lobby-global-nav" aria-label="Other games"><button type="button" id="glLobbyGlobalToggle" class="gl-lobby-global-toggle" aria-expanded="false" aria-controls="glLobbyGlobalMenu" aria-label="Open navigation menu">&#9776;</button><div id="glLobbyGlobalMenu" class="gl-lobby-global-menu" hidden><a href="https://grandislegacytcg.web.id/deck-builder/">Go to Deck Builder</a><a href="https://grandislegacytcg.web.id/pvp/">Go to PvP</a></div></nav>')+'</header><div class="gl-lobby-error" id="glLobbyError"></div><div class="gl-lobby-decks" id="glLobbyDecks"></div><footer class="gl-lobby-foot"><div class="gl-lobby-difficulties" role="group" aria-label="Opponent level"><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="beginner">Beginner</button><button type="button" class="gl-lobby-difficulty" data-gl-ai-diff="intermediate">Intermediate</button></div><button type="button" class="gl-lobby-start" id="glLobbyStart">Start Match</button></footer></section>';document.body.appendChild(lobbyOverlay);
 const coinOverlay=document.createElement('div');coinOverlay.className='gl-coin-overlay';coinOverlay.innerHTML='<section class="gl-coin-card" role="dialog" aria-modal="true" aria-label="Coin flip"><div class="gl-coin-body"></div><div class="gl-coin-touch-tip"><strong>TIP:</strong> Tap a card to enlarge</div></section>';document.body.appendChild(coinOverlay);
 const progressionOverlay=document.createElement('div');progressionOverlay.className='gl-progression-overlay';progressionOverlay.innerHTML='<section class="gl-progression-card" role="dialog" aria-modal="true" aria-labelledby="glProgressionTitle"><header><div><span>HERO PROGRESSION</span><h2 id="glProgressionTitle">Hero Progression</h2></div><button type="button" class="gl-progression-close">Close</button></header><div class="gl-progression-row"></div><p>Select a Rank card to open Card Review.</p></section>';document.body.appendChild(progressionOverlay);
 const resultOverlay=document.createElement('div');resultOverlay.className='gl-result-overlay';resultOverlay.innerHTML='<section class="gl-result-card" role="dialog" aria-modal="true" aria-labelledby="glResultTitle"><header><span>GAME RESULT</span><h2 id="glResultTitle">Match Complete</h2></header><div class="gl-result-body"></div></section>';document.body.appendChild(resultOverlay);
@@ -1410,7 +1410,7 @@ function reportImportError(side,message){
   if(previous)previous.remove();
   const dlg=document.createElement('dialog');
   dlg.id='glImportError';dlg.setAttribute('aria-labelledby','glImportHeading');dlg.setAttribute('aria-describedby','glImportDetails');
-  dlg.innerHTML='<h2 id="glImportHeading"></h2><div id="glImportDetails"></div><p>Your current deck is unchanged. Update the deck in Deck Builder v2.2 and export it again.</p><div class="gl-import-actions"><button type="button" autofocus>Close</button><a target="_blank" rel="noopener noreferrer" href="https://grandislegacytcg.web.id/deck-builder/">Open Deck Builder</a></div>';
+  dlg.innerHTML='<h2 id="glImportHeading"></h2><div id="glImportDetails"></div><p>Your current deck is unchanged. Update the deck in Deck Builder v2.3 and export it again.</p><div class="gl-import-actions"><button type="button" autofocus>Close</button><a target="_blank" rel="noopener noreferrer" href="https://grandislegacytcg.web.id/deck-builder/">Open Deck Builder</a></div>';
   dlg.querySelector('h2').textContent=(side==='AI'?'AI':'Player')+' deck import rejected';
   dlg.querySelector('#glImportDetails').textContent=message;
   const close=()=>{if(typeof dlg.close==='function')dlg.close();dlg.remove();document.querySelector('[data-lobby-import="'+side+'"]')?.focus()};
@@ -1909,7 +1909,7 @@ function runTributeLikeHeroAction(p,side,lane){
   }
   return false;
 }
-// COUNTERED and Racial Token notifications use one visual queue to avoid overlap.
+// COUNTERED and Racial Coin notifications use one visual queue to avoid overlap.
 // They are sourced only from committed presentation events, never from preview,
 // pending choices, or an inferred drop in the token count.
 function glPublicCardArtwork(cardId){
@@ -2003,7 +2003,7 @@ function showCommittedRacialBanner(evt){
   if(!evt||evt.type!=='RACIAL_TOKEN_USED'||Number(evt.token_cost||0)<=0)return;
   const by=evt.side==='PLAYER'?'You':(evt.side==='AI'?'AI':'Opponent'),
         ability=String(evt.ability_name||'Racial Trait'),count=Number(evt.token_cost);
-  queuePresentationNotice('racial','RACIAL TRAIT!',by+' used '+ability+' · '+count+' Racial Token'+(count===1?'':'s')+' spent.',2000);
+  queuePresentationNotice('racial','RACIAL TRAIT!',by+' used '+ability+' · '+count+' Racial Coin'+(count===1?'':'s')+' spent.',2000);
 }
 // Only authoritative, resolved PLAYER Mana loss events are presented.
 // The payment/selection modal and its preview never trigger this banner.
@@ -2978,7 +2978,7 @@ function renderStonebloodConfirmation(s,p){
   const printed=trait?.name==='Stoneblood'?trait.text:def?.name==='Stoneblood'?def.text:'';
   panel.querySelector('h2').textContent='Stoneblood';
   panel.querySelector('.gl-phone-ability-kind').textContent='Racial Trait';
-  panel.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(printed||'When this Hero would be defeated, you may spend 1 Racial Token. If you do, this Hero remains on the field with 30 HP.');
+  panel.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(printed||'When this Hero would be defeated, you may spend 1 Racial Coin. If you do, this Hero remains on the field with 30 HP.');
   panel.querySelector('.gl-phone-ability-question').textContent='Activate Stoneblood?';
   const image=panel.querySelector('img');image.alt=cv(id)?.name||'Hero card';image.hidden=!id;if(id)setCardArtwork(image,art(id));
   const no=panel.querySelector('.gl-phone-ability-no'),yes=panel.querySelector('.gl-phone-ability-yes');
@@ -4068,7 +4068,7 @@ function itemEventArrowContexts(a){
   if(a.card_id==='S0-EVT-001')return[];
   const rc20Zones={
     'S0-EVT-002':{zone:'Main Deck'},          // Market Bargain
-    'S0-EVT-008':{zone:'Racial Tokens'},      // Forged Alliance
+    'S0-EVT-008':{zone:'Racial Coins'},      // Forged Alliance
     'S0-EVT-010':{zone:'Discard Pile'},       // Deja Vu
     'S0-ITM-006':{zone:'Hand',opponent:true},  // Magic Scope
     'S0-ITM-009':{zone:'Main Deck'},          // Crystal Ball
@@ -4098,7 +4098,7 @@ function itemEventArrowContexts(a){
 function targetElementForContext(ctx){
   if(ctx?.target_kind==='zone'){
     if(ctx.target_zone==='Shard Pool')return ctx.target_side==='AI'?document.querySelector('.opponent-mana-pool'):document.querySelector('.player-mana-pool');
-    if(ctx.target_zone==='Racial Tokens')return document.querySelector(ctx.target_side==='AI'?'.opponent-left-rail .racial-row':'.player-right-rail .racial-row');
+    if(ctx.target_zone==='Racial Coins')return document.querySelector(ctx.target_side==='AI'?'.opponent-left-rail .racial-row':'.player-right-rail .racial-row');
     if(ctx.target_zone==='Hand')return document.querySelector(ctx.target_side==='AI'?'.hand.top .hand-track':'.hand.bottom .hand-track');
     return zoneEl(ctx.target_side,ctx.target_zone);
   }

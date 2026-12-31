@@ -8,7 +8,6 @@
    ['Bleed',/\b(?:inflict|remove|has|with|affected by|suffers?|suffering|gain|gains|give|gives|apply|applies)\s+(?:(?:a|the|\d+|\w+?)\s+){0,3}bleed\b|\bbleed\s+(?:status|duration|damage)\b/i],
    ['Swap',/\b(?:swap|exchange)\b/i],
    ['Stun',/\b(?:inflict|remove|has|with|gain|gains|apply|applies)\s+(?:\w+\s+){0,3}stun\b|\bstun\s+(?:status|duration)\b/i],
-   ['Sleep',/\b(?:inflict|remove|has|with|gain|gains|apply|applies)\s+(?:\w+\s+){0,3}sleep\b|\bsleep\s+(?:status|duration)\b/i],
    ['Burn',/\b(?:inflict|remove|has|with|gain|gains|apply|applies)\s+(?:\w+\s+){0,3}burn\b|\bburn\s+(?:status|duration|damage)\b/i],
    ['Freeze',/\b(?:inflict|remove|has|with|gain|gains|apply|applies)\s+(?:\w+\s+){0,3}freeze\b|\bfreeze\s+(?:status|duration)\b/i],
    ['Draw',/\bdraw\s+(?:up\s+to\s+)?(?:a|one|two|three|\d+)\s+cards?\b/i],
@@ -16,7 +15,7 @@
  ];
  function text(card){
    // row.effect_text is printed body text; fallback to card.text for generic Items/Events.
-   return [card?.text||'',...(card?.rows||[]).map(x=>x.effect_text||x.text||'')].join(' | ');
+   return [card?.text||'',card?.printedConditionText||'',card?.sharedEffectText||'',...(card?.rows||[]).map(x=>x.effect_text||x.text||'')].join(' | ');
  }
  function tags(card){const body=text(card);return TERMS.filter(([,pattern])=>pattern.test(body)).map(([name])=>name)}
  function choices(cards){return TERMS.map(([name])=>name).filter(name=>(cards||[]).some(c=>tags(c).includes(name)))}

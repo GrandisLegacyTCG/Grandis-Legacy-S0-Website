@@ -111,17 +111,17 @@
   const hints=[];
   for(const doc of docs){
    const tag=String(doc.source_authority||'');
-   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[012])\b/i);
+   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[0123])\b/i);
    if(authority)hints.push(authority[1]==='2.0'?'old':'current');
    if(/^R3\.\d+-MainDeck/i.test(tag))hints.push('old');
    for(const val of [doc.cards_version,doc.card_version,doc.card_set_version,doc.artwork_version]){
     if(/^v?2\.0(?:\.\d+)?$/i.test(val))hints.push('old');
-    if(/^v?2\.[12](?:\.\d+)?$/i.test(val))hints.push('current');
+    if(/^v?2\.[123](?:\.\d+)?$/i.test(val))hints.push('current');
    }
    const builder=String(doc.builder_version||'').trim().match(/^v?(\d+)\.(\d+)(?:\.\d+)?$/i);
    if(builder){
     if(+builder[1]===1)hints.push(+builder[2]<=73?'old':'current');
-    if(+builder[1]===2&&+builder[2]<=2)hints.push('current');
+    if(+builder[1]===2&&+builder[2]<=3)hints.push('current');
    }
   }
   return new Set(hints).size===1?hints[0]:null;
@@ -197,11 +197,11 @@
     return [s.kind+':'+(s.class_name||''),s.quantity];
    });
   });
-  consistent(shards,'Mana Deck',byId);
-  const count=consistent(values('racial_tokens'),'Racial Token count');
-  check(count===undefined||count===3,'A deck starts with three Racial Tokens.');
-  const races=consistent(values('racial_token_races'),'Racial Token races');
-  check(races===undefined||(Array.isArray(races)&&races.length===3),'Invalid Racial Token races.');
+  const chosen=consistent(shards,'Mana Deck',byId);
+  const count=consistent([...values('racial_coins'),...values('racial_tokens')],'Racial Coin count');
+  check(count===undefined||count===3,'A deck starts with three Racial Coins.');
+  const races=consistent([...values('racial_coin_races'),...values('racial_token_races')],'Racial Coin races');
+  check(races===undefined||(Array.isArray(races)&&races.length===3&&races.every(r=>r===null||['Human','Elf','Beastman','Dwarf','Dragonborn','Halfling'].includes(r))),'Invalid Racial Coin races.');
  }
  function prepare(data,state,origin='file',choice=null){
   check(record(data)&&(!own(data,'deck')||record(data.deck)),'Invalid deck JSON.');
@@ -220,6 +220,12 @@
   check(rows,'Missing main_deck.');
   const slots=formationSlots(docs,state,internal);
   checkResources(docs);
+  const mana=docs.find(d=>own(d,'shard_deck'))?.shard_deck;
+  if(mana){const total=mana.reduce((n,x)=>n+x.quantity,0),colors=new Set(),allowed=new Set(global.GL_S0_LEGALITY.heroColorClasses(slots.filter(x=>x.progressionId).map(slot=>({hero_rank_ids:state.progressionById.get(slot.progressionId).cardIds})),global.GL_S0_CATALOG));let regular=0,regularEntries=0;
+   check(mana.length<=6&&total===12,'Mana Deck must have exactly 12 Mana Cards.');
+   for(const x of mana){if(x.kind==='MANA'){regular+=x.quantity;regularEntries++;check(regularEntries===1,'Duplicate Regular Mana entry.');continue}check(x.quantity===1&&!colors.has(x.class_name)&&allowed.has(x.class_name),'Invalid or nonmatching Color Mana: '+String(x.class_name));colors.add(x.class_name)}
+   check(regular===12-colors.size,'Invalid Regular Mana quantity.');
+  }
   const version=origin==='file'?(choice||sourceVersion(docs)):'current';
   if(!version&&rows.some(([id])=>moves.has(id)||retired.has(id)))return {needsVersion:true};
   const deck={},removed=[];
@@ -230,14 +236,15 @@
    check(state.byId.has(target)&&!own(deck,target),'Could not migrate '+id+' safely.');
    deck[target]=q;
   }
-  return {name:String(data.deck_name||data.deckName||data.name||'Imported Deck'),slots,deck,removed};
+  check(!removed.length,'Missing or retired cards: '+removed.map(c=>c.name+' ('+c.id+')').join(', ')+'. Update the original deck before importing.');
+  return {name:String(data.deck_name||data.deckName||data.name||'Imported Deck').slice(0,120),slots,deck,removed,mana:mana?mana.map(x=>({kind:x.kind,quantity:x.quantity,...(x.kind==='CLASS'?{class_name:x.class_name}:{})})):null};
  }
  async function review(data,state,confirm){
   let draft=prepare(data,state);
   if(draft.needsVersion){
    const choice=await confirm({eyebrow:'DECK IMPORT',title:'Which version created this deck?',
     message:'Some card IDs changed between versions. Choose the version used to export this file.',
-    choices:[['old','Builder v1.73 or earlier (Cards v2.0)'],['current','Builder v1.74–v2.2 (Cards v2.1–v2.2)']],okLabel:'CONTINUE'});
+    choices:[['old','Builder v1.73 or earlier (Cards v2.0)'],['current','Builder v1.74–v2.3 (Cards v2.1–v2.3)']],okLabel:'CONTINUE'});
    if(choice!=='old'&&choice!=='current')return null;
    draft=prepare(data,state,'file',choice);
   }
