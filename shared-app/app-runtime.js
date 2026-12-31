@@ -3067,7 +3067,7 @@ function renderCenterChoiceStage(s){
     identity='bard-top|'+p.source_lane+'|'+topCount+'|'+String(active)+'|'+ids.join('|');
     sig=identity+'|'+[...chosen].sort().join(',');
     titleText=String(p.ability_name||(topCount===5?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
-    helperText=active?'Choose any Zol, Lun, or Vae cards to discard. All other cards go to bottom of the deck in original order.':'Activate to look at the top '+topCount+' cards of your Main Deck, or skip.';
+    helperText=active?'Choose any Zol, Lun, or Vae cards to discard. All other cards go to bottom of the deck in original order.':'Activate to look at the top '+topCount+' cards of your Main Deck?';
     statusText=active?chosen.size+' SELECTED FOR DISCARD · '+(ids.length-chosen.size)+' TO BOTTOM':'OPTIONAL CLASS ABILITY';
     cards=active?ids.map((id,i)=>({key:String(i),idx:i,card_id:id,front:art(id),back:'assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:isNote(id),label:cv(id)?.name||id})):
       heroId?[{key:'hero',idx:-1,card_id:heroId,front:art(heroId),back:'assets/ui/back-legacy.webp',faceUp:true,selected:false,clickable:false,label:cv(heroId)?.name||'Hero'}]:[];
@@ -3222,8 +3222,8 @@ function renderCenterChoiceStage(s){
       if(p.selection_active){const tag=document.createElement('span');tag.className='gl-purify-status-caption';tag.textContent=entry?.selected?'DISCARD':'BOTTOM';c.appendChild(tag);}
     });
     if(!p.selection_active){
-      makeBtn('SKIP','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('commitS0BardDrawChoice',[true]);});
-      makeBtn('ACTIVATE','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[]);});
+      makeBtn('NO','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('commitS0BardDrawChoice',[true]);});
+      makeBtn('YES','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[]);});
     }else{
       makeBtn('CONFIRM','gl-center-choice-primary',false,async()=>{
         if(centerChoiceBusy)return;

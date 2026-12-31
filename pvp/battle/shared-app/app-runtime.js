@@ -3610,8 +3610,8 @@ function renderCenterChoiceStage(s){
       c.onclick=()=>{if(!centerChoiceBusy&&cards[i]?.clickable)intent('toggleS0BardDrawIndex',[Number(c.dataset.choiceIndex)])};
     });
     if(!p.selection_active){
-      makeBtn('SKIP','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('cancelAndSkipBardDrawChoice',[])});
-      makeBtn('ACTIVATE','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[])});
+      makeBtn('NO','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('cancelAndSkipBardDrawChoice',[])});
+      makeBtn('YES','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[])});
     }else{
       makeBtn('CONFIRM','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('commitS0BardDrawChoice',[false])});
     }

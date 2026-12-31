@@ -82,7 +82,14 @@
     if(!pendingArt)pendingArt=new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       script.src=bundleURL.href;
-      script.onload=()=>{if(!window.GL_PNG_ART)return script.onerror();const patch=document.createElement('script');patch.src=new URL('s0-png-art-card4.js?v=card4-20261228',bundleURL.href).href;patch.onload=()=>resolve(window.GL_PNG_ART);patch.onerror=()=>reject(Error('Updated card export artwork could not load.'));document.head.appendChild(patch);};
+      script.onload=()=>{
+        if(!window.GL_PNG_ART)return script.onerror();
+        const melody=document.createElement('script');
+        melody.src=new URL('s0-png-art-melody.js?v=barddraw1',bundleURL.href).href;
+        melody.onload=()=>resolve(window.GL_PNG_ART);
+        melody.onerror=()=>{pendingArt=null;melody.remove();script.remove();reject(Error('Updated Melody artwork could not load.'));};
+        document.head.appendChild(melody);
+      };
       script.onerror=()=>{
         pendingArt=null;
         script.remove();
