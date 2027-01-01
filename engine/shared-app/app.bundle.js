@@ -6655,8 +6655,7 @@ function showAppliedStatus(hero,n){
       (action.target_lane?[action.target_lane]:[]);
     if(alive.some(function(l){return affected.indexOf(l)<0;}))return false;
     var source=sideHeroes(state,'AI')[action.source_lane],type=damageTypeForActionSource(c,source),
-      synergy=aiAttackStatusSynergy(state,action),damage=Math.max(0,Number(estimateAIDamage(state,action)||0)+
-        (synergy&&synergy.primed?Number(synergy.bonus||0):0));
+      damage=Math.max(0,Number(estimateAIDamage(state,action)||0));
     return alive.every(function(l){
       var h=opp[l],profile=aiVisibleDefenderProfile(state,h,type,damage),r=racialActionFor(h)||{};
       if(!profile||profile.immune||profile.stoneblood)return false;
@@ -7715,7 +7714,7 @@ function showAppliedStatus(hero,n){
   }
   function aiBeginnerAttackScore(state,action){
     var c=card(action.card_id),synergy=aiAttackStatusSynergy(state,action);
-    var damage=Math.max(0,Number(estimateAIDamage(state,action)||0)+(synergy&&synergy.primed?synergy.bonus:0)),base=damage;
+    var damage=Math.max(0,Number(estimateAIDamage(state,action)||0)),base=damage;
     var target=action.target_lane?sideHeroes(state,'PLAYER')[action.target_lane]:null;
     var targets=isDualArrowCard(c)?(action.target_lanes||[]).map(function(l){return sideHeroes(state,'PLAYER')[l];}).filter(function(h){return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}):
       (isAreaAttack(c)||isAllTargetAttack(c))?(isAllTargetAttack(c)?LANE_ORDER:targetCoverage(action.source_lane)).map(function(l){return sideHeroes(state,'PLAYER')[l];}).filter(function(h){return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}):(target?[target]:[]);
@@ -9254,12 +9253,6 @@ function showAppliedStatus(hero,n){
     return !!(c && (c.card_id==='S0-MAG-015' || (c.effect_strings_by_class && Object.keys(c.effect_strings_by_class).some(function(k){ return /only be used on a target with Freeze status/i.test(c.effect_strings_by_class[k]); }))));
   }
   function conditionalFollowUpsForCard(cardObj){
-    if(cardObj&&cardObj.card_id==='S0-WAR-010'&&/Bleed status.*(?:extra 20|20 extra) damage/i.test(String(cardObj.card_text||''))){
-      return [{component_id:'S0-WAR-010-BLEED-20',trigger_timing:'after_primary_resolution',automatic:true,requires_primary_hit:true,trigger_if_primary_damage_zero:true,trigger_on_block:true,trigger_on_dodge:false,condition:{type:'target_has_status',status:'Bleed'},effect:{type:'damage',value:20,damage_type:'Physical'},defense_interaction:{passive_damage_reduction:'apply_by_damage_type'},opens_response_window:false}];
-    }
-    if(cardObj&&cardObj.card_id==='S0-THF-015' && /Poison status.*(?:extra 40|40 extra) damage/i.test(String(cardObj.card_text||cardObj.printed_text||''))){
-      return [{component_id:'S0-THF-015-POISON-40',trigger_timing:'after_primary_resolution',automatic:true,requires_primary_hit:true,trigger_if_primary_damage_zero:true,trigger_on_block:true,trigger_on_dodge:false,condition:{type:'target_has_status',status:'Poison'},effect:{type:'damage',value:40,damage_type:'Magical'},defense_interaction:{passive_damage_reduction:'apply_by_damage_type'},opens_response_window:false}];
-    }
     // S0 Tornado Elementalist/Elemental Lord branch: DODGE still deals 40.
     // Mage Rank I does not inherit this exception; a Negate is not a Dodge.
     if(cardObj&&cardObj.card_id==='S0-MAG-008' && /If this attack is dodged, it still deals 40 damage/i.test(String(cardObj.card_text||cardObj.printed_text||''))){
@@ -9423,9 +9416,15 @@ function showAppliedStatus(hero,n){
     n+=s0WingsOfValorBonus(state,hero);
     return n;
   }
+  function v23ConditionalAttackBonus(c,target){
+    if(!c||!target)return 0;
+    if(c.card_id==='S0-WAR-010'&&hasStatus(target,'Bleed'))return 20;
+    if(c.card_id==='S0-THF-015'&&hasStatus(target,'Poison'))return 40;
+    return 0;
+  }
   function v23AttackDamageFromPrinted(state,c,hero,target,printed){
     var times=hero&&activeTimedAttachmentForHero(state,hero,'S0-EVT-005')?2:1;
-    return Number(printed||0)*times+v23AttackFlatBonus(state,c,hero);
+    return Number(printed||0)*times+v23ConditionalAttackBonus(c,target)+v23AttackFlatBonus(state,c,hero);
   }
   function isExecuteEffect(c){ return !!(c && (c.card_id==='S0-WAR-018' || (Array.isArray(c.effect) && c.effect.some(function(e){ return e.kind==='defeat_target_if_hp_threshold'; })))); }
   function executeCostBySource(c, sourceHero){
@@ -9586,11 +9585,12 @@ function showAppliedStatus(hero,n){
     }
     return Number(base||0);
   }
-  function castingModifierBreakdown(state,c,sourceHero,targetHero){
+  function castingModifierBreakdown(state,c,sourceHero,targetHero,conditionalOverride){
     var out=[],actual=damageTypeForActionSource(c,sourceHero),label=explicitAttackLabel(c),
       physicalAttack=actual==='Physical',magicalAttack=actual==='Magical',
       normalAttack=physicalAttack||magicalAttack,heroCard=card(heroIdFrom(sourceHero)),classAbility=resolvedClassAbility(sourceHero);
     function add(sourceType,sourceId,sourceName,amount,reason){amount=Number(amount||0);if(amount)out.push({source_type:sourceType,source_card_id:sourceId||null,source_name:sourceName||sourceId||sourceType,amount:amount,reason:reason||('+'+amount+' damage')});}
+    var conditional=conditionalOverride==null?v23ConditionalAttackBonus(c,targetHero):Number(conditionalOverride||0);if(conditional)add('Status',c.card_id,cardName(c)+' - '+(c.card_id==='S0-WAR-010'?'Bleed':'Poison'),conditional,(c.card_id==='S0-WAR-010'?'Target has Bleed':'Target has Poison')+' → +'+conditional+' Attack damage');
     var passive=passiveAttackDamageBonus(c,sourceHero); if(passive)add('Hero Ability',heroIdFrom(sourceHero),classAbility&&classAbility.name||cardName(heroCard),passive,'Active Hero ability modifies '+actual+' Attack damage');
     if(enrageAppliesToAttack(c,sourceHero))add('Attachment','S0-WAR-012','Enrage',20,'Enrage +20 Physical Attack damage');
     if(v23SingleAttack(c,sourceHero,state)&&physicalAttack&&activeTimedAttachmentForHero(state,sourceHero,'S0-CLE-004'))add('Attachment','S0-CLE-004','Blessing of Might',20,'Blessing of Might +20 Physical Attack damage');
@@ -9613,7 +9613,7 @@ function showAppliedStatus(hero,n){
     return {source_card_id:heroIdFrom(sourceHero),source_name:cardName(heroCard),source_class:hc,source_rank:'Rank '+heroRank(sourceHero),row_used:row,match_type:row===hc?'Exact match':'Highest matching Class/Rank row',base_label:base?('Base '+dtype+' damage'):'Base effect',base_value:Number(base||0),row_text:rowText};
   }
   function namedDamageModifiersForResponse(rw,sourceHero){
-    var p=rw&&rw.post||{},mods=clone(p.modifier_breakdown||[]),c=card(rw&&rw.card_id);if(!mods.length&&sourceHero&&c){mods=castingModifierBreakdown(appState,c,sourceHero,sideHeroes(appState,rw.target_side)[rw.target_lane]);var printed=printedClassDamage(c,sourceHero),known=mods.reduce(function(n,m){return n+Number(m.amount||0);},0),delta=Number(rw.damage||0)-Number(printed||0)-known;if(delta){var surge=Number(rw.action&&rw.action.magical_surge_bonus||0);if(surge){var surgeAbility=resolvedClassAbility(sourceHero),surgeName=surgeAbility&&surgeAbility.name||'Magical Surge';mods.push({source_type:'Hero Ability',source_card_id:heroIdFrom(sourceHero),source_name:surgeName,amount:surge,reason:surgeName+' +'+surge+' Magical Attack damage'});delta-=surge;}if(delta)mods.push({source_type:'Runtime',source_card_id:null,source_name:'Other legal modifier',amount:delta,reason:'Other legal modifier '+(delta>=0?'+':'')+delta+' damage'});}}
+    var p=rw&&rw.post||{},mods=clone(p.modifier_breakdown||[]),c=card(rw&&rw.card_id);if(!mods.length&&sourceHero&&c){mods=castingModifierBreakdown(appState,c,sourceHero,sideHeroes(appState,rw.target_side)[rw.target_lane],p.conditional_attack_bonus);var printed=printedClassDamage(c,sourceHero),known=mods.reduce(function(n,m){return n+Number(m.amount||0);},0),delta=Number(rw.damage||0)-Number(printed||0)-known;if(delta){var surge=Number(rw.action&&rw.action.magical_surge_bonus||0);if(surge){var surgeAbility=resolvedClassAbility(sourceHero),surgeName=surgeAbility&&surgeAbility.name||'Magical Surge';mods.push({source_type:'Hero Ability',source_card_id:heroIdFrom(sourceHero),source_name:surgeName,amount:surge,reason:surgeName+' +'+surge+' Magical Attack damage'});delta-=surge;}if(delta)mods.push({source_type:'Runtime',source_card_id:null,source_name:'Other legal modifier',amount:delta,reason:'Other legal modifier '+(delta>=0?'+':'')+delta+' damage'});}}
     return mods;
   }
   function applyAttackAuditToEvent(evt,rw,result,sourceHero){
@@ -10744,6 +10744,7 @@ function showAppliedStatus(hero,n){
   function openAttackResponseWindow(state, action, payload){
     var c=card(action.card_id); var source=sideHeroes(state,action.source_side)[action.source_lane]; var target=sideHeroes(state,action.target_side)[action.target_lane];
     if(target && isLegacyModeHero(target)){ pushLog(state,'Attack target is Legacy Mode and is not a legal attack target. '+cardName(c)+' is canceled by target validator.'); state.pending=null; state.responseWindow=null; checkGameEnd(state); return; }
+    if(c&&['S0-WAR-010','S0-THF-015'].includes(c.card_id))payload.conditional_attack_bonus=v23ConditionalAttackBonus(c,target);
     var incoming={damage:Number(payload.damage||0), damage_type:damageTypeForActionSource(c,source), attack_type:attackType(c)||'Single Target', cannot_dodge:attackCannotBeDodged(c,source)||s0AttackHasGrantedSureHit(state,source), cannot_block:attackCannotBeBlocked(c,source), card_id:action.card_id, source_side:action.source_side, source_lane:action.source_lane, target_side:action.target_side, target_lane:action.target_lane};
     state.responseWindow={kind:'incoming_attack', response_window_token:'RW:'+String(action.card_id||'')+':'+String(action.source_side||'')+':'+String(action.source_lane||'')+':'+String(action.target_side||'')+':'+String(action.target_lane||'')+':'+Date.now(), response_owner:action.target_side, card_id:action.card_id, source_side:action.source_side, source_lane:action.source_lane, target_side:action.target_side, target_lane:action.target_lane, damage:incoming.damage, damage_type:incoming.damage_type, attack_type:incoming.attack_type, cannot_dodge:incoming.cannot_dodge, cannot_block:incoming.cannot_block, options:responseOptionsFor(state, action.target_side, incoming), selected:null, post:payload, action:clone(action)};
     if(payload && payload.return_to_source_hand_after_double_casting) state.responseWindow.return_to_source_hand=true;
@@ -11426,7 +11427,14 @@ function showAppliedStatus(hero,n){
       if(kind==='cover_up'){
         swapBoardStateLanes(appState,rw.target_side,protectedLane,coverLane);
         heroes=sideHeroes(appState,rw.target_side);
-        rw.target_lane=protectedLane; target=heroes[protectedLane]; coverUp=true; responseName=cardName(rc)+' swaps into '+protectedLane+' and redirects the attack';
+        rw.target_lane=protectedLane; target=heroes[protectedLane];
+        var bonusAttack=card(rw.card_id);
+        if(bonusAttack&&['S0-WAR-010','S0-THF-015'].includes(bonusAttack.card_id)){
+          var redirectedBonus=v23ConditionalAttackBonus(bonusAttack,target),conditionalDelta=redirectedBonus-Number(rw.post?.conditional_attack_bonus??v23ConditionalAttackBonus(bonusAttack,protectedHero));
+          rw.damage=Math.max(0,Number(rw.damage||0)+conditionalDelta);
+          if(rw.post){rw.post.damage=rw.damage;rw.post.conditional_attack_bonus=redirectedBonus;}
+        }
+        coverUp=true; responseName=cardName(rc)+' swaps into '+protectedLane+' and redirects the attack';
       }
       else if(kind==='dodge'){ dodged=true; responseName=cardName(rc)+' dodges incoming damage'; }
       else if(kind==='absolute_reflect'){
@@ -17029,8 +17037,8 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); chooseHeroFromBoard('AI','LEFT'); if(!s.responseWindow) return {ok:false, reason:'Power Slash response missing'};
     var before=s.aiHeroes.LEFT.hp; resolveResponseWindow(null); if(s.aiHeroes.LEFT.hp!==before-20) return {ok:false, reason:'Power Slash damage mismatch'};
     if(!hasStatus(s.aiHeroes.LEFT,'Bleed')) return {ok:false, reason:'Bleed not applied'};
-    // Rage Blast Primary stays in the normal response window; +20 is a separate post-Primary component.
-    s.playerHeroes.LEFT.card_id='S0-WAR-H003'; s.playerHeroes.LEFT.hp=120; s.playerHeroes.LEFT.maxHp=140; s.playerHeroes.LEFT.exhausted=false; s.phase='Battle'; s.mana=10; s.playerHand=['S0-WAR-010']; var hp=s.aiHeroes.LEFT.hp; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); chooseHeroFromBoard('AI','LEFT'); if(!s.responseWindow || s.responseWindow.damage!==70) return {ok:false, reason:'Rage Blast Primary response damage mismatch', damage:s.responseWindow&&s.responseWindow.damage}; resolveResponseWindow(null); if(s.aiHeroes.LEFT.hp!==Math.max(0,hp-90)) return {ok:false, reason:'Rage Blast separate follow-up final damage mismatch', before:hp, after:s.aiHeroes.LEFT.hp};
+    // Rage Blast conditional bonus is part of the normal response damage.
+    s.playerHeroes.LEFT.card_id='S0-WAR-H003'; s.playerHeroes.LEFT.hp=120; s.playerHeroes.LEFT.maxHp=140; s.playerHeroes.LEFT.exhausted=false; s.phase='Battle'; s.mana=10; s.playerHand=['S0-WAR-010']; var hp=s.aiHeroes.LEFT.hp; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); chooseHeroFromBoard('AI','LEFT'); if(!s.responseWindow || s.responseWindow.damage!==90) return {ok:false, reason:'Rage Blast combined response damage mismatch', damage:s.responseWindow&&s.responseWindow.damage}; resolveResponseWindow(null); if(s.aiHeroes.LEFT.hp!==Math.max(0,hp-90)) return {ok:false, reason:'Rage Blast combined final damage mismatch', before:hp, after:s.aiHeroes.LEFT.hp};
     // Deflect class fallback: Conqueror uses Gladiator branch for 40 block.
     var conq=heroState('S0-WAR-H003','PLAYER','LEFT'); var rc=card('S0-WAR-011'); if(responseBlockAmount(rc,{damage_type:'Physical'},conq)!==50) return {ok:false, reason:'Deflect class fallback failed'};
     // Sacred Stormblade cannot be dodged.
@@ -17168,7 +17176,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     s.playerHeroes.LEFT.card_id='S0-THF-H001'; s.playerHeroes.LEFT.hp=80; s.playerHeroes.LEFT.maxHp=80; s.playerHeroes.LEFT.exhausted=false; s.playerHeroes.CENTER.exhausted=false; s.playerHand=['S0-THF-002']; s.mana=30; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); chooseHeroFromBoard('AI','CENTER'); resolveResponseWindow(null); if(!s.pending || s.pending.type!=='optional_swap') return {ok:false, reason:'Jump Slash optional swap pending missing', pending:s.pending}; performOptionalSwapDecision(true); if(s.playerHeroes.CENTER.card_id!=='S0-THF-H001') return {ok:false, reason:'Jump Slash swap failed'};
     // Poison Mist applies Poison to all active opponent Heroes; Renegade adds +1 duration.
     s.phase='Deploy'; s.playerHeroes.CENTER.card_id='S0-THF-H003'; s.playerHeroes.CENTER.hp=120; s.playerHeroes.CENTER.maxHp=120; s.playerHeroes.CENTER.exhausted=false; LANE_ORDER.forEach(function(l){s.aiHeroes[l].hp=100; s.aiHeroes[l].statuses=[];}); s.playerHand=['S0-THF-011']; s.mana=30; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','RIGHT'); if(!LANE_ORDER.every(function(l){ return poisonDurationOn(s.aiHeroes[l])===3; })) return {ok:false, reason:'Poison Mist Renegade duration failed', statuses:LANE_ORDER.map(function(l){return s.aiHeroes[l].statuses;})};
-    // Venom Strike/Viper statuses and Venom Sovereign separate post-Primary follow-up.
+    // Venom Strike/Viper statuses and Venom Sovereign combined conditional damage.
     s.phase='Battle'; s.playerHeroes.CENTER.exhausted=false; s.playerHand=['S0-THF-013']; s.mana=30; s.aiHeroes.LEFT.hp=100; s.aiHeroes.LEFT.statuses=[]; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','RIGHT'); chooseHeroFromBoard('AI','LEFT'); resolveResponseWindow(null); if(!hasStatus(s.aiHeroes.LEFT,'Poison') || poisonDurationOn(s.aiHeroes.LEFT)!==3) return {ok:false, reason:'Venom Strike poison failed', statuses:s.aiHeroes.LEFT.statuses};
     s.playerHeroes.CENTER.exhausted=false; s.playerHand=['S0-THF-014']; s.mana=30; s.aiHeroes.LEFT.hp=100; s.aiHeroes.LEFT.statuses=[]; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','RIGHT'); chooseHeroFromBoard('AI','LEFT'); resolveResponseWindow(null); if(!hasStatus(s.aiHeroes.LEFT,'Poison') || !hasStatus(s.aiHeroes.LEFT,'Stun')) return {ok:false, reason:"Viper's Fang Renegade statuses failed", statuses:s.aiHeroes.LEFT.statuses};
     s.playerHeroes.CENTER.exhausted=false; s.playerHand=['S0-THF-015']; s.mana=30; s.aiHeroes.LEFT.hp=100; s.aiHeroes.LEFT.statuses=[]; addStatus(s.aiHeroes.LEFT,'Poison',2,'test Poison'); beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','RIGHT'); chooseHeroFromBoard('AI','LEFT'); if(!s.responseWindow || s.responseWindow.damage!==90) return {ok:false, reason:'Venom Sovereign poison bonus failed', damage:s.responseWindow&&s.responseWindow.damage}; resolveResponseWindow(null);
@@ -17619,9 +17627,9 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       s.aiMana=2; if(!legalPlayStateFor(s,'PLAYER','S0-THF-005').can) return {ok:false, reason:'Steal not playable when opponent Shard Pool is available'};
       // Cancel before commit keeps hand/mana/exhaust intact.
       s=buildInitialMatchState(); appState=s; s.turn='PLAYER'; s.phase='Battle'; s.mana=10; s.playerHeroes.LEFT.card_id='S0-WAR-H001'; s.playerHeroes.LEFT.exhausted=false; s.playerHand=['S0-WAR-001']; beginPlayFromHand(0); cancelPendingAction(); if(s.mana!==10 || s.playerHand[0]!=='S0-WAR-001' || s.playerHeroes.LEFT.exhausted) return {ok:false, reason:'Cancel before commit violated lifecycle'};
-      // Damage pipeline: Venom Sovereign follow-up resolves separately after the Primary.
-      s=buildInitialMatchState(); appState=s; var src=s.playerHeroes.LEFT, tgt=s.aiHeroes.LEFT; src.card_id='S0-THF-H002'; tgt.hp=100; tgt.maxHp=100; addStatus(tgt,'Poison',2,'setup'); var res=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',currentClassDamage(card('S0-THF-015'),src,tgt),'Magical',false,0); if(res.base_damage!==20 || res.follow_up_damage!==40 || tgt.hp!==40 || res.opens_second_response_window) return {ok:false, reason:'Rogue Venom Sovereign pipeline failed', res:res, hp:tgt.hp};
-      s=buildInitialMatchState(); appState=s; src=s.playerHeroes.LEFT; tgt=s.aiHeroes.LEFT; src.card_id='S0-THF-H003'; tgt.hp=100; tgt.maxHp=100; addStatus(tgt,'Poison',2,'setup'); res=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',currentClassDamage(card('S0-THF-015'),src,tgt),'Magical',false,0); if(res.base_damage!==40 || res.follow_up_damage!==40 || tgt.hp!==20 || res.opens_second_response_window) return {ok:false, reason:'Renegade Venom Sovereign pipeline failed', res:res, hp:tgt.hp};
+      // Damage pipeline: bonus is included in the single attack total.
+      s=buildInitialMatchState(); appState=s; var src=s.playerHeroes.LEFT, tgt=s.aiHeroes.LEFT; src.card_id='S0-THF-H002'; tgt.hp=100; tgt.maxHp=100; addStatus(tgt,'Poison',2,'setup'); var res=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',currentClassDamage(card('S0-THF-015'),src,tgt),'Magical',false,0); if(res.base_damage!==60 || res.follow_up_damage!==0 || tgt.hp!==40 || res.opens_second_response_window) return {ok:false, reason:'Rogue Venom Sovereign pipeline failed', res:res, hp:tgt.hp};
+      s=buildInitialMatchState(); appState=s; src=s.playerHeroes.LEFT; tgt=s.aiHeroes.LEFT; src.card_id='S0-THF-H003'; tgt.hp=100; tgt.maxHp=100; addStatus(tgt,'Poison',2,'setup'); res=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',currentClassDamage(card('S0-THF-015'),src,tgt),'Magical',false,0); if(res.base_damage!==80 || res.follow_up_damage!==0 || tgt.hp!==20 || res.opens_second_response_window) return {ok:false, reason:'Renegade Venom Sovereign pipeline failed', res:res, hp:tgt.hp};
       // Status pipeline: poison stacks, ticks before decrement, badge uses parentheses.
       s=buildInitialMatchState(); appState=s; var h=s.playerHeroes.LEFT; h.hp=30; h.statuses=[]; addStatus(h,'Poison',1,'existing'); addStatus(h,'Poison',2,'reapply'); if(poisonDurationOn(h)!==3 || !/Poison \(3\)/.test(heroPanel('PLAYER','LEFT',h))) return {ok:false, reason:'Poison stacking/badge failed', statuses:h.statuses, panel:heroPanel('PLAYER','LEFT',h)}; resolveEndPhaseCleanupForSide(s,'PLAYER'); if(h.hp!==20 || poisonDurationOn(h)!==2) return {ok:false, reason:'Poison tick/decrement order failed', hp:h.hp, poison:poisonDurationOn(h)};
       // Defeat -> Legacy Mode transition.
@@ -17647,19 +17655,19 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     initCards();var oldApp=appState,oldMatch=matchStarted,oldSuppress=SUPPRESS_RENDER;SUPPRESS_RENDER=true;matchStarted=true;
     try{
       var rage=card('S0-WAR-010'),venom=card('S0-THF-015'),tornado=card('S0-MAG-008');
-      if(conditionalFollowUpsForCard(rage).length!==1||conditionalFollowUpsForCard(venom).length!==1||conditionalFollowUpsForCard(tornado).length!==1)return{ok:false,reason:'Canonical follow-up contracts missing'};
+      if(conditionalFollowUpsForCard(rage).length!==0||conditionalFollowUpsForCard(venom).length!==0||conditionalFollowUpsForCard(tornado).length!==1)return{ok:false,reason:'Canonical follow-up contracts missing'};
       var s=buildInitialMatchState();appState=s;s.pending=null;var src=s.playerHeroes.LEFT,tgt=s.aiHeroes.LEFT;src.card_id='S0-WAR-H001';tgt.card_id='S0-THF-H001';tgt.hp=200;tgt.maxHp=200;tgt.statuses=[];addStatus(tgt,'Bleed',2,'setup');
-      var result=applyResolvedAttackDamage(s,'S0-WAR-010','PLAYER','LEFT','AI','LEFT',60,'Physical',false,60,false,false);
-      if(result.base_damage!==0||result.follow_up_damage!==20||tgt.hp!==180||!result.blocked_to_zero||result.opens_second_response_window||result.created_follow_up_pending_state||s.pending)return{ok:false,reason:'Rage Blast full-Block follow-up contract failed',result:result,pending:s.pending,hp:tgt.hp};
-      tgt.hp=200;tgt.statuses=[];addStatus(tgt,'Bleed',2,'setup');result=applyResolvedAttackDamage(s,'S0-WAR-010','PLAYER','LEFT','AI','LEFT',60,'Physical',true,0,false,false);
-      if(result.follow_up_damage!==0||tgt.hp!==200||!result.conditional_follow_up_results.length||result.conditional_follow_up_results[0].reason!=='dodge_suppresses_follow_up')return{ok:false,reason:'Rage Blast Dodge suppression failed',result:result,hp:tgt.hp};
+      var result=applyResolvedAttackDamage(s,'S0-WAR-010','PLAYER','LEFT','AI','LEFT',v23AttackDamageFromPrinted(s,rage,src,tgt,60),'Physical',false,80,false,false);
+      if(result.base_damage!==0||result.follow_up_damage!==0||tgt.hp!==200||!result.blocked_to_zero||result.opens_second_response_window||result.created_follow_up_pending_state||s.pending)return{ok:false,reason:'Rage Blast full Block combined damage failed',result:result,pending:s.pending,hp:tgt.hp};
+      tgt.hp=200;tgt.statuses=[];addStatus(tgt,'Bleed',2,'setup');result=applyResolvedAttackDamage(s,'S0-WAR-010','PLAYER','LEFT','AI','LEFT',v23AttackDamageFromPrinted(s,rage,src,tgt,60),'Physical',true,0,false,false);
+      if(result.follow_up_damage!==0||tgt.hp!==200||result.conditional_follow_up_results.length!==0)return{ok:false,reason:'Rage Blast Dodge suppression failed',result:result,hp:tgt.hp};
       tgt.hp=200;tgt.statuses=[];result=applyResolvedAttackDamage(s,'S0-WAR-010','PLAYER','LEFT','AI','LEFT',60,'Physical',false,60,false,false);
       if(result.follow_up_damage!==0||tgt.hp!==200)return{ok:false,reason:'Rage Blast status condition failed',result:result,hp:tgt.hp};
       s=buildInitialMatchState();appState=s;s.pending=null;src=s.playerHeroes.LEFT;tgt=s.aiHeroes.LEFT;src.card_id='S0-THF-H002';tgt.card_id='S0-MAG-H001';tgt.hp=200;tgt.maxHp=200;tgt.statuses=[];addStatus(tgt,'Poison',2,'setup');
-      result=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',20,'Magical',false,20,false,false);
-      if(result.base_damage!==0||result.follow_up_damage!==40||tgt.hp!==160||!result.blocked_to_zero||s.pending)return{ok:false,reason:'Venom Sovereign Rogue full-Block follow-up failed',result:result,pending:s.pending,hp:tgt.hp};
-      src.card_id='S0-THF-H003';tgt.hp=200;tgt.statuses=[];addStatus(tgt,'Poison',2,'setup');result=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',40,'Magical',false,0,false,false);
-      if(result.base_damage!==40||result.follow_up_damage!==40||tgt.hp!==120)return{ok:false,reason:'Venom Sovereign Renegade 40 + separate 40 failed',result:result,hp:tgt.hp};
+      result=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',currentClassDamage(venom,src,tgt),'Magical',false,60,false,false);
+      if(result.base_damage!==0||result.follow_up_damage!==0||tgt.hp!==200||!result.blocked_to_zero||s.pending)return{ok:false,reason:'Venom Sovereign Rogue full Block combined damage failed',result:result,pending:s.pending,hp:tgt.hp};
+      src.card_id='S0-THF-H003';tgt.hp=200;tgt.statuses=[];addStatus(tgt,'Poison',2,'setup');result=applyResolvedAttackDamage(s,'S0-THF-015','PLAYER','LEFT','AI','LEFT',currentClassDamage(venom,src,tgt),'Magical',false,0,false,false);
+      if(result.base_damage!==80||result.follow_up_damage!==0||tgt.hp!==120)return{ok:false,reason:'Venom Sovereign Renegade 40 + 40 combined failed',result:result,hp:tgt.hp};
       s=buildInitialMatchState();appState=s;s.pending=null;src=s.playerHeroes.LEFT;tgt=s.aiHeroes.LEFT;src.card_id='S0-MAG-H002';tgt.card_id='S0-THF-H001';tgt.hp=200;tgt.maxHp=200;tgt.statuses=[];
       result=applyResolvedAttackDamage(s,'S0-MAG-008','PLAYER','LEFT','AI','LEFT',80,'Magical',true,0,false,false);
       if(result.base_damage!==0||result.follow_up_damage!==40||tgt.hp!==160||result.opens_second_response_window||s.pending)return{ok:false,reason:'Tornado Dodge follow-up failed',result:result,pending:s.pending,hp:tgt.hp};
@@ -17668,7 +17676,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       var tornadoContract=conditionalFollowUpsForCard(tornado)[0],baseObservation={primary_resolved:true,primary_hit:false,primary_hp_damage:0,primary_response_kind:'DODGE',source_class:'Elementalist',target_statuses:[],target_hp_after_primary:200};
       var negated=conditionalFollowUpEligibility(tornadoContract,Object.assign({},baseObservation,{primary_negated:true,primary_canceled:false})),canceled=conditionalFollowUpEligibility(tornadoContract,Object.assign({},baseObservation,{primary_negated:false,primary_canceled:true}));
       if(negated.eligible||negated.reason!=='primary_negated'||canceled.eligible||canceled.reason!=='primary_canceled')return{ok:false,reason:'Negate/Cancel suppression failed',negated:negated,canceled:canceled};
-      return{ok:true,architecture:'generic data-driven Conditional Follow-up Component',rageBlast:'Primary full Block to 0 -> separate 20 Physical',venomSovereign:'Rogue 20 / Renegade 40 Primary -> separate 40 Magical',tornado:'Elementalist/Elemental Lord Dodge -> separate 40 Magical',secondResponseWindow:false,pendingStatesCreated:0,primaryBlockCarriedOver:false,negateCancelSuppress:true};
+      return{ok:true,architecture:'generic data-driven Conditional Follow-up Component',rageBlast:'60 + 20 Bleed, one attack',venomSovereign:'Rogue 20 / Renegade 40 + 40 Poison, one attack',tornado:'Elementalist/Elemental Lord Dodge -> separate 40 Magical',secondResponseWindow:false,pendingStatesCreated:0,primaryBlockCarriedOver:false,negateCancelSuppress:true};
     }catch(err){return{ok:false,reason:String(err&&err.stack||err)};}finally{appState=oldApp;matchStarted=oldMatch;SUPPRESS_RENDER=oldSuppress;}
   }
 
@@ -19729,9 +19737,9 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     }
     // Explicit special-case secondary damage still has its own trigger and
     // must not be mistaken for the primary incoming damage number.
-    if(attack&&target&&(id==='S0-THF-015'||id==='S0-MAG-008'&&['Elementalist','Elemental Lord'].indexOf(cls)>=0)){
+    if(attack&&target&&id==='S0-MAG-008'&&['Elementalist','Elemental Lord'].indexOf(cls)>=0){
       if(id==='S0-MAG-008')text=text.replace(/If this attack is dodged, it still deals 40 damage\.?/i,'').trim();
-      var f=conditionalFollowUpsForCard(c)[0];if(f){var amt=conditionalFollowUpEffectValue(f.effect,source),red=defensiveFormationBonus(state,rw.target_side,side,f.effect.damage_type),imm=!!activeAttachmentForSide(state,rw.target_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-011','S0-MAG-030','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,target,a);});append((id==='S0-THF-015'?'On hit if Poisoned: +':'On DODGE: ')+(imm?0:Math.max(0,amt-red))+' Magical damage.');}
+      var f=conditionalFollowUpsForCard(c)[0];if(f){var amt=conditionalFollowUpEffectValue(f.effect,source),red=defensiveFormationBonus(state,rw.target_side,side,f.effect.damage_type),imm=!!activeAttachmentForSide(state,rw.target_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-011','S0-MAG-030','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,target,a);});append('On DODGE: '+(imm?0:Math.max(0,amt-red))+' Magical damage.');}
     }
     return text.replace(/\s+\./g,'.').replace(/\.{2,}/g,'.').trim();
   }
@@ -19807,7 +19815,11 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         if(restrictions.length)modifiers.push(restrictions.join(' / '));
         var calc=incoming.calculation||{},committed=Number(rw.damage||0);
         if(incoming.declared_formula)modifiers.push(incoming.declared_formula.replace(/ (?:Physical|Magical) Damage$/i,''));
-        else if(printed>0&&committed!==printed)modifiers.push((committed>printed?'+':'')+(committed-printed)+' Attack');
+        else if(printed>0&&committed!==printed){
+          var conditionBonus=Number(rw.post?.conditional_attack_bonus??v23ConditionalAttackBonus(c,rw.target_side&&rw.target_lane?sideHeroes(s,rw.target_side)[rw.target_lane]:null));
+          if(conditionBonus)modifiers.push('+'+conditionBonus+(c.card_id==='S0-WAR-010'?' Bleed':' Poison'));
+          var otherBonus=committed-printed-conditionBonus;if(otherBonus)modifiers.push((otherBonus>0?'+':'')+otherBonus+' Attack');
+        }
         if(calc.burn_damage)modifiers.push('+'+calc.burn_damage+' Burn');
         if(calc.passive_block)modifiers.push('-'+calc.passive_block+' Passive');
         if(calc.active_reduction)modifiers.push('-'+calc.active_reduction+' Active');
