@@ -145,7 +145,7 @@ const glExternallyPresentedShardUids=new Set();
 const laneOrder=['LEFT','CENTER','RIGHT'];
 function st(){const snap=E()?.getSnapshot?.();return snap?.appState||snap?.state||snap||null;}
 function cv(id){return id?E().cardView(id):null;}
-function art(id){return id?'card-art/'+encodeURIComponent(id)+'.webp':'';}
+function art(id){return id?'card-art/'+encodeURIComponent(id)+'.webp?v=20270102':'';}
 // All face-up cards use the shared thumbnail-first loader. Only the already
 // authorized, visible draw identity is warmed; opponent hands remain face-down.
 const cardArtwork=window.GL_CARD_ART;
@@ -3314,8 +3314,8 @@ function renderCenterChoiceStage(s){
     if(!responsePay){
       const surge=E().getManaPlan?.()?.surge;
       if(surge){
-        const label=String(surge.name||'MANA SURGE').toUpperCase()+' (+'+Number(surge.bonus||0)+')';
-        const reason=surge.available?'Spend '+surge.cost+' additional Mana for +'+surge.bonus+' Magical damage.':(surge.reason||'Unavailable for this Attack.');
+        const label=String(surge.name||'MANA SURGE').toUpperCase()+' ('+(surge.bonus?'+'+surge.bonus+' / ':'')+'BURN '+Number(surge.burn||0)+')';
+        const reason=surge.available?'Spend '+surge.cost+' additional Mana for '+(surge.bonus?'+'+surge.bonus+' Magical damage and ':'')+'MANA BURN '+Number(surge.burn||0)+' on hit.':(surge.reason||'Unavailable for this Attack.');
         const surgeBtn=makeBtn(label,'gl-center-choice-surge'+(surge.selected?' is-selected':''),!surge.available,()=>{if(!centerChoiceBusy)intent('toggleManaPaymentSurgeChoice',[])});
         surgeBtn.setAttribute('aria-pressed',surge.selected?'true':'false');
         surgeBtn.setAttribute('aria-label',label+'. '+reason);

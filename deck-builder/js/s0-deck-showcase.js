@@ -89,7 +89,7 @@
         melody.onload=()=>{
           const lucien=document.createElement('script');
           lucien.src=new URL('s0-png-art-lucien.js?v=lucien0101',bundleURL.href).href;
-          lucien.onload=()=>resolve(window.GL_PNG_ART);
+          lucien.onload=async()=>{try{for(let i=1;i<=6;i++){await new Promise((ok,fail)=>{const update=document.createElement('script');update.src=new URL('s0-png-art-20270102-'+i+'.js?v=20270102',bundleURL.href).href;update.onload=ok;update.onerror=fail;document.head.appendChild(update);});}resolve(window.GL_PNG_ART);}catch(e){pendingArt=null;reject(Error('Updated card artwork could not load.'));}};
           lucien.onerror=()=>{pendingArt=null;lucien.remove();melody.remove();script.remove();reject(Error('Updated Lucien artwork could not load.'));};
           document.head.appendChild(lucien);
         };

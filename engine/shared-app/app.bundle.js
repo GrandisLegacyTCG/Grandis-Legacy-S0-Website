@@ -17,7 +17,7 @@
   var GL_LAB_MANA_ASSET={Generic:'card-art/S0-MAN-001.webp',Warrior:'card-art/S0-MAN-002.webp',Mage:'card-art/S0-MAN-003.webp',Cleric:'card-art/S0-MAN-004.webp',Thief:'card-art/S0-MAN-005.webp',Archer:'card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v011-20261209':'gl-vs-ai-s0-v23-20261231';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-v011-20261209':'gl-vs-ai-s0-v23-20270102';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -2893,8 +2893,11 @@ function showAppliedStatus(hero,n){
     }
     if(name==='Mana Surge'||name==='Arcane Surge'){
       var cost=num(/spend\s+(\d+)\s+additional Mana Shard/i);if(cost===null)cost=num(/MANA SHARD\s*[×x]\s*(\d+)/i);var amount=num(/increase the Magical (?:Attack )?damage by\s*(\d+)/i);
-      if(cost===null||amount===null)return null;
-      return {type:'optional_attack_additional_cost',trigger:'this_hero_uses_Magical_Attack',additional_cost:{mana_shard:cost},damage_modifier:damageModifier(amount,'Magical'),mana_burn_on_hit:num(/MANA BURN\s*(\d+)/i)||0,exclude_area_attacks:true,once_per_turn:true};
+      if(cost===null)return null;
+      var burn=num(/MANA BURN\s*(\d+)/i)||0;
+      if(amount===null)amount=num(/increase its damage by\s*(\d+)/i)||0;
+      if(!amount&&!burn)return null;
+      return {type:'optional_attack_additional_cost',trigger:'this_hero_uses_Magical_Attack',additional_cost:{mana_shard:cost},damage_modifier:damageModifier(amount,'Magical'),mana_burn_on_hit:burn,exclude_area_attacks:true,exclude_casting_attacks:true,once_per_turn:true};
     }
     if(name==='Holy Resurgence'||name==='Radiant Oblivion'){
       var cost=num(/spend\s+(\d+)\s+Mana Shard/i),heal=num(/heal one of your Heroes for\s*\+?(\d+)\s*HP/i);
@@ -3009,7 +3012,7 @@ function showAppliedStatus(hero,n){
     path=String(path||'');
     if(path.indexOf(GL_REMOTE_CARD_BASE)===0) path=GL_SHARED_CARD_BASE+path.slice(GL_REMOTE_CARD_BASE.length);
     if(!path || /^(?:data:|blob:)/i.test(path) || path.indexOf(GL_SHARED_CARD_BASE)===0 || /[?&]v=gl-pvp-/i.test(path)) return path;
-    return path+(path.indexOf('?')===-1?'?':'&')+'v='+encodeURIComponent((GL_ASSET_REV||"gl-vs-ai-s0-v23-20261231") + (/S0-CLE-H00[89]\.webp(?:[?#]|$)/.test(path)?'-barddraw1':''));
+    return path+(path.indexOf('?')===-1?'?':'&')+'v='+encodeURIComponent((GL_ASSET_REV||"gl-vs-ai-s0-v23-20270102") + (/S0-CLE-H00[89]\.webp(?:[?#]|$)/.test(path)?'-barddraw1':''));
   }
   function thumbFor(cardId){ var e=manifestEntry(cardId), a=cardAssetEntry(cardId); var p=(e && (e.local_thumb_path || e.fallback_thumb_path || e.thumb_url)) || (a && (a.local_thumbnail_path || a.thumbnail_url || a.image_url || a.artwork_url)) || 'assets/ui/back-main.webp'; return withAssetRevision(p); }
   function fullFor(cardId){ var e=manifestEntry(cardId), a=cardAssetEntry(cardId), p=''; if(!e && !a) return thumbFor(cardId); p=(e && ((e.verified_local_full_path || '') || e.local_full_path || e.local_thumb_path || e.fallback_thumb_path || e.thumb_url || e.full_url)) || (a && (a.local_thumbnail_path || a.image_url || a.artwork_url || a.thumbnail_url)) || ''; return p?withAssetRevision(p):thumbFor(cardId); }
@@ -4418,7 +4421,7 @@ function showAppliedStatus(hero,n){
   function manaPaymentSurgeSummary(state,p){
     if(!state||!p||p.type!=='mana_shard_payment_choice')return null;
     var action=p.action||{},side=action.source_side||action.side||p.side,hero=sideHeroes(state,side)[action.source_lane],c=card(p.card_id),profile=magicalSurgeProfile(hero);
-    if(!profile||!Number(profile.amount||0)||hero.class_ability_used_turn===runtimeTurnStamp(state))return null;
+    if(!profile||!(profile.amount||profile.burn)||hero.class_ability_used_turn===runtimeTurnStamp(state))return null;
     var selected=(p.selected_shard_uids||[]).map(String),pool=manaPoolCardsForSide(state,side),remaining=pool.filter(function(sh){return selected.indexOf(String(sh.uid))===-1;});
     var magical=actionIsMagicalAttackForSource(c,hero,state),plan=computeExactManaPayment(state,p.side,c,p.cost,selected),surgeCost=Number(profile.cost||1),spare=remaining.length>=surgeCost;
     // The extra Mana must be a specific, visible physical Mana card. Prefer regular
@@ -4426,8 +4429,8 @@ function showAppliedStatus(hero,n){
     var reserved=remaining.find(function(sh){return String(sh.uid)===String(p.selected_surge_mana_uid||'');});
     var suggested=remaining.filter(function(sh){return sh.kind!=='CLASS';})[0]||remaining[0];
     var surgeUid=reserved?String(reserved.uid):(suggested?String(suggested.uid):null);
-    var reason=!magical?(attackActsAsAreaForSource(state,c,hero)?'Area Attacks cannot use this ability.':'This card is not a Magical Attack.'):!plan.ok?'Select a valid Mana payment first.':!spare?'Not enough additional Mana after paying the card cost.':'';
-    return {name:profile.name,bonus:Number(profile.amount),cost:surgeCost,available:magical&&plan.ok&&spare,selected:!!p.use_magical_surge,reason:reason,magical:magical,remaining:remaining.length,surge_mana_uid:surgeUid};
+    var reason=!magical?(isCastingCard(c)?'Casting Attacks cannot use this ability.':attackActsAsAreaForSource(state,c,hero)?'Area Attacks cannot use this ability.':'This card is not a Magical Attack.'):!plan.ok?'Select a valid Mana payment first.':!spare?'Not enough additional Mana after paying the card cost.':'';
+    return {name:profile.name,bonus:Number(profile.amount),burn:Number(profile.burn),cost:surgeCost,available:magical&&plan.ok&&spare,selected:!!p.use_magical_surge,reason:reason,magical:magical,remaining:remaining.length,surge_mana_uid:surgeUid};
   }
   function toggleManaPaymentSurgeChoice(){
     if(!appState||!appState.pending||appState.pending.type!=='mana_shard_payment_choice')return false;
@@ -4853,7 +4856,7 @@ function showAppliedStatus(hero,n){
   // using the canonical structured draw_cards effect to exclude effect Draw
   // such as God's Blessing. This detects all printed CONDITION Draw cards.
   function mandatoryConditionDrawCount(c){
-    if(!c || ['S0-ARC-028','S0-ARC-029','S0-CLE-030'].includes(c.card_id)||!/\bCONDITION\b/i.test(String(c.card_text||'')))return 0;
+    if(!c || ['S0-ARC-028','S0-ARC-029'].includes(c.card_id)||!/\bCONDITION\b/i.test(String(c.card_text||'')))return 0;
     if(Array.isArray(c.effect)&&c.effect.some(function(e){return e&&e.kind==='draw_cards';}))return 0;
     var prefix=String(c.card_text||'').split(/\b(?:DEAL\s+(?:AREA\s+)?(?:PHYSICAL|MAGICAL)\s+DAMAGE|\b\d+\s+HEAL\b)\b/i)[0];
     var m=/\bDraw\s+(\d+)\s+cards?\b/i.exec(prefix);
@@ -4921,13 +4924,13 @@ function showAppliedStatus(hero,n){
       }
       action.s0_discard_condition_picks=chosen;action._s0_condition_complete=true;return false;
     }
-    state.pending={type:'card_search_choice',side:side,decision_side:side,zone:'discard',source_card_id:c.card_id,resolve_to:'s0_condition_precommit',action:clone(action),candidates:candidates,selected_index:null,selected_indices:[],multi_select:true,max_count:spec.anyZol?candidates.length:required,required_count:required,title:cardName(c)+' — CONDITION',instruction:'Return '+(spec.anyZol?'at least 1 Zol':Object.keys(S0_NOTE_CARD_IDS).filter(function(k){return spec[k];}).map(function(k){return spec[k]+' '+k;}).join(', '))+' from Discard Pile to '+(['S0-ARC-028','S0-ARC-029','S0-CLE-030'].includes(c.card_id)?'Hand':'Main Deck')+'. Mana will only be paid after this choice is valid.',confirm_text:'Confirm CONDITION'};
+    state.pending={type:'card_search_choice',side:side,decision_side:side,zone:'discard',source_card_id:c.card_id,resolve_to:'s0_condition_precommit',action:clone(action),candidates:candidates,selected_index:null,selected_indices:[],multi_select:true,max_count:spec.anyZol?candidates.length:required,required_count:required,title:cardName(c)+' — CONDITION',instruction:'Return '+(spec.anyZol?'at least 1 Zol':Object.keys(S0_NOTE_CARD_IDS).filter(function(k){return spec[k];}).map(function(k){return spec[k]+' '+k;}).join(', '))+' from Discard Pile to '+(['S0-ARC-028','S0-ARC-029'].includes(c.card_id)?'Hand':'Main Deck')+'. Mana will only be paid after this choice is valid.',confirm_text:'Confirm CONDITION'};
     syncCounts(state);renderCardSearchChoice();render();return true;
   }
   function consumeS0DiscardCondition(state,side,c,action){
     if(!discardConditionSpec(c)||action._s0_condition_committed)return 0;
     if(!validateSelectedDiscardCondition(state,side,c,action))throw new Error('Season 0 discard CONDITION changed before atomic commit');
-    var pile=sideDiscard(state,side),toHand=['S0-ARC-028','S0-ARC-029','S0-CLE-030'].includes(c.card_id),deck=toHand?sideHand(state,side):deckForSide(state,side),picked=action.s0_discard_condition_picks.slice();
+    var pile=sideDiscard(state,side),toHand=['S0-ARC-028','S0-ARC-029'].includes(c.card_id),deck=toHand?sideHand(state,side):deckForSide(state,side),picked=action.s0_discard_condition_picks.slice();
     picked.sort(function(a,b){return b.discard_index-a.discard_index;});
     var beforePileCount=pile.length,beforeDeckCount=deck.length;
     picked.forEach(function(item){
@@ -5030,6 +5033,7 @@ function showAppliedStatus(hero,n){
     if(isLastResortCard(c)&&state){ var active=LANE_ORDER.filter(function(l){var h=sideHeroes(state,side)[l];return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}); if(active.length!==1) reasons.push('Last Resort requires exactly 1 active allied Hero'); }
     if(isForgedAllianceCard(c)&&state&&Number(state[side==='PLAYER'?'racial':'aiRacial']||0)>=RACIAL_TOKEN_CAP) reasons.push('Forged Alliance cannot be used at the Racial Coin cap');
     if(isRelentlessLevelingCard(c)&&state){ var source=sourceLane&&sideHeroes(state,side)[sourceLane], hand=sideHand(state,side)||[]; var hasLegal=hand.some(function(id){return id!==cardId&&nonUltimateSkillCard(card(id))&&(!source||heroCanReceiveExpCard(source,card(id)));}); if(!hasLegal) reasons.push('Relentless Leveling requires a legal non-Ultimate Skill in hand'); }
+    if(isSixthSenseCard(c)&&state&&!sideDiscard(state,side).some(function(id){return sixthSenseEligible(card(id));})) reasons.push('Sixth Sense requires a Yellow non-Ultimate Skill costing 4 Mana or less in Discard Pile');
     if(isDejaVuCard(c)&&state && !(sideDiscard(state,side)||[]).some(function(id){return nonUltimateSkillCard(card(id));})) reasons.push('Déjà vu requires a non-Ultimate Skill in Discard Pile');
     if(c&&c.card_id==='S0-CLE-012'&&state && (sideHand(state,side)||[]).length<2) reasons.push("God's Blessing requires 1 other card in hand to discard");
     if(sourceLane){ var sh=sideHeroes(state,side)[sourceLane]; if(isLegacyModeHero(sh)) reasons.push('Legacy Mode cannot use Skill, Item, Racial, Class, or Tribute actions'); }
@@ -8981,6 +8985,7 @@ function showAppliedStatus(hero,n){
   
   function isStealCard(c){ return c && c.card_id==='S0-THF-005'; }
   function isSixthSenseCard(c){ return c && c.card_id==='S0-THF-006'; }
+  function sixthSenseEligible(c){return !!(c&&/^S0-THF-/.test(c.card_id)&&nonUltimateSkillCard(c)&&typeof cardCost(c)==='number'&&cardCost(c)<=4);}
   function isPoisonMistCard(c){ return c && c.card_id==='S0-THF-011'; }
   function isWildfireCard(c){ return c && c.card_id==='S0-MAG-013'; }
   function isSmokeScreenCard(c){ return c && c.card_id==='S0-THF-004'; }
@@ -9133,6 +9138,7 @@ function showAppliedStatus(hero,n){
     if(itemRequiresReadyHealTarget(cardObj) && !!hero.exhausted) return false;
     return Number(hero.hp||0)<Number(hero.maxHp||100);
   }
+  function divineJudgementHeal(c,sourceHero){var m=/HEAL this Hero by \+?(\d+) HP/i.exec(branchEffectText(c,sourceHero));return m?Number(m[1]):0;}
   function firstHealAmountForSource(c, sourceHero){
     var e=(Array.isArray(c.effect)&&c.effect.find(function(x){return x.kind==='heal' || x.kind==='heal_target_hero' || x.kind==='heal_allied_heroes' || x.kind==='heal_all_allied_heroes';}));
     if(!e) return 0;
@@ -9469,14 +9475,14 @@ function showAppliedStatus(hero,n){
   function hasAetherInfusion(hero,state){ return hasActiveAttachmentForHero(state||appState,hero,'S0-MAG-022'); }
   function aetherInfusionEligibleAttack(c,sourceHero,state){return !!(c&&sourceHero&&isAttackCard(c)&&!isCastingCard(c)&&!attackActsAsAreaForSource(state||appState,c,sourceHero));}
   function physicalAttackConvertedByAether(c, sourceHero,state){ return !!(aetherInfusionEligibleAttack(c,sourceHero,state) && hasAetherInfusion(sourceHero,state) && /Physical Attack/i.test(cardSubtype(c)||'')); }
-  function actionIsMagicalAttackForSource(c, sourceHero,state){ return !!(c&&isAttackCard(c)&&!attackActsAsAreaForSource(state||appState,c,sourceHero)&&damageTypeForActionSource(c,sourceHero,state)==='Magical'); }
+  function actionIsMagicalAttackForSource(c, sourceHero,state){ return !!(c&&isAttackCard(c)&&!isCastingCard(c)&&!attackActsAsAreaForSource(state||appState,c,sourceHero)&&damageTypeForActionSource(c,sourceHero,state)==='Magical'); }
   function damageTypeForActionSource(c, sourceHero,state){ return physicalAttackConvertedByAether(c,sourceHero,state)?'Magical':currentDamageType(c,sourceHero); }
-  function aetherInfusionBurnPerHit(state,c,sourceHero){return aetherInfusionEligibleAttack(c,sourceHero,state)&&hasAetherInfusion(sourceHero,state)&&actionIsMagicalAttackForSource(c,sourceHero,state)?2:0;}
-  function magicalSurgeProfile(sourceHero){ var classAbility=resolvedClassAbility(sourceHero),action=classAbility&&classAbility.action||{}; if(action.type!=='optional_attack_additional_cost') return null; var add=action.additional_cost||{},mod=action.damage_modifier||{}; return {cost:Number((action.cost&&action.cost.mana)||add.mana_shard||action.additional_mana_cost||1),amount:Number((action.effect&&action.effect.attack_damage_bonus)||mod.amount||action.amount||action.damage_bonus||0),name:(classAbility&&classAbility.name)||'Mana Surge'}; }
+  function aetherInfusionBurnPerHit(state,c,sourceHero){return aetherInfusionEligibleAttack(c,sourceHero,state)&&hasAetherInfusion(sourceHero,state)&&actionIsMagicalAttackForSource(c,sourceHero,state)?Number((/MANA BURN\s*(\d+)/i.exec(branchEffectText(card('S0-MAG-022'),sourceHero))||[])[1]||0):0;}
+  function magicalSurgeProfile(sourceHero){ var classAbility=resolvedClassAbility(sourceHero),action=classAbility&&classAbility.action||{}; if(action.type!=='optional_attack_additional_cost') return null; var add=action.additional_cost||{},mod=action.damage_modifier||{}; return {cost:Number((action.cost&&action.cost.mana)||add.mana_shard||action.additional_mana_cost||1),amount:Number((action.effect&&action.effect.attack_damage_bonus)||mod.amount||action.amount||action.damage_bonus||0),burn:Number(action.mana_burn_on_hit||0),name:(classAbility&&classAbility.name)||'Mana Surge'}; }
   
   function magicalSurgeChoiceAvailable(state, action, sourceHero, c){
     if(!state || !action || !sourceHero || !actionIsMagicalAttackForSource(c,sourceHero,state)) return false;
-    var profile=magicalSurgeProfile(sourceHero); if(!profile || !profile.amount||sourceHero.class_ability_used_turn===runtimeTurnStamp(state)) return false;
+    var profile=magicalSurgeProfile(sourceHero); if(!profile || !(profile.amount||profile.burn)||sourceHero.class_ability_used_turn===runtimeTurnStamp(state)) return false;
     var spendSide=action.source_side||action.side||'PLAYER';
     return manaPoolCardsForSide(state,spendSide).length>=Number(profile.cost||1);
   }
@@ -9503,7 +9509,7 @@ function showAppliedStatus(hero,n){
       var t=sideHeroes(state,'PLAYER')[lane],hp=Number(t.hp||0);
       var base=aiAttackLaneProjection(state,probe,lane).effective;
       var more=aiAttackLaneProjection(state,Object.assign({},probe,{magical_surge_bonus:Number(bonus.amount||0)}),lane).effective;
-      return Math.min(hp,more)>Math.min(hp,base);
+      return Math.min(hp,more)>Math.min(hp,base)||(bonus.burn>0&&hp>base&&hp>0&&(manaPoolCardsForSide(state,'PLAYER').length>0||Number(state.manaDebt||0)<Number(state.manaRegen||0)));
     });
   }
   function spendSelectedSurgeMana(state,side,uid,reason){
@@ -9514,7 +9520,7 @@ function showAppliedStatus(hero,n){
   }
   function maybeApplyMagicalSurge(state, action, sourceHero, c){
     if(!state || !action || !sourceHero || !action.use_magical_surge || !actionIsMagicalAttackForSource(c,sourceHero,state) || action._v23_surge_paid || sourceHero.class_ability_used_turn===runtimeTurnStamp(state)) return 0;
-    var profile=magicalSurgeProfile(sourceHero), bonus=profile?Number(profile.amount||0):0, extraCost=profile?Number(profile.cost||1):0; if(!bonus) return 0;
+    var profile=magicalSurgeProfile(sourceHero), bonus=profile?Number(profile.amount||0):0, extraCost=profile?Number(profile.cost||1):0; if(!profile||!(bonus||profile.burn)) return 0;
     var surgeSide=action.source_side||action.side||'PLAYER';
     var surgeName=profile&&profile.name||'Magical Surge';
     // Human PAY chooses the exact extra Mana (and animates it). Keep the old
@@ -9522,8 +9528,8 @@ function showAppliedStatus(hero,n){
     var paid=action.selected_mana_surge_uid&&extraCost===1?spendSelectedSurgeMana(state,surgeSide,action.selected_mana_surge_uid,surgeName):(!action.selected_mana_surge_uid?spendManaCardsAtOneEach(state,surgeSide,extraCost,surgeName):false);
     if(!paid){pushLog(state,surgeName+' was chosen but the additional Mana was unavailable. No bonus applied.');return 0;}
     action.magical_surge_bonus=bonus;action._v23_surge_paid=true;sourceHero.class_ability_used_turn=runtimeTurnStamp(state);action.v23_surge_burn=Number(resolvedClassAbility(sourceHero).action.mana_burn_on_hit||0);
-    pushLog(state,surgeName+' spends '+extraCost+' additional Mana. '+cardName(card(sourceHero.card_id))+' selected Magical Attack gains +'+bonus+' damage.');
-    return bonus;
+    pushLog(state,surgeName+' spends '+extraCost+' additional Mana. '+(bonus?'Magical Attack gains +'+bonus+' damage. ':'')+(profile.burn?'MANA BURN '+profile.burn+' on hit.':''));
+    return bonus||true;
   }
   function archerSingleTargetAttackCard(c){ return !!(c && (c.card_id==='S0-ARC-002'||c.card_id==='S0-ARC-007') && isAttackCard(c) && isSingleTargetAttack(c)); }
   function tripleShotStatusForState(state, hero, cardId){
@@ -11991,7 +11997,7 @@ function showAppliedStatus(hero,n){
     if(isHolyRingCard(c) && heroClass(sourceHero)==='Saint'){ drawOne(state,sourceSide,false); pushLog(state, cardName(c)+' Attachment gives '+cardName(card(sourceHero.card_id))+' attack-target prevention until the owner next Draw Phase.'); }
     if(c.card_id==='S0-CLE-008') healAllAlliedHeroes(state,sourceSide,10,c,sourceHero,'Holy Blast after Attack');
     if(isHolySlashCard(c) && dealtDamage){ healHeroIfLegal(state,sourceHero,20,c,sourceHero,'Holy Slash successful HP damage'); }
-    if(c.card_id==='S0-CLE-024' && dealtDamage){healHeroIfLegal(state,sourceHero,30,c,sourceHero,'Divine Judgement dealt HP damage');}
+    if(c.card_id==='S0-CLE-024' && dealtDamage){healHeroIfLegal(state,sourceHero,divineJudgementHeal(c,sourceHero),c,sourceHero,'Divine Judgement dealt HP damage');}
 
   }
   function deckForSide(state, side){ return side==='PLAYER'?state.playerDeck:state.aiDeck; }
@@ -12305,7 +12311,7 @@ function showAppliedStatus(hero,n){
     syncCounts(state); renderCardSearchChoice(); render(); return true;
   }
   function resolveSixthSense(state, side, c, hostSide, hostLane, attachmentSlot, commitToken){
-    return startCardSearchChoice(state,{side:side, zone:'deck', sourceCard:c, commit_token:commitToken, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, predicate:legalDefSkillCard, title:'Sixth Sense — Choose DEF Skill', instruction:'Choose 1 legal DEF Response Skill from your deck and add it to your hand. The deck shuffles after this search.', confirm_text:'Add DEF Skill'});
+    return startCardSearchChoice(state,{side:side, zone:'discard', sourceCard:c, commit_token:commitToken, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, predicate:sixthSenseEligible, title:'Sixth Sense — Return Yellow Skill', instruction:'Choose 1 non-Ultimate Yellow Skill Card costing 4 Mana or less from your Discard Pile and return it to your Hand.', confirm_text:'Return Skill'});
   }
   function applyWildfire(state, side, sourceHero, c){
     var targetSide=side==='PLAYER'?'AI':'PLAYER', count=0; LANE_ORDER.forEach(function(lane){ var h=sideHeroes(state,targetSide)[lane]; if(h && Number(h.hp||0)>0 && !isLegacyModeHero(h)){ var r=applyStatusEffectToHero({kind:'inflict_status', status:'Burn', duration_turns:2, raw_duration:'2'},h,sourceHero,'Wildfire',c); if(r && !/^Prevented /i.test(r)){ count++; } } });
@@ -17168,7 +17174,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     // Steal transfers exactly one Mana Shard.
     s.phase='Deploy'; s.mana=2; s.aiMana=5; s.playerHeroes.LEFT.exhausted=false; s.playerHand=['S0-THF-005']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); if(s.mana!==3 || s.aiMana!==4) return {ok:false, reason:'Steal transfer failed', mana:s.mana, aiMana:s.aiMana};
     // Sixth Sense compact card-choice UI path: multiple legal DEF Skills create a pending choice; selected card goes to hand; deck shuffles.
-    s.playerHeroes.LEFT.exhausted=false; s.mana=10; s.playerDeck=['S0-WAR-001','S0-THF-003','S0-WAR-003','S0-CLE-002']; s.playerHand=['S0-THF-006']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); if(!s.pending || s.pending.type!=='card_search_choice' || (s.pending.candidates||[]).length!==3) return {ok:false, reason:'Sixth Sense choice UI pending missing', pending:s.pending, hand:s.playerHand, deck:s.playerDeck}; s.pending.selected_index=1; commitCardSearchChoice(); if(s.playerHand.indexOf('S0-WAR-003')===-1 || s.playerDeck.indexOf('S0-WAR-003')!==-1 || s.playerDiscard.indexOf('S0-THF-006')===-1) return {ok:false, reason:'Sixth Sense chosen DEF search failed', hand:s.playerHand, deck:s.playerDeck, discard:s.playerDiscard};
+    s.playerHeroes.LEFT.exhausted=false; s.mana=10; s.playerDiscard=['S0-WAR-001','S0-THF-003','S0-THF-007','S0-THF-019','S0-THF-011']; s.playerHand=['S0-THF-006']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); if(!s.pending || s.pending.type!=='card_search_choice' || s.pending.zone!=='discard' || s.pending.candidates.length!==2) return {ok:false,reason:'Sixth Sense eligible discard choice mismatch',pending:s.pending}; s.pending.selected_index=1; commitCardSearchChoice(); if(s.playerHand.indexOf('S0-THF-007')===-1 || s.playerDiscard.indexOf('S0-THF-007')!==-1 || s.playerDiscard.indexOf('S0-THF-006')===-1) return {ok:false,reason:'Sixth Sense return failed'};
     // X Cross Slash requires Horizontal + Vertical and cannot be dodged.
     s.phase='Battle'; s.mana=30; s.playerHeroes.LEFT.card_id='S0-THF-H002'; s.playerHeroes.LEFT.hp=100; s.playerHeroes.LEFT.maxHp=100; s.playerHeroes.LEFT.exhausted=false; s.playerHand=['S0-THF-009']; var lp=legalPlayState(s,'S0-THF-009'); if(lp.can) return {ok:false, reason:'X Cross should be illegal without required discard cards'};
     s.playerHand=['S0-THF-009','S0-THF-007','S0-THF-008']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); chooseHeroFromBoard('AI','LEFT'); if(!s.responseWindow || s.responseWindow.damage!==80 || !s.responseWindow.cannot_dodge) return {ok:false, reason:'X Cross response data mismatch', rw:s.responseWindow}; resolveResponseWindow(null); if(s.playerDiscard.indexOf('S0-THF-007')===-1 || s.playerDiscard.indexOf('S0-THF-008')===-1) return {ok:false, reason:'X Cross required discards missing'};
@@ -17190,7 +17196,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
   function simulateStep9FinalEventItemChoiceAudit(){
     initCards(); var oldApp=appState, oldMatch=matchStarted, oldSuppress=SUPPRESS_RENDER; SUPPRESS_RENDER=true; matchStarted=true; appState=buildInitialMatchState(); var s=appState;
     s.turn='PLAYER'; s.phase='Deploy'; s.mana=30;
-    s.playerHeroes.LEFT.card_id='S0-THF-H001'; s.playerHeroes.LEFT.hp=80; s.playerHeroes.LEFT.maxHp=80; s.playerHeroes.LEFT.exhausted=false; s.playerDeck=['S0-WAR-001','S0-CLE-001']; s.playerHand=['S0-THF-006']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); if(s.pending || s.playerDiscard.indexOf('S0-THF-006')===-1) return {ok:false, reason:'Sixth Sense no-found did not resolve/discard'};
+    s.playerHeroes.LEFT.card_id='S0-THF-H001'; s.playerHeroes.LEFT.hp=80; s.playerHeroes.LEFT.maxHp=80; s.playerHeroes.LEFT.exhausted=false; s.playerDiscard=['S0-WAR-001','S0-THF-019','S0-THF-011']; s.playerHand=['S0-THF-006']; if(legalPlayState(s,'S0-THF-006').can) return {ok:false,reason:'Sixth Sense with no eligible discard should be illegal'};
     s.phase='Deploy'; s.playerHand=['S0-ITM-018']; s.playerDeck=['S0-EVT-001','S0-WAR-001','S0-MAG-001']; beginPlayFromHand(0); if(!s.pending || s.pending.type!=='card_search_choice' || s.pending.candidates.length!==2) return {ok:false, reason:'Magic Compass choice missing', pending:s.pending}; s.pending.selected_index=0; commitCardSearchChoice(); if(s.playerHand.indexOf('S0-WAR-001')===-1 || s.playerDiscard.indexOf('S0-ITM-018')===-1) return {ok:false, reason:'Magic Compass selected card not moved'};
     s.phase='Deploy'; s.playerHeroes.LEFT.exhausted=false; s.playerDeck=[]; s.playerHand=['S0-EVT-001','S0-WAR-001','S0-MAG-001']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','LEFT'); if(s.playerDiscard.indexOf('S0-EVT-001')===-1 || s.playerHand.length>5) return {ok:false, reason:'Begin Anew flow mismatch', hand:s.playerHand, deck:s.playerDeck, discard:s.playerDiscard};
     s.phase='Deploy'; s.playerHeroes.RIGHT.hp=40; s.playerHeroes.RIGHT.maxHp=100; s.playerHeroes.RIGHT.statuses=[]; s.playerHeroes.RIGHT.attachments=[null,null]; s.playerHeroes.RIGHT.exhausted=false; s.playerHand=['S0-ITM-002']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','RIGHT'); if(s.playerHeroes.RIGHT.hp!==90 || !s.playerHeroes.RIGHT.exhausted) return {ok:false, reason:'Greater Health Potion heal/exhaust failed', hero:s.playerHeroes.RIGHT};
@@ -18565,7 +18571,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       if(!appState.pending || appState.pending.type!=='optional_magical_surge') return {ok:false, reason:'Arcane Surge did not open optional choice before resolving selected Magical Attack', pending:appState.pending, logs:appState.log.slice(-8)};
       if(appState.aiHeroes.CENTER.hp!==100) return {ok:false, reason:'Attack resolved before Arcane Surge choice', hp:appState.aiHeroes.CENTER.hp};
       commitMagicalSurgeChoice(true); if(appState.responseWindow) resolveResponseWindow(null);
-      if(appState.aiHeroes.CENTER.hp!==20) return {ok:false, reason:'Arcane Surge/Aether conversion damage expected 80 from Sword Slash 60+20 after choosing yes', hp:appState.aiHeroes.CENTER.hp, logs:appState.log.slice(-8)};
+      if(appState.aiHeroes.CENTER.hp!==30) return {ok:false, reason:'Arcane Surge/Aether conversion damage expected 70 from Sword Slash 60+10 after choosing yes', hp:appState.aiHeroes.CENTER.hp, logs:appState.log.slice(-8)};
       if(appState.mana!==4) return {ok:false, reason:'Arcane Surge should spend exactly 1 additional Mana after card cost', mana:appState.mana, logs:appState.log.slice(-8)};
       if(appState.aiMana!==2) return {ok:false, reason:'Aether Infusion did not remove opponent mana on hit', aiMana:appState.aiMana, logs:appState.log.slice(-8)};
       appState=buildInitialMatchState(); matchStarted=true; appState.turn='PLAYER'; appState.phase='Deploy'; appState.mana=10; appState.playerHeroes.CENTER.card_id='S0-THF-H009'; appState.playerHeroes.CENTER.exhausted=false; appState.playerHeroes.CENTER.attachments=[null,null]; appState.playerHand=['S0-MAG-022']; beginPlayFromHand(0); chooseHeroFromBoard('PLAYER','CENTER');
@@ -19648,7 +19654,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       if(target){var hl=withHealCleanse(healingLine(heal,false,'',target),heal,false,target);if(id==='S0-ITM-002'&&healValue(target,heal)>0)hl+='\nExhaust Target';return hl;}
     }
     if(attack&&id==='S0-CLE-008')text=withHealCleanse(healingLine(10,true,'After Attack: '),10,true);
-    if(attack&&(id==='S0-CLE-020'||id==='S0-CLE-024')&&source){var n=id==='S0-CLE-020'?20:30;text=withHealCleanse(healingLine(n,false,'On HP damage: ',source),n,false,source);}
+    if(attack&&(id==='S0-CLE-020'||id==='S0-CLE-024')&&source){var n=id==='S0-CLE-020'?20:divineJudgementHeal(c,source);text=withHealCleanse(healingLine(n,false,'On HP damage: ',source),n,false,source);}
     if(!incoming&&continuation&&id==='S0-CLE-025'){
       text='All allies: INVINCIBLE until next own turn.';
       if(heroClass(source||responseUser)==='Crusader')append(healingLine(20,true));
@@ -19671,7 +19677,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     // number of eligible hidden cards in an opponent-facing preview.
     if(!incoming&&id==='S0-ARC-028')text=text.replace(/Add 1 "Vae" from your deck to your hand\.?/i,'Add 1 Vae from Deck if available.');
     if(!incoming&&id==='S0-CLE-028')text=text.replace(/Add 1 "Zol" from your deck to your hand\.?/i,'Add 1 Zol from Deck if available.');
-    if(!incoming&&id==='S0-THF-006')return 'Add up to '+Math.min(1,deckN)+' Defense Skill from Deck.';
+    if(!incoming&&id==='S0-THF-006')return 'Return 1 Yellow non-Ultimate Skill costing 4 Mana or less from Discard to Hand.';
     // Ordinary draw is capped by available Main Deck cards. Searches remain
     // qualified where eligible identities are still private before resolution.
     var draws=firstDrawCount(c);
@@ -21273,8 +21279,8 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       if(!openMagicalSurgeChoice(s,surgeAction)||!s.pending||s.pending.type!=='optional_magical_surge'||s.pending.decision_side!=='AI') return {ok:false,reason:'Mana Surge optional payment did not open for PvP seat 2',pending:s.pending};
       if(!commitMagicalSurgeChoice(true)) return {ok:false,reason:'Mana Surge confirm did not commit for PvP seat 2',pending:s.pending};
       if(s.responseWindow) resolveResponseWindow(null);
-      if(s.playerHeroes.LEFT.hp!==70||s.aiMana!==7||s.aiHand.indexOf('S0-MAG-001')!==-1) return {ok:false,reason:'Mana Surge full flow should pay card cost 2 + extra 1 and deal 30',hp:s.playerHeroes.LEFT.hp,mana:s.aiMana,hand:s.aiHand,logs:s.log.slice(-8)};
-      s=buildInitialMatchState();appState=s;s.pvpHumanVsHuman=true;s.aiHeroes.LEFT.card_id='S0-THF-H009';fillV1400Mana(s,'AI',10);var appliedAction={source_side:'AI',source_lane:'LEFT',use_magical_surge:true};var mb=maybeApplyMagicalSurge(s,appliedAction,s.aiHeroes.LEFT,card('S0-MAG-001'));if(mb!==20||s.aiMana!==9) return {ok:false,reason:'Arcane Surge +20/pay 1 failed',bonus:mb,mana:s.aiMana};
+      if(s.playerHeroes.LEFT.hp!==90||s.aiMana!==7||s.aiHand.indexOf('S0-MAG-001')!==-1) return {ok:false,reason:'Mana Surge full flow should pay card cost 2 + extra 1 and deal 10',hp:s.playerHeroes.LEFT.hp,mana:s.aiMana,hand:s.aiHand,logs:s.log.slice(-8)};
+      s=buildInitialMatchState();appState=s;s.pvpHumanVsHuman=true;s.aiHeroes.LEFT.card_id='S0-THF-H009';fillV1400Mana(s,'AI',10);var appliedAction={source_side:'AI',source_lane:'LEFT',use_magical_surge:true};var mb=maybeApplyMagicalSurge(s,appliedAction,s.aiHeroes.LEFT,card('S0-MAG-001'));if(mb!==10||s.aiMana!==9) return {ok:false,reason:'Arcane Surge +10/pay 1 failed',bonus:mb,mana:s.aiMana};
 
       // Warrior line: Physical reduction, profile-gated Conqueror damage, and active heal once-per-turn lock.
       s=buildInitialMatchState();appState=s;s.playerHeroes.CENTER.card_id='S0-WAR-H001';s.aiHeroes.LEFT.card_id='S0-WAR-H002';s.aiHeroes.LEFT.hp=100;s.aiHeroes.LEFT.maxHp=100;var dr=applyResolvedAttackDamage(s,'S0-WAR-001','PLAYER','CENTER','AI','LEFT',30,'Physical',false,0,false,false);if(dr.passive_block!==10||s.aiHeroes.LEFT.hp!==80) return {ok:false,reason:'Vanquisher Resolve Physical reduction failed',result:dr,hp:s.aiHeroes.LEFT.hp};
